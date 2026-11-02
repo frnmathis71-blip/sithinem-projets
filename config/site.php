@@ -7,4 +7,9 @@ return [
     'privacy_email' => env('LEGAL_PRIVACY_EMAIL'),
     'host' => env('LEGAL_HOST'),
     'retention' => env('LEGAL_RETENTION'),
+    'siret' => env('LEGAL_SIRET'),
+    'publication_director' => env('LEGAL_PUBLICATION_DIRECTOR'),
+    // Automatic purge, in months: customer details on orders, then customer accounts without activity.
+    'retention_orders_months' => (int) env('RETENTION_ORDERS_MONTHS', 36),
+    'retention_accounts_months' => (int) env('RETENTION_ACCOUNTS_MONTHS', 36),
 ];

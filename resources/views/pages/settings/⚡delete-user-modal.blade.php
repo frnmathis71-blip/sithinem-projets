@@ -2,6 +2,7 @@
 
 use App\Concerns\PasswordValidationRules;
 use App\Livewire\Actions\Logout;
+use App\Services\PersonalDataService;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -19,7 +20,14 @@ new class extends Component {
             'password' => $this->currentPasswordRules(),
         ]);
 
-        tap(Auth::user(), $logout(...))->delete();
+        $data = app(PersonalDataService::class);
+        if ($data->hasPendingOrder(Auth::user())) {
+            $this->addError('password', 'Une commande est encore en cours : attendez son retrait ou contactez le restaurant avant de supprimer votre compte.');
+
+            return;
+        }
+
+        $data->erase(tap(Auth::user(), $logout(...)));
 
         $this->redirect('/', navigate: true);
     }
