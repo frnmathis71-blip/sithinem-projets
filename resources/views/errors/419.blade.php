@@ -1,0 +1,1 @@
+@include('errors.page', ['code' => 419, 'title' => 'Page expirée', 'message' => 'La page est restée ouverte trop longtemps et votre session a expiré. Rechargez-la puis recommencez : votre panier est conservé si vous étiez connecté.', 'back' => url()->previous() !== url()->current() ? url()->previous() : '/login', 'backLabel' => 'Revenir à la page précédente'])

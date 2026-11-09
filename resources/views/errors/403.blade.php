@@ -1,0 +1,1 @@
+@include('errors.page', ['code' => 403, 'title' => 'Accès réservé', 'message' => 'Cette page est réservée à l’équipe du restaurant. Si vous en faites partie, connectez-vous avec le compte administrateur.', 'back' => '/login', 'backLabel' => 'Changer de compte'])

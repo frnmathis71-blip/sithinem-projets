@@ -17,8 +17,13 @@ class PreventSpam
             $key = 'anti-spam:'.hash('sha256', ($request->ip() ?? '').'|'.$request->path());
             $maximum = $sensitive ? 5 : 60;
             if (RateLimiter::tooManyAttempts($key, $maximum)) {
-                return response('Trop de demandes. Réessayez dans quelques instants.', 429)
-                    ->header('Retry-After', (string) RateLimiter::availableIn($key));
+                $retry = RateLimiter::availableIn($key);
+                $minutes = max(1, (int) ceil($retry / 60));
+
+                return response()->view('errors.page', [
+                    'code' => 429, 'title' => 'Trop de demandes',
+                    'message' => "Trop d’envois depuis cette connexion. Patientez environ {$minutes} minute".($minutes > 1 ? 's' : '').' avant de réessayer.',
+                ], 429)->header('Retry-After', (string) $retry);
             }
             RateLimiter::hit($key, $sensitive ? 600 : 60);
         }
