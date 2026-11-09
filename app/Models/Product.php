@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CategoryCodes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -47,7 +48,9 @@ class Product extends CatalogItem
 
     public function categoryCode(): ?string
     {
-        return Category::query()->whereKey(($this->parent ?? $this)->getAttribute('category_id'))->value('code');
+        $categoryId = ($this->parent ?? $this)->getAttribute('category_id');
+
+        return app(CategoryCodes::class)->of($categoryId === null ? null : (int) $categoryId);
     }
 
     public function requiresSide(): bool
