@@ -100,3 +100,21 @@ test('behind a trusted HTTPS proxy pages are served instead of redirecting forev
     TrustProxies::flushState();
     $this->get('http://restaurant.test/contact', ['X-Forwarded-Proto' => 'https'])->assertStatus(308);
 });
+
+test('an account whose password was hashed outside Laravel can still sign in, or is refused without a 500', function () {
+    $user = User::factory()->create(['email' => 'importe@example.com']);
+    $foreign = str_replace('$2y$', '$2b$', password_hash('secret-importe', PASSWORD_BCRYPT));
+    DB::table('users')->where('id', $user->id)->update(['password' => $foreign]);
+
+    $this->post(route('login.store'), ['email' => 'importe@example.com', 'password' => 'faux'])->assertSessionHasErrors('email');
+    $this->post(route('login.store'), ['email' => 'importe@example.com', 'password' => 'secret-importe'])
+        ->assertSessionHasNoErrors()->assertRedirect(route('dashboard', absolute: false));
+    expect(DB::table('users')->where('id', $user->id)->value('password'))->toStartWith('$2y$');
+    auth()->logout();
+
+    foreach ([md5('secret'), 'secret'] as $invalid) {
+        DB::table('users')->where('id', $user->id)->update(['password' => $invalid]);
+        $this->post(route('login.store'), ['email' => 'importe@example.com', 'password' => 'secret'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+});
