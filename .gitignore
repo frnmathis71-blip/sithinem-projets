@@ -27,5 +27,3 @@ yarn-error.log
 
 # Windows application updates are built locally and deployed separately (large files)
 /public/logiciel/
-/public/vendor
-/public/flux

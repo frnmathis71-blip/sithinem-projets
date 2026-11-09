@@ -26,7 +26,12 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 
 - `npm run build` télécharge la police depuis `fonts.bunny.net` (plugin `laravel:fonts`) : il faut un accès réseau à ce domaine.
 - `public/build/` est **commité** : un JS modifié sans rebuild part en production avec l’ancienne version.
-- `public/vendor/livewire` et `public/flux` sont **générés** (non versionnés) par `php artisan restaurant:publish-assets`, lancé automatiquement après chaque `composer install/update`. La version gratuite de Flux sert `flux-lite.min.js` sous les noms `flux.js` et `flux.min.js` : ne pas copier `flux.min.js` (il ne contient pas `fluxInputViewable`, le bouton « œil » des mots de passe casse).
+- `public/vendor/livewire` et `public/flux` sont **versionnés** (comme `public/build`) et régénérés par `php artisan restaurant:publish-assets`, lancé automatiquement après chaque `composer install/update` : commiter le résultat après une mise à jour de Livewire/Flux (un test vérifie qu’ils correspondent aux versions installées). La version gratuite de Flux sert `flux-lite.min.js` sous les noms `flux.js` et `flux.min.js` : ne pas copier `flux.min.js` (il ne contient pas `fluxInputViewable`, le bouton « œil » des mots de passe casse).
+
+## Hébergement de démonstration
+
+- `https://demo.codenyr.fr` : **OVH mutualisé, Apache, MySQL** (pas PostgreSQL). Le code doit donc rester compatible MySQL.
+- Apache y compresse les réponses PHP en gardant le `Content-Length` d’origine : tout fichier envoyé par PHP avec sa taille (scripts Livewire/Flux) casse en `ERR_HTTP2_PROTOCOL_ERROR`. D’où les copies statiques et la règle `no-gzip` de `public/.htaccess`.
 
 ## Architecture
 

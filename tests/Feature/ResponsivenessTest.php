@@ -68,16 +68,24 @@ test('popular dishes are counted once, then recounted when an order changes', fu
     }
 });
 
-test('sign-in pages load the Livewire and Flux scripts as plain files, identical to what PHP served', function () {
-    $this->artisan('restaurant:publish-assets')->assertSuccessful();
-
+test('the committed Livewire and Flux scripts are exactly what PHP would serve', function () {
+    // Committed so that hosts deployed without Composer serve them as plain files (see restaurant:publish-assets).
     expect(File::get(public_path('flux/flux.min.js')))->toBe($this->get('/flux/flux.min.js')->streamedContent())
         ->and(File::get(public_path('flux/flux.js')))->toBe($this->get('/flux/flux.js')->streamedContent())
-        ->and(File::exists(public_path('vendor/livewire/manifest.json')))->toBeTrue();
+        ->and(File::get(public_path('vendor/livewire/livewire.min.js')))->toBe(File::get(base_path('vendor/livewire/livewire/dist/livewire.min.js')))
+        ->and(File::get(public_path('vendor/livewire/livewire.js')))->toBe(File::get(base_path('vendor/livewire/livewire/dist/livewire.js')))
+        ->and(File::get(public_path('vendor/livewire/manifest.json')))->toBe(File::get(base_path('vendor/livewire/livewire/dist/manifest.json')));
 
-    // The register page's password "eye" needs fluxInputViewable, defined by the script Flux serves.
+    // The password "eye" needs fluxInputViewable, defined by the script Flux serves.
     expect(File::get(public_path('flux/flux.min.js')))->toContain('fluxInputViewable');
-    $this->get('/register')->assertOk()->assertSee('/vendor/livewire/livewire', false);
+    $this->get('/login')->assertOk()->assertSee('/vendor/livewire/livewire', false)->assertSee('/flux/flux', false);
+});
+
+test('the publish command rebuilds the same files', function () {
+    $before = File::get(public_path('flux/flux.min.js')).File::get(public_path('vendor/livewire/livewire.min.js'));
+    $this->artisan('restaurant:publish-assets')->assertSuccessful();
+
+    expect(File::get(public_path('flux/flux.min.js')).File::get(public_path('vendor/livewire/livewire.min.js')))->toBe($before);
 });
 
 test('the leaked-password check gives up after a few seconds instead of thirty', function () {

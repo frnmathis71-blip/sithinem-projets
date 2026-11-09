@@ -10,7 +10,9 @@ use Illuminate\Support\Facades\File;
  * Livewire and Flux serve their scripts through PHP by default. On shared hosting each page then
  * needs three PHP processes instead of one: slower pages, 503 errors once the host's process limit
  * is reached, and sign-in pages whose password "eye" button never loads. Copied into public/,
- * the web server sends them directly. Runs after every composer install/update to stay in step.
+ * the web server sends them directly. Runs after every composer install/update to stay in step, and the
+ * copies are committed: hosts deployed without Composer (FTP, git pull) get them too. On OVH, Apache gzips
+ * PHP's copy while keeping its uncompressed Content-Length, which browsers reject (ERR_HTTP2_PROTOCOL_ERROR).
  */
 class PublishFrontendAssets extends Command
 {
@@ -20,7 +22,12 @@ class PublishFrontendAssets extends Command
 
     public function handle(): int
     {
-        $this->callSilently('vendor:publish', ['--tag' => 'livewire:assets', '--force' => true]);
+        // Only what pages load: Livewire picks livewire.min.js (or livewire.js in debug) once its manifest exists.
+        $livewire = public_path('vendor/livewire');
+        File::ensureDirectoryExists($livewire);
+        foreach (['livewire.js', 'livewire.min.js', 'manifest.json'] as $file) {
+            File::copy(base_path('vendor/livewire/livewire/dist/'.$file), "$livewire/$file");
+        }
 
         // Same files as Flux's own routes: the free edition answers both URLs with its "lite" build.
         $sources = Flux::pro()
