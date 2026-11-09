@@ -1,0 +1,70 @@
+# CLAUDE.md — Sithinem (Sithi Nem)
+
+Site de commande à emporter d’un traiteur asiatique (restaurant unique), avec back-office et application Windows de caisse/impression.
+L’utilisateur et l’interface sont **en français** ; le code, les noms et les commentaires sont en anglais.
+
+## Pile technique
+
+- **Laravel 13**, PHP **8.4 obligatoire** (le `composer.lock` refuse 8.3), Livewire 4, Flux, Blade, Tailwind 4, Vite (via `vite-plus`, commande `vp`).
+- Auth : **Laravel Fortify** (inscription, connexion, mot de passe oublié, 2FA TOTP, passkeys, confirmation de mot de passe).
+- Base : SQLite en développement/tests, **PostgreSQL en production**. Sessions, cache et file d’attente en base (`database`).
+- Web Push (`minishlink/web-push`), Twilio Verify (SMS, désactivé par défaut), Stripe Checkout (désactivé par défaut).
+- `desktop/` : application **Electron** Windows (installateur NSIS) qui parle à `/api/desktop/*` avec un jeton Bearer.
+
+## Commandes utiles
+
+```sh
+composer test                 # config:clear + Pint (test) + PHPStan + Pest — la CI lance la même chose
+php artisan test --filter=Nom # un test précis
+vendor/bin/pint               # formatage (preset laravel)
+npm run build                 # assets → public/build (versionné ! reconstruire après toute modif JS/CSS)
+php tests/Integration/CapacityConcurrency.php   # concurrence réelle, nécessite PostgreSQL
+cd desktop && npm test        # tests Node de l’application Windows
+php artisan restaurant:admin email@exemple.fr   # donner le rôle admin à un compte existant
+php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (local uniquement)
+```
+
+- `npm run build` télécharge la police depuis `fonts.bunny.net` (plugin `laravel:fonts`) : il faut un accès réseau à ce domaine.
+- `public/build/` est **commité** : un JS modifié sans rebuild part en production avec l’ancienne version.
+
+## Architecture
+
+- `routes/web.php` : parcours client (carte, panier, commande, suivi) et `/admin/*` (middleware `auth` + `RequireAdmin`).
+- `routes/settings.php` : pages Livewire du starter kit (`/settings/profile`, `/settings/security`, `/settings/appearance`), composants dans `resources/views/pages/settings/⚡*.blade.php`.
+- `routes/api.php` : `/api/desktop/*` (application Windows, `AuthenticateDesktop`), `/api/printing/*` (agent d’impression, jeton partagé), `/api/stripe/webhook`.
+- `app/Services` : toute la logique métier. `OrderService` (création/modification de commandes), `SlotService` (créneaux), `CatalogService` (prix, paniers), `DynamicMenuService` (formules), `PersonalDataService` (RGPD : effacement/anonymisation/purge), `RestaurantLock` (verrou global).
+- `app/Http/Controllers/Desktop/*` : API de l’application Windows ; `app/Support/DesktopPresenter.php` formate les réponses.
+- Vues client : `resources/views/restaurant/*` avec le composant `x-restaurant-layout` (`:admin="true"` pour le back-office). Les pages d’auth Fortify (`resources/views/pages/auth/*`) utilisent `layouts/auth.blade.php`, qui s’appuie aussi sur `x-restaurant-layout`.
+- Pages d’erreur françaises : `resources/views/errors/{403,404,419,429,500,503}.blade.php` (gabarit commun `errors/page.blade.php`, autonome, sans base de données).
+- Tâches planifiées (`routes/console.php`) : notifications push (10 s), annulation des commandes impayées (1 min), purge RGPD (04:00), nettoyage des jetons de réinitialisation.
+
+## Règles métier à respecter
+
+- **Montants en centimes** (entiers) partout. Les lignes de commande figent nom, composition et prix.
+- **Toute écriture métier passe par les services et `RestaurantLock`** (capacité des créneaux en euros, horaires, catalogue). Ne jamais écrire directement dans `orders`/`time_slots` depuis un contrôleur, un import ou un nouvel endpoint.
+- Rôles : `users.role` = `client` (défaut) ou `admin`. Aucun admin créé automatiquement.
+- Commandes : statuts dans `Order::STATUSES`, transitions dans `Order::TRANSITIONS`, origine `online`/`phone`/`counter`. Pour une commande saisie par le personnel, `user_id` = l’admin et les coordonnées client sont sur la commande.
+- Fuseau métier : Europe/Paris ; dates stockées en UTC.
+
+## Authentification — points d’attention
+
+- Les e-mails sont **toujours stockés en minuscules** (mutateur `User::email()`, helper `User::normalizeEmail()`). Fortify met en minuscules ce qui est saisi à la connexion / réinitialisation : toute recherche `where('email', …)` hors Fortify doit passer par `User::normalizeEmail()`.
+- Redirection après connexion : `/dashboard` → `StoreController::dashboard` (admin → `/admin`, client avec panier → `/commande`, sinon « Mes commandes ») ; l’URL demandée initialement est prioritaire.
+- Limitation : 5 essais de connexion/minute par e-mail+IP (Fortify), puis page 429 en français. `PreventSpam` limite inscription et mot de passe oublié à 5 envois / 10 min **par IP** (attention aux IP partagées 4G/Wi-Fi) et contient un champ piège `website_url`.
+- La vérification d’e-mail est active côté Fortify mais `User` n’implémente pas `MustVerifyEmail` : le middleware `verified` laisse donc passer tout le monde.
+- HTTPS : `SecureTransport` (ajouté **après** `TrustProxies`) redirige vers `APP_URL` en HTTPS en production ou avec `FORCE_HTTPS`. Derrière un proxy qui termine le TLS, définir `TRUSTED_PROXIES` (config `config/trustedproxy.php`), sinon boucle de redirection.
+- Passkeys : l’identifiant de la partie de confiance vient de `APP_URL` — il doit correspondre exactement au domaine public.
+- Application Windows : jeton de 64 caractères stocké haché (`desktop_tokens`), expiré après 30 jours d’inactivité, réservé aux admins, 2FA supporté.
+
+## Conventions
+
+- Textes visibles en français soigné (apostrophes typographiques ’, espaces avant « : »), messages d’erreur explicites pour le client.
+- Tests Pest dans `tests/Feature` (base SQLite en mémoire, `RefreshDatabase`). Ajouter un test pour chaque correction de bug.
+- Pint + PHPStan (larastan) doivent rester verts.
+- Ne pas versionner `.env`, clés VAPID, secrets Stripe/Twilio, jeton d’impression.
+- Fichier de reprise de session historique : `CONTEXTE-CLAUDE.md` (environnement Windows/Herd de l’utilisateur). Documentation détaillée dans `docs/`.
+
+## Environnement cloud (sessions Claude)
+
+PHP 8.4 n’est pas installé par défaut sur l’image Ubuntu 24.04 et les dépôts PPA/Debian sont bloqués. Méthode qui a fonctionné :
+image Docker `mirror.gcr.io/library/ubuntu:25.10` + paquets `php8.4-*` (dépôt Ubuntu en HTTP direct), `composer install --prefer-source --ignore-platform-reqs` côté hôte (les archives `api.github.com` sont refusées, `git clone` fonctionne ; `phpstan/phpstan` doit être fourni en zip local), puis exécution de `php artisan …` dans le conteneur.

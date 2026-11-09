@@ -32,6 +32,8 @@ new #[Title('Profile settings')] class extends Component {
     public function updateProfileInformation(): void
     {
         $user = Auth::user();
+        // Same form as sign-in, so the uniqueness check compares like with like.
+        $this->email = \App\Models\User::normalizeEmail($this->email);
 
         $validated = $this->validate($this->profileRules($user->id));
 

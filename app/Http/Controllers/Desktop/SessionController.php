@@ -18,7 +18,7 @@ class SessionController extends Controller
     public function login(Request $request): JsonResponse
     {
         $data = $request->validate(['email' => 'required|email|max:255', 'password' => 'required|string|max:1000', 'code' => 'nullable|string|max:100', 'device' => 'nullable|string|max:100']);
-        $user = User::query()->where('email', $data['email'])->first();
+        $user = User::query()->where('email', User::normalizeEmail($data['email']))->first();
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => 'Adresse e-mail ou mot de passe incorrect.']);
         }

@@ -15,7 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->prepend(SecureTransport::class);
+        // After the framework's TrustProxies, so HTTPS seen by a trusted proxy counts as secure.
+        $middleware->append(SecureTransport::class);
         $middleware->web(append: [PreventSpam::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
