@@ -28,6 +28,13 @@ return [
         'from' => env('TWILIO_SMS_FROM'),
     ],
 
+    // Google reCAPTCHA v2 ("Je ne suis pas un robot") on sign-in, sign-up and forgotten password.
+    // Active as soon as both keys are set (https://www.google.com/recaptcha/admin, type "v2 case à cocher").
+    'recaptcha' => [
+        'site_key' => env('RECAPTCHA_SITE_KEY'),
+        'secret_key' => env('RECAPTCHA_SECRET_KEY'),
+    ],
+
     // Online payment with Stripe Checkout. Off until STRIPE_ENABLED=true and both keys are set.
     'stripe' => [
         'enabled' => (bool) env('STRIPE_ENABLED', false),
