@@ -21,7 +21,8 @@ beforeEach(function () {
     $this->slot = TimeSlot::query()->findOrFail(app(SlotService::class)->forDate('2026-09-18')[0]['id']);
     Http::fake([
         'api.stripe.com/v1/checkout/sessions' => Http::response(['id' => 'cs_test_1', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_1', 'status' => 'open']),
-        'api.stripe.com/v1/checkout/sessions/cs_test_1' => Http::response(['id' => 'cs_test_1', 'status' => 'complete', 'payment_status' => 'paid', 'currency' => 'eur', 'amount_total' => 1300, 'metadata' => ['order_id' => '1']]),
+        // The latest order, not id 1: MySQL keeps auto-increment counters across rolled-back tests.
+        'api.stripe.com/v1/checkout/sessions/cs_test_1' => fn () => Http::response(['id' => 'cs_test_1', 'status' => 'complete', 'payment_status' => 'paid', 'currency' => 'eur', 'amount_total' => 1300, 'metadata' => ['order_id' => (string) Order::query()->latest('id')->value('id')]]),
     ]);
 });
 

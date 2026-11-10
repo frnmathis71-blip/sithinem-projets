@@ -63,16 +63,20 @@ test('the admin console command finds the account whatever the case typed', func
 });
 
 test('existing addresses saved with capitals are repaired, duplicates left for a manual decision', function () {
-    DB::table('users')->insert([
-        ['name' => 'A', 'email' => 'Locked.Out@Example.com', 'password' => 'x', 'created_at' => now(), 'updated_at' => now()],
-        ['name' => 'B', 'email' => 'Twice@example.com', 'password' => 'x', 'created_at' => now(), 'updated_at' => now()],
-        ['name' => 'C', 'email' => 'twice@example.com', 'password' => 'x', 'created_at' => now(), 'updated_at' => now()],
-    ]);
+    DB::table('users')->insert(['name' => 'A', 'email' => 'Locked.Out@Example.com', 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+    // MySQL compares emails without case, so it already refuses such duplicates (production on OVH).
+    $caseSensitive = DB::getDriverName() !== 'mysql';
+    if ($caseSensitive) {
+        DB::table('users')->insert([
+            ['name' => 'B', 'email' => 'Twice@example.com', 'password' => 'x', 'created_at' => now(), 'updated_at' => now()],
+            ['name' => 'C', 'email' => 'twice@example.com', 'password' => 'x', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+    }
 
     (require database_path('migrations/2026_11_09_000000_lowercase_user_emails.php'))->up();
 
     expect(DB::table('users')->pluck('email')->sort()->values()->all())
-        ->toBe(['Twice@example.com', 'locked.out@example.com', 'twice@example.com']);
+        ->toBe($caseSensitive ? ['Twice@example.com', 'locked.out@example.com', 'twice@example.com'] : ['locked.out@example.com']);
 });
 
 test('too many sign-in attempts show a French page explaining the wait', function () {

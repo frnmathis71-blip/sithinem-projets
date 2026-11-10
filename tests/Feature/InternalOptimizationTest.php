@@ -50,9 +50,9 @@ test('batched slot descriptions match fresh checks and react to order changes', 
 
     DB::enableQueryLog();
     $descriptions = $service->forDate('2026-09-18', 1000);
-    $orderQueries = collect(DB::getQueryLog())->filter(fn ($query) => str_contains($query['query'], '"orders"'));
+    $orderQueries = collect(DB::getQueryLog())->filter(fn ($query) => preg_match('/[`"]orders[`"]/', $query['query']) === 1);
     expect($orderQueries)->toHaveCount(1);
-    $slotQueries = collect(DB::getQueryLog())->filter(fn ($query) => str_contains($query['query'], 'from "time_slots"'));
+    $slotQueries = collect(DB::getQueryLog())->filter(fn ($query) => preg_match('/from [`"]time_slots[`"]/', $query['query']) === 1);
     expect($slotQueries)->toHaveCount(1);
     foreach ($descriptions as $description) {
         expect($description)->toBe($service->describe(TimeSlot::findOrFail($description['id']), $settings, 1000));

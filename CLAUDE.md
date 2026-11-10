@@ -30,7 +30,7 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 
 ## Hébergement de démonstration
 
-- `https://demo.codenyr.fr` : **OVH mutualisé, Apache, MySQL** (pas PostgreSQL). Le code doit donc rester compatible MySQL.
+- `https://demo.codenyr.fr` : **OVH mutualisé, Apache, MySQL** (pas PostgreSQL). Le code doit donc rester compatible MySQL. La suite passe aussi sur MySQL 8 : `DB_CONNECTION=mysql DB_DATABASE=<base de test dédiée> … php artisan test` (ne pas supposer d’identifiants auto-incrémentés à 1 ni de guillemets `"` dans le SQL généré).
 - Apache y compresse les réponses PHP en gardant le `Content-Length` d’origine : tout fichier envoyé par PHP avec sa taille (scripts Livewire/Flux) casse en `ERR_HTTP2_PROTOCOL_ERROR`. D’où les copies statiques et la règle `no-gzip` de `public/.htaccess`.
 
 ## Architecture
