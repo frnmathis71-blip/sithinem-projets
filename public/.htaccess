@@ -23,3 +23,10 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Scripts that Livewire and Flux still send through PHP declare their uncompressed size; compressing
+# them on the fly then breaks the download (ERR_HTTP2_PROTOCOL_ERROR, seen on OVH). Static copies in
+# public/vendor/livewire and public/flux are served first; this only covers a missing or stale copy.
+<IfModule mod_setenvif.c>
+    SetEnvIf Request_URI "^/(livewire-[0-9a-f]+|flux)/" no-gzip=1 no-brotli=1
+</IfModule>

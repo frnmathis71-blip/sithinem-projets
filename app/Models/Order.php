@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Services\FeaturedProductService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * @property int $id
@@ -72,6 +74,13 @@ class Order extends Model
     }
 
     protected $guarded = [];
+
+    /** Popular dishes on the home page are counted from orders: recount after any change. */
+    protected static function booted(): void
+    {
+        static::saved(fn () => Cache::forget(FeaturedProductService::CACHE_KEY));
+        static::deleted(fn () => Cache::forget(FeaturedProductService::CACHE_KEY));
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

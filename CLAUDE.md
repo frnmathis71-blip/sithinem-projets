@@ -26,6 +26,12 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 
 - `npm run build` télécharge la police depuis `fonts.bunny.net` (plugin `laravel:fonts`) : il faut un accès réseau à ce domaine.
 - `public/build/` est **commité** : un JS modifié sans rebuild part en production avec l’ancienne version.
+- `public/vendor/livewire` et `public/flux` sont **versionnés** (comme `public/build`) et régénérés par `php artisan restaurant:publish-assets`, lancé automatiquement après chaque `composer install/update` : commiter le résultat après une mise à jour de Livewire/Flux (un test vérifie qu’ils correspondent aux versions installées). La version gratuite de Flux sert `flux-lite.min.js` sous les noms `flux.js` et `flux.min.js` : ne pas copier `flux.min.js` (il ne contient pas `fluxInputViewable`, le bouton « œil » des mots de passe casse).
+
+## Hébergement de démonstration
+
+- `https://demo.codenyr.fr` : **OVH mutualisé, Apache, MySQL** (pas PostgreSQL). Le code doit donc rester compatible MySQL. La suite passe aussi sur MySQL 8 : `DB_CONNECTION=mysql DB_DATABASE=<base de test dédiée> … php artisan test` (ne pas supposer d’identifiants auto-incrémentés à 1 ni de guillemets `"` dans le SQL généré).
+- Apache y compresse les réponses PHP en gardant le `Content-Length` d’origine : tout fichier envoyé par PHP avec sa taille (scripts Livewire/Flux) casse en `ERR_HTTP2_PROTOCOL_ERROR`. D’où les copies statiques et la règle `no-gzip` de `public/.htaccess`.
 
 ## Architecture
 
@@ -37,6 +43,12 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 - Vues client : `resources/views/restaurant/*` avec le composant `x-restaurant-layout` (`:admin="true"` pour le back-office). Les pages d’auth Fortify (`resources/views/pages/auth/*`) utilisent `layouts/auth.blade.php`, qui s’appuie aussi sur `x-restaurant-layout`.
 - Pages d’erreur françaises : `resources/views/errors/{403,404,419,429,500,503}.blade.php` (gabarit commun `errors/page.blade.php`, autonome, sans base de données).
 - Tâches planifiées (`routes/console.php`) : notifications push (10 s), annulation des commandes impayées (1 min), purge RGPD (04:00), nettoyage des jetons de réinitialisation.
+
+## Performances
+
+- `Product::categoryCode()` lit les codes via `App\Support\CategoryCodes` (instance *scoped*, une requête SQL par requête HTTP, vidée à chaque enregistrement de catégorie). Ne pas réintroduire de requête par produit.
+- Les ventes par plat de l’accueil (`FeaturedProductService::unitsSold()`) sont en cache 15 min, oubliées à chaque enregistrement de `Order`/`OrderItem`.
+- `tests/Feature/ResponsivenessTest.php` borne le nombre de requêtes de l’accueil.
 
 ## Règles métier à respecter
 
@@ -53,6 +65,8 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 - Limitation : 5 essais de connexion/minute par e-mail+IP (Fortify), puis page 429 en français. `PreventSpam` limite inscription et mot de passe oublié à 5 envois / 10 min **par IP** (attention aux IP partagées 4G/Wi-Fi) et contient un champ piège `website_url`.
 - La vérification d’e-mail est active côté Fortify mais `User` n’implémente pas `MustVerifyEmail` : le middleware `verified` laisse donc passer tout le monde.
 - HTTPS : `SecureTransport` (ajouté **après** `TrustProxies`) redirige vers `APP_URL` en HTTPS en production ou avec `FORCE_HTTPS`. Derrière un proxy qui termine le TLS, définir `TRUSTED_PROXIES` (config `config/trustedproxy.php`), sinon boucle de redirection.
+- En production, la règle de mot de passe interroge `api.pwnedpasswords.com` ; le délai est réduit à 3 s (`AppServiceProvider::PWNED_TIMEOUT`, 30 s par défaut chez Laravel) pour ne pas dépasser la limite du serveur web (503 alors que le compte est créé).
+- `config/hashing.php` : `HASH_VERIFY=false` par défaut. Un mot de passe haché hors Laravel (`$2a$`/`$2b$`, argon, MD5 ou texte clair via phpMyAdmin) provoquait une erreur 500 à **chaque** tentative de connexion sur ce compte ; il est maintenant vérifié par `password_verify()` puis réécrit en `$2y$`, ou simplement refusé.
 - Passkeys : l’identifiant de la partie de confiance vient de `APP_URL` — il doit correspondre exactement au domaine public.
 - Application Windows : jeton de 64 caractères stocké haché (`desktop_tokens`), expiré après 30 jours d’inactivité, réservé aux admins, 2FA supporté.
 

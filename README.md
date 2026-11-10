@@ -120,7 +120,7 @@ La CI fournit PostgreSQL 17 et exécute ce test. Pour exécuter aussi les tests 
 ## Déployer
 
 1. Configurer PHP, PostgreSQL et HTTPS ; la racine web doit être `public/`.
-2. Installer avec `composer install --no-dev --optimize-autoloader`, puis `npm ci && npm run build`.
+2. Installer avec `composer install --no-dev --optimize-autoloader`, puis `npm ci && npm run build`. Composer copie ensuite les scripts Livewire et Flux dans `public/vendor/livewire` et `public/flux`, pour que le serveur web les envoie sans passer par PHP (pages plus rapides, moins de processus PHP simultanés sur un hébergement mutualisé). Si Composer est lancé avec `--no-scripts`, exécuter `php artisan restaurant:publish-assets` après chaque mise à jour.
 3. Configurer `.env` : `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://votre-domaine.fr`, `APP_LOCALE=fr`, `DB_CONNECTION=pgsql`, paramètres `DB_*`, `SESSION_SECURE_COOKIE=true`, `QUEUE_CONNECTION=database`, `RESTAURANT_DEMO=false`. Derrière Cloudflare, un répartiteur de charge ou un hébergeur qui termine le HTTPS, renseigner `TRUSTED_PROXIES` (IP ou plages du proxy, ou `*` si PHP n’est joignable que par lui) : sinon chaque page redirige vers elle-même en boucle.
 4. Générer `APP_KEY` une seule fois (`php artisan key:generate`), puis `php artisan migrate --force` et `php artisan storage:link`.
 5. Prévoir un disque **persistant** pour `storage/app/public` et les sauvegardes ; vérifier les permissions du processus web. Les fichiers uploadés acceptés sont JPEG, PNG et WebP, jusqu’à 20 Mo par photo, puis compressés en WebP et redimensionnés automatiquement à 1600 pixels maximum. PHP doit autoriser 20 Mo par fichier et 128 Mo par requête (voir `public/.user.ini`). HEIC nécessite une conversion préalable en JPEG.
