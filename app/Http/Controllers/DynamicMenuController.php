@@ -114,4 +114,11 @@ class DynamicMenuController extends Controller
 
         return redirect()->route('admin.menu-rules')->with('success', 'Formule enregistrée.');
     }
+
+    public function archiveRule(int $rule): RedirectResponse
+    {
+        app(AdminOperations::class)->archiveRule($rule);
+
+        return redirect()->route('admin.menu-rules')->with('success', 'Formule archivée. Les anciennes commandes sont conservées ; vous pouvez la restaurer depuis les archives.');
+    }
 }

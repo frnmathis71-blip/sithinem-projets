@@ -5,12 +5,14 @@ namespace App\Services;
 use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\MenuRule;
+use App\Models\Offer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\RestaurantSetting;
 use App\Models\TimeSlot;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -130,7 +132,7 @@ class AdminOperations
         return $item && $kind !== 'product' ? DB::table($kind.'_items')->where($kind.'_id', $item)->pluck('quantity', 'product_id')->all() : [];
     }
 
-    public function saveItem(Request $request, string $kind, ?int $item = null): CatalogItem
+    public function saveItem(Request $request, string $kind, ?int $item = null, bool $restore = false): CatalogItem
     {
         $catalog = app(CatalogManagementService::class);
         $money = 'regex:/^\d{1,5}([.,]\d{1,2})?$/';
@@ -213,7 +215,7 @@ class AdminOperations
             $data['image'] = app(CatalogImageService::class)->store($request->file('image'));
         }
 
-        return $catalog->save($kind, $item, $data);
+        return $catalog->save($kind, $item, $data, $restore);
     }
 
     public function archiveItem(string $kind, int $item): void
@@ -239,7 +241,7 @@ class AdminOperations
         });
     }
 
-    public function saveRule(Request $request, ?int $rule = null): MenuRule
+    public function saveRule(Request $request, ?int $rule = null, bool $restore = false): MenuRule
     {
         $menus = app(DynamicMenuService::class);
         $data = $request->validate(['name' => 'required|string|max:255', 'description' => 'nullable|string|max:5000', 'categories' => 'required|array|min:1|max:5', 'categories.*' => ['required', 'string', 'distinct', Rule::in(DynamicMenuService::CATEGORIES)], 'price' => ['required', 'regex:/^\d{1,5}([.,]\d{1,2})?$/'], 'available' => 'required|boolean', 'visible' => 'required|boolean', 'position' => 'required|integer|min:0|max:999']);
@@ -247,11 +249,50 @@ class AdminOperations
             throw ValidationException::withMessages(['categories' => 'Une formule propose soit un plat classique, soit un plat du chef, jamais les deux.']);
         }
 
-        return app(RestaurantLock::class)->run(function () use ($data, $menus, $rule) {
-            $entry = $rule ? MenuRule::query()->findOrFail($rule) : new MenuRule;
+        return app(RestaurantLock::class)->run(function () use ($data, $menus, $rule, $restore) {
+            $entry = $rule ? ($restore ? MenuRule::withTrashed() : MenuRule::query())->findOrFail($rule) : new MenuRule;
+            if ($restore && $entry->trashed()) {
+                $entry->deleted_at = null;
+            }
             $entry->fill(['name' => $data['name'], 'description' => $data['description'] ?? null, 'category_key' => $menus->categoryKey($data['categories']), 'price' => app(CatalogManagementService::class)->cents($data['price']), 'available' => $data['available'], 'visible' => $data['visible'], 'position' => $data['position'], 'version' => $entry->exists ? $entry->version + 1 : 1])->save();
 
             return $entry;
         });
+    }
+
+    public function archiveRule(int $rule): void
+    {
+        app(RestaurantLock::class)->run(fn () => MenuRule::query()->findOrFail($rule)->delete());
+    }
+
+    /**
+     * Archived products, offers and formulas, most recently archived first,
+     * with the number of orders that contained each of them.
+     *
+     * @return array{products: Collection<int, Product>, offers: Collection<int, Offer>, formulas: Collection<int, MenuRule>, orders: array<string, array<int, int>>}
+     */
+    public function archive(): array
+    {
+        $products = Product::onlyTrashed()->whereNull('parent_id')->orderByDesc('deleted_at')->orderByDesc('id')->get();
+        $offers = Offer::onlyTrashed()->orderByDesc('deleted_at')->orderByDesc('id')->get();
+        $formulas = MenuRule::onlyTrashed()->orderByDesc('deleted_at')->orderByDesc('id')->get();
+
+        // A product sold through its variants counts the orders of every variant.
+        $owners = Product::withTrashed()->whereIn('parent_id', $products->modelKeys())->pluck('parent_id', 'id')->map(fn ($id) => (int) $id)->all();
+        foreach ($products->modelKeys() as $id) {
+            $owners[$id] = $id;
+        }
+        $orders = ['product' => [], 'offer' => [], 'formula' => []];
+        foreach ([['product', 'product', array_keys($owners)], ['offer', 'offer', $offers->modelKeys()], ['formula', 'dynamic_menu', $formulas->modelKeys()]] as [$kind, $type, $ids]) {
+            if ($ids === []) {
+                continue;
+            }
+            $rows = DB::table('order_items')->where('item_type', $type)->whereIn('item_id', $ids)->select('item_id', 'order_id')->distinct()->get();
+            foreach ($rows->groupBy(fn ($row) => $kind === 'product' ? $owners[(int) $row->item_id] : (int) $row->item_id) as $id => $lines) {
+                $orders[$kind][(int) $id] = $lines->pluck('order_id')->unique()->count();
+            }
+        }
+
+        return ['products' => $products, 'offers' => $offers, 'formulas' => $formulas, 'orders' => $orders];
     }
 }

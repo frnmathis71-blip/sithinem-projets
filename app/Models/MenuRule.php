@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * @property int $id
@@ -14,9 +16,12 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $description
  * @property bool $visible
  * @property int $position
+ * @property CarbonInterface|null $deleted_at
  */
 class MenuRule extends Model
 {
+    use SoftDeletes;
+
     protected $guarded = [];
 
     protected $attributes = ['price' => 2000, 'available' => true, 'visible' => true, 'position' => 0, 'version' => 1];

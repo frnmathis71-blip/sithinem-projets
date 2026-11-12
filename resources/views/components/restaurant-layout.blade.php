@@ -25,6 +25,7 @@ $adminLinks = [
     ['route' => 'admin.orders', 'label' => 'Commandes', 'active' => ['admin.dashboard', 'admin.orders', 'admin.orders.show', 'admin.orders.ticket*'], 'icon' => 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5'],
     ['route' => 'admin.card', 'label' => 'Carte', 'active' => ['admin.card', 'admin.catalog*', 'admin.categories*'], 'icon' => 'M4 5h16v14H4zM8 5v14M11 9h6M11 13h6'],
     ['route' => 'admin.menu-rules', 'label' => 'Formules', 'active' => ['admin.menu-rules*'], 'icon' => 'M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4'],
+    ['route' => 'admin.archives', 'label' => 'Archives', 'active' => ['admin.archives*'], 'icon' => 'M3 4h18v4H3zM5 8v12h14V8M10 12h4'],
     ['route' => 'admin.slots', 'label' => 'Créneaux & capacité', 'active' => ['admin.slots*'], 'icon' => 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z'],
     ['route' => 'admin.calendar', 'label' => 'Calendrier', 'active' => ['admin.calendar'], 'icon' => 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'],
     ['route' => 'admin.statistics', 'label' => 'Statistiques', 'active' => ['admin.statistics'], 'icon' => 'M5 20V11M10 20V5M15 20v-8M20 20v-4'],
