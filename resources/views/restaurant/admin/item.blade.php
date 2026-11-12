@@ -1,6 +1,8 @@
-<x-restaurant-layout title="Éditer la carte" :admin="true">
-    <div class="section-heading"><div><p class="eyebrow">LE SOIN DU DÉTAIL</p><h1>{{ $item->exists ? 'Modifier '.$item->name : ['product' => 'Nouveau plat', 'menu' => 'Nouveau menu', 'offer' => 'Nouvelle offre'][$kind] }}</h1></div><a href="{{ route('admin.card') }}">← Retour à la carte</a></div>
-    <form method="post" action="{{ route('admin.catalog.save', [$kind, $item->id]) }}" enctype="multipart/form-data" class="checkout-grid">
+@php($archived = $archived ?? false)
+<x-restaurant-layout :title="$archived ? 'Restaurer un article' : 'Éditer la carte'" :admin="true">
+    <div class="section-heading"><div><p class="eyebrow">{{ $archived ? 'RETOUR SUR LA CARTE' : 'LE SOIN DU DÉTAIL' }}</p><h1>{{ $archived ? 'Restaurer '.$item->name : ($item->exists ? 'Modifier '.$item->name : ['product' => 'Nouveau plat', 'menu' => 'Nouveau menu', 'offer' => 'Nouvelle offre'][$kind]) }}</h1></div>@if($archived)<a href="{{ route('admin.archives') }}">← Retour aux archives</a>@else<a href="{{ route('admin.card') }}">← Retour à la carte</a>@endif</div>
+    @if($archived)<p class="notice">{{ $kind === 'offer' ? 'Cette offre est archivée' : 'Ce plat est archivé' }} depuis le {{ $item->deleted_at?->timezone('Europe/Paris')->format('d/m/Y') }}. Vérifiez ou modifiez les informations ci-dessous{{ $kind === 'offer' ? ', notamment la période de validité et la composition,' : '' }} puis restaurez-{{ $kind === 'offer' ? 'la' : 'le' }} : {{ $kind === 'offer' ? 'elle sera' : 'il sera' }} de nouveau proposé{{ $kind === 'offer' ? 'e' : '' }} à la vente si {{ $kind === 'offer' ? 'elle est disponible' : 'il est disponible' }}.</p>@endif
+    <form method="post" action="{{ $archived ? route('admin.archives.restore', [$kind, $item->id]) : route('admin.catalog.save', [$kind, $item->id]) }}" enctype="multipart/form-data" class="checkout-grid">
         @csrf
         <section class="panel">
             <h2>Présentation</h2>
@@ -25,7 +27,7 @@
             </fieldset>
             <label>Photo · JPG, PNG ou WebP · 20 Mo maximum · compression automatique<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
             @if($item->image)<img class="edit-image" src="{{ Storage::disk('public')->url($item->image) }}" alt="Photo actuelle"><label class="checkbox-label"><input type="checkbox" name="remove_image" value="1"> Retirer la photo</label>@endif
-            <button class="button full">Enregistrer {{ ['product' => 'le plat', 'menu' => 'le menu', 'offer' => 'l’offre'][$kind] }}</button>
+            <button class="button full">{{ $archived ? 'Enregistrer et restaurer' : 'Enregistrer' }} {{ ['product' => 'le plat', 'menu' => 'le menu', 'offer' => 'l’offre'][$kind] }}</button>
         </section>
         <section class="panel">
             @if($kind === 'product')
@@ -71,5 +73,5 @@
             @endif
         </section>
     </form>
-    @if($item->exists)<form class="mt-6" method="post" action="{{ route('admin.catalog.archive', [$kind, $item->id]) }}">@csrf @method('DELETE')<button class="text-button">Archiver cet article</button><p class="muted">Il ne sera plus proposé à la vente. Les anciennes commandes seront conservées.</p></form>@endif
+    @if($item->exists && !$archived)<form class="mt-6" method="post" action="{{ route('admin.catalog.archive', [$kind, $item->id]) }}">@csrf @method('DELETE')<button class="text-button">Archiver cet article</button><p class="muted">Il ne sera plus proposé à la vente. Les anciennes commandes seront conservées et vous pourrez le restaurer depuis les <a href="{{ route('admin.archives') }}">archives</a>.</p></form>@endif
 </x-restaurant-layout>

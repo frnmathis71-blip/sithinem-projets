@@ -10,12 +10,18 @@ use Illuminate\Validation\ValidationException;
 
 class CatalogManagementService
 {
-    /** @param array<string, mixed> $data */
-    public function save(string $kind, ?int $id, array $data): CatalogItem
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  bool  $restore  Also accept an archived item and put it back on sale with these changes.
+     */
+    public function save(string $kind, ?int $id, array $data, bool $restore = false): CatalogItem
     {
-        return app(RestaurantLock::class)->run(function () use ($kind, $id, $data) {
+        return app(RestaurantLock::class)->run(function () use ($kind, $id, $data, $restore) {
             $model = app(CatalogService::class)->model($kind);
-            $entry = $id ? $model::query()->findOrFail($id) : new $model;
+            $entry = $id ? ($restore ? $model::query()->withTrashed() : $model::query())->findOrFail($id) : new $model;
+            if ($restore && $entry->trashed()) {
+                $entry->setAttribute($entry->getDeletedAtColumn(), null);
+            }
             if ($entry instanceof Product && $entry->parent_id !== null) {
                 throw ValidationException::withMessages(['variants' => 'Modifiez cette déclinaison depuis son plat principal.']);
             }

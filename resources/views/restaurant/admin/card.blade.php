@@ -5,6 +5,7 @@
             <a class="button small" href="{{ route('admin.catalog.create', 'product') }}">Ajouter un plat +</a>
             <a class="button small secondary" href="{{ route('admin.menu-rules') }}">Créer un menu</a>
             <a class="button small secondary" href="{{ route('admin.catalog.create', 'offer') }}">Créer une offre</a>
+            <a class="button small secondary" href="{{ route('admin.archives') }}">Archives</a>
         </div>
     </div>
     <details id="categories" class="panel card-categories">

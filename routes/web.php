@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\DynamicMenuController;
 use App\Http\Controllers\OrderPrintController;
 use App\Http\Controllers\PhoneVerificationController;
@@ -50,6 +51,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::get('/menus-personnalisables/nouveau', [DynamicMenuController::class, 'editRule'])->name('menu-rules.create');
     Route::get('/menus-personnalisables/{rule}', [DynamicMenuController::class, 'editRule'])->whereNumber('rule')->name('menu-rules.edit');
     Route::post('/menus-personnalisables/{rule?}', [DynamicMenuController::class, 'saveRule'])->whereNumber('rule')->name('menu-rules.save');
+    Route::delete('/menus-personnalisables/{rule}', [DynamicMenuController::class, 'archiveRule'])->whereNumber('rule')->name('menu-rules.archive');
+    Route::get('/archives', [ArchiveController::class, 'index'])->name('archives');
+    Route::get('/archives/{kind}/{item}', [ArchiveController::class, 'show'])->whereIn('kind', ['product', 'offer', 'formula'])->whereNumber('item')->name('archives.show');
+    Route::post('/archives/{kind}/{item}', [ArchiveController::class, 'restore'])->whereIn('kind', ['product', 'offer', 'formula'])->whereNumber('item')->name('archives.restore');
 
     Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
     Route::get('/statistiques', [AdminController::class, 'dashboard'])->name('statistics');
