@@ -19,6 +19,9 @@
                 <input type="hidden" name="offer_only" value="0">
                 <label class="checkbox-label"><input type="checkbox" name="offer_only" value="1" @checked(old('offer_only', $item->offer_only ?? false))> Réserver ce produit aux offres</label>
                 <p class="muted">Il ne sera pas vendu seul ni inclus dans un menu classique. Ce choix s’applique aussi à ses déclinaisons.</p>
+                <input type="hidden" name="veggie" value="0">
+                <label class="checkbox-label"><input type="checkbox" name="veggie" value="1" @checked(old('veggie', $item->veggie ?? false))> <img class="veggie-logo" src="{{ asset('images/veggie.svg') }}" alt=""> Plat veggie</label>
+                <p class="muted">Le logo veggie s’affiche dans la description du plat sur la carte. Pour un plat à déclinaisons, cochez plutôt les déclinaisons concernées.</p>
             @endif
             @php($limitDays = (bool) old('limit_weekdays', $item->weekdays() !== null))
             <input type="hidden" name="limit_weekdays" value="0">
@@ -41,7 +44,7 @@
                 <input type="hidden" name="has_variants" value="0">
                 <label class="checkbox-label"><input type="checkbox" name="has_variants" value="1" data-variants-toggle @checked(old('has_variants', $item->has_variants ?? false))> Proposer plusieurs déclinaisons</label>
                 <p class="muted">Exemples : « Petite », « Grande », « Poulet », « Grand · légumes ». Chaque déclinaison a son propre prix. Le client choisit une déclinaison avant de l’ajouter au panier.</p>
-                @php($variantRows = old('variants', $item->exists ? $item->variants->map(fn($variant) => ['id' => $variant->id, 'label' => $variant->variant_label, 'price' => number_format($variant->price / 100, 2, '.', ''), 'available' => $variant->available ? '1' : '0', 'image' => $variant->image])->all() : []))
+                @php($variantRows = old('variants', $item->exists ? $item->variants->map(fn($variant) => ['id' => $variant->id, 'label' => $variant->variant_label, 'price' => number_format($variant->price / 100, 2, '.', ''), 'available' => $variant->available ? '1' : '0', 'veggie' => $variant->veggie, 'image' => $variant->image])->all() : []))
                 @php($variantRows = $variantRows ?: [['id' => '', 'label' => '', 'price' => '', 'available' => '1']])
                 <div data-variants-panel>
                     <div data-variant-rows>@foreach($variantRows as $index => $variant)@include('restaurant.admin.variant-fields', ['index' => $index, 'variant' => $variant])@endforeach</div>

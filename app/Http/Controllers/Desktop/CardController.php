@@ -43,9 +43,9 @@ class CardController extends Controller
         $data = ['kind' => $kind, 'id' => $entry->getKey(), 'name' => $entry->name, 'description' => $entry->description, 'price' => $entry->exists ? $entry->price : null,
             'available' => $entry->exists ? $entry->available : true, 'image' => DesktopPresenter::image($entry->image)];
         if ($entry instanceof Product) {
-            $data += ['category_id' => $entry->getAttribute('category_id'), 'display_category_id' => $entry->display_category_id, 'offer_only' => $entry->offer_only, 'has_variants' => $entry->has_variants,
+            $data += ['category_id' => $entry->getAttribute('category_id'), 'display_category_id' => $entry->display_category_id, 'offer_only' => $entry->offer_only, 'veggie' => $entry->veggie, 'has_variants' => $entry->has_variants,
                 'restricted_sides' => (bool) $entry->getAttribute('restricted_sides'), 'compatible_side_ids' => $entry->getAttribute('compatible_side_ids') ?? [],
-                'variants' => $entry->exists ? $entry->variants->map(fn (Product $variant) => ['id' => $variant->id, 'label' => $variant->variant_label, 'price' => $variant->price, 'available' => $variant->available, 'image' => DesktopPresenter::image($variant->image)])->values()->all() : [],
+                'variants' => $entry->exists ? $entry->variants->map(fn (Product $variant) => ['id' => $variant->id, 'label' => $variant->variant_label, 'price' => $variant->price, 'available' => $variant->available, 'veggie' => $variant->veggie, 'image' => DesktopPresenter::image($variant->image)])->values()->all() : [],
                 'sides' => $choices->filter(fn (Product $product) => $product->categoryCode() === 'side')->map(fn (Product $side) => ['id' => $side->id, 'name' => $side->displayName()])->values()->all()];
         } else {
             $data += ['composition' => $operations->composition($kind, $item),

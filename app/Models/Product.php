@@ -12,16 +12,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $has_variants
  * @property bool $offer_only
  * @property int|null $display_category_id
+ * @property bool $veggie
  * @property-read Product|null $parent
  */
 class Product extends CatalogItem
 {
-    protected $attributes = ['available' => true, 'has_variants' => false, 'offer_only' => false, 'restricted_sides' => false];
+    protected $attributes = ['available' => true, 'has_variants' => false, 'offer_only' => false, 'restricted_sides' => false, 'veggie' => false];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return [...parent::casts(), 'has_variants' => 'boolean', 'offer_only' => 'boolean', 'restricted_sides' => 'boolean', 'compatible_side_ids' => 'array', 'display_category_id' => 'integer'];
+        return [...parent::casts(), 'has_variants' => 'boolean', 'offer_only' => 'boolean', 'restricted_sides' => 'boolean', 'compatible_side_ids' => 'array', 'display_category_id' => 'integer', 'veggie' => 'boolean'];
     }
 
     /** @return BelongsTo<Product, $this> */
@@ -61,6 +62,16 @@ class Product extends CatalogItem
         $categoryId = $owner->getAttribute('display_category_id') ?? $owner->getAttribute('category_id');
 
         return $categoryId === null ? null : (int) $categoryId;
+    }
+
+    /** A dish with variants is veggie when ticked itself, or when every one of its variants is. */
+    public function isVeggie(): bool
+    {
+        if ($this->veggie) {
+            return true;
+        }
+
+        return $this->has_variants && $this->variants->isNotEmpty() && $this->variants->every(fn (Product $variant) => $variant->veggie);
     }
 
     public function requiresSide(): bool

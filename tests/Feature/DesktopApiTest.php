@@ -162,3 +162,12 @@ test('the desktop app lists a dish under its display category', function () {
     $this->withToken($token)->getJson(route('desktop.card'))->assertOk()->assertJsonFragment(['name' => 'Curry de poulet', 'display_category_id' => $desserts]);
     $this->withToken($token)->getJson(route('desktop.ordering.catalog'))->assertOk()->assertJsonFragment(['name' => 'Curry de poulet', 'category_id' => $desserts]);
 });
+
+test('the desktop app ticks a dish and its variants veggie', function () {
+    $token = desktopToken($this);
+    $this->withToken($token)->postJson(route('desktop.card.save', 'product'), ['name' => 'Riz sauté', 'available' => true, 'category_id' => $this->main->category_id, 'veggie' => 0, 'has_variants' => 1,
+        'variants' => [['label' => 'Légumes', 'price' => '9', 'available' => 1, 'veggie' => 1], ['label' => 'Poulet', 'price' => '10', 'available' => 1, 'veggie' => 0]]])->assertCreated();
+    $dish = Product::query()->where('name', 'Riz sauté')->whereNull('parent_id')->firstOrFail();
+    $this->withToken($token)->getJson(route('desktop.card.item', ['product', $dish->id]))->assertOk()
+        ->assertJsonPath('item.veggie', false)->assertJsonPath('item.variants.0.veggie', true)->assertJsonPath('item.variants.1.veggie', false);
+});

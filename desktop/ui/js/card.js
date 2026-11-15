@@ -40,19 +40,21 @@ async function editProduct(id, reload) {
   const category = select(categoryOptions(data.categories, data.labels), item.category_id ?? '');
   const displayCategory = select([{ value: '', label: 'Celle de son type de plat' }, ...data.categories.map((entry) => ({ value: entry.id, label: entry.name }))], item.display_category_id ?? '');
   const offerOnly = check('Réserver ce produit aux offres', { checked: item.offer_only });
+  const veggie = check('Plat veggie (logo dans la description sur la carte)', { checked: item.veggie });
   const photo = photoInput(item.image);
   const restricted = check('Limiter aux accompagnements cochés', { checked: item.restricted_sides });
   const sides = item.sides.map((side) => ({ side, box: check(side.name, { checked: item.compatible_side_ids.includes(side.id) }) }));
   const variantsToggle = check('Proposer plusieurs déclinaisons', { checked: item.has_variants });
   const rows = h('div', { class: 'variant-rows' });
   const variants = [];
-  function addVariant(variant = { id: '', label: '', price: null, available: true, image: null }) {
+  function addVariant(variant = { id: '', label: '', price: null, available: true, veggie: false, image: null }) {
     const label = h('input', { value: variant.label || '', maxlength: '100', placeholder: 'Grande · poulet' });
     const value = h('input', { inputmode: 'decimal', value: decimal(variant.price), placeholder: '12,50' });
     const state = select([{ value: '1', label: 'Disponible' }, { value: '0', label: 'Indisponible' }], variant.available ? '1' : '0');
     const picture = photoInput(variant.image);
-    const entry = { variant, label, value, state, picture };
-    entry.node = h('div', { class: 'variant-row' }, h('div', { class: 'grid-3' }, field('Déclinaison', label), field('Prix (€)', value), field('Disponibilité', state)), picture.node,
+    const isVeggie = check('Déclinaison veggie', { checked: variant.veggie });
+    const entry = { variant, label, value, state, picture, isVeggie };
+    entry.node = h('div', { class: 'variant-row' }, h('div', { class: 'grid-3' }, field('Déclinaison', label), field('Prix (€)', value), field('Disponibilité', state)), isVeggie, picture.node,
       h('button', { type: 'button', class: 'link danger', onclick: () => { variants.splice(variants.indexOf(entry), 1); entry.node.remove(); } }, 'Retirer cette déclinaison'));
     variants.push(entry); rows.append(entry.node);
   }
@@ -65,7 +67,7 @@ async function editProduct(id, reload) {
     h('section', {}, h('h3', { text: 'Présentation' }), field('Nom', name), field('Description', description),
       h('div', { class: 'grid-2' }, field('Prix (€)', price), field('Disponibilité', available)), h('div', { class: 'grid-2' }, field('Type de plat', category), field('Afficher dans la catégorie', displayCategory)),
       h('p', { class: 'hint', text: 'Le type de plat règle les accompagnements et les formules ; la catégorie d’affichage choisit la rubrique de la carte.' }),
-      offerOnly, h('p', { class: 'hint', text: 'Un produit réservé aux offres n’est ni vendu seul ni inclus dans un menu classique.' }),
+      offerOnly, h('p', { class: 'hint', text: 'Un produit réservé aux offres n’est ni vendu seul ni inclus dans un menu classique.' }), veggie,
       h('div', { class: 'field' }, h('span', { class: 'label', text: 'Photo · JPG, PNG ou WebP · 20 Mo maximum' }), photo.node)),
     h('section', {}, h('h3', { text: 'Déclinaisons' }), variantsToggle, h('p', { class: 'hint', text: 'Exemples : « Petite », « Grande », « Poulet ». Chaque déclinaison a son propre prix.' }), variantPanel),
     h('details', { class: 'box' }, h('summary', { text: 'Accompagnements du plat classique' }),
@@ -76,12 +78,12 @@ async function editProduct(id, reload) {
   saveButton.onclick = async () => {
     const hasVariants = variantsToggle.querySelector('input').checked;
     const form = [['name', name.value], ['description', description.value], ['available', available.value], ['category_id', category.value], ['display_category_id', displayCategory.value],
-      ['offer_only', offerOnly.querySelector('input').checked], ['has_variants', hasVariants], ['restricted_sides', restricted.querySelector('input').checked], ...(await photo.entries())];
+      ['offer_only', offerOnly.querySelector('input').checked], ['veggie', veggie.querySelector('input').checked], ['has_variants', hasVariants], ['restricted_sides', restricted.querySelector('input').checked], ...(await photo.entries())];
     if (!hasVariants) form.push(['price', price.value.trim()]);
     for (const entry of sides) if (entry.box.querySelector('input').checked) form.push(['compatible_side_ids[]', entry.side.id]);
     if (hasVariants) for (const [index, entry] of variants.entries()) {
       const prefix = 'variants[' + index + ']';
-      form.push([prefix + '[id]', entry.variant.id || ''], [prefix + '[label]', entry.label.value], [prefix + '[price]', entry.value.value.trim()], [prefix + '[available]', entry.state.value], ...(await entry.picture.entries(prefix)));
+      form.push([prefix + '[id]', entry.variant.id || ''], [prefix + '[label]', entry.label.value], [prefix + '[price]', entry.value.value.trim()], [prefix + '[available]', entry.state.value], [prefix + '[veggie]', entry.isVeggie.querySelector('input').checked], ...(await entry.picture.entries(prefix)));
     }
     saveButton.disabled = true;
     try { await api('POST', '/card/product' + (id ? '/' + id : ''), { form }); toast('Plat enregistré.'); closeDrawer(); reload(); }

@@ -347,6 +347,9 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 .restaurant .footer-links a, .restaurant .footer-links span { padding:3px 0; color:var(--muted); }
 .restaurant .footer-links a:hover { color:var(--ink); }
 .restaurant .footer-copy { grid-column:1 / -1; margin:0; padding-top:18px; border-top:1px solid var(--line); font-size:.75rem; }
+.restaurant .footer-copy { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.restaurant .veggie-logo, .variant-card .veggie-logo { display:inline-block; width:1.35em; height:1.35em; vertical-align:-.3em; }
+.restaurant .halal-logo { width:56px; height:56px; flex:none; }
 
 /* Floating cart on phones and tablets. */
 .restaurant .mobile-cart { display:none; }

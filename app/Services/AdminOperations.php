@@ -147,6 +147,7 @@ class AdminOperations
                 }
             }];
             $rules['display_category_id'] = 'nullable|integer|exists:categories,id';
+            $rules['veggie'] = 'sometimes|boolean';
             $rules['has_variants'] = 'sometimes|boolean';
             $rules['offer_only'] = 'sometimes|boolean';
             $rules['price'] = ['exclude_if:has_variants,1', 'required', $money];
@@ -157,6 +158,7 @@ class AdminOperations
             $rules['variants.*.image'] = 'nullable|image|mimes:jpg,jpeg,png,webp|max:20480';
             $rules['variants.*.remove_image'] = 'sometimes|boolean';
             $rules['variants.*.available'] = 'required|boolean';
+            $rules['variants.*.veggie'] = 'sometimes|boolean';
         } else {
             $rules['composition'] = 'nullable|array';
             $rules['composition.*'] = 'nullable|integer|min:0|max:50';
