@@ -8,7 +8,7 @@ Le restaurant a modifié l’heure de retrait de votre commande **{{ $order->num
 - Ancienne heure : ~~{{ $previous->date->format('d/m/Y') }} à {{ substr($previous->starts_at, 0, 5) }}~~
 - **Nouvelle heure : {{ $order->slot->date->format('d/m/Y') }} à {{ substr($order->slot->starts_at, 0, 5) }}**
 
-<x-mail::button :url="$order->customerUrl()">
+<x-mail::button :url="route('orders.show', $order)">
 Suivre ma commande
 </x-mail::button>
 

@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Cache;
 /**
  * @property int $id
  * @property int|null $user_id
- * @property string|null $guest_token
  * @property int $time_slot_id
  * @property string $number
  * @property string $status
@@ -65,22 +64,10 @@ class Order extends Model
     }
 
     /** Whether the customer still follows this order live (on its way, or waiting for its payment). */
-    /** Placed on the website without an account: the customer follows it through a secret link. */
+    /** Placed on the website without an account: no online tracking, only a confirmation page right after ordering. */
     public function isGuest(): bool
     {
-        return $this->user_id === null && $this->guest_token !== null;
-    }
-
-    /**
-     * The customer's page for this order: their account page, or the secret link of a guest order.
-     *
-     * @param  array<string, string>  $query
-     */
-    public function customerUrl(array $query = []): string
-    {
-        return $this->isGuest()
-            ? route('orders.guest', ['order' => $this, 'token' => $this->guest_token, ...$query])
-            : route('orders.show', ['order' => $this, ...$query]);
+        return $this->user_id === null && $this->source === 'online';
     }
 
     public function isFollowed(): bool
@@ -98,12 +85,6 @@ class Order extends Model
             ->map(fn (Order $order) => $order->id.':'.$order->status.':'.$order->time_slot_id.':'.$order->total.':'.$order->getRawOriginal('paid_at'))->implode('|'));
     }
 
-    /** Changes whenever this one order moves on, is moved, edited or paid (a guest's pages poll it). */
-    public function trackingSignature(): string
-    {
-        return md5($this->status.'|'.$this->time_slot_id.'|'.$this->total.'|'.$this->getRawOriginal('paid_at'));
-    }
-
     public const PAYMENT_METHODS = ['onsite' => 'Sur place au retrait', 'online' => 'En ligne'];
 
     /** Older status names, current ones, and the changes the restaurant made to an order. */
@@ -115,9 +96,6 @@ class Order extends Model
     }
 
     protected $guarded = [];
-
-    /** The guest's tracking link secret never leaves the server in a serialised order. */
-    protected $hidden = ['guest_token'];
 
     /** Popular dishes on the home page are counted from orders: recount after any change. */
     protected static function booted(): void

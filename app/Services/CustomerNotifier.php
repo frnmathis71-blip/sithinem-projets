@@ -22,7 +22,7 @@ class CustomerNotifier
                 report($exception);
             }
         }
-        $this->sms($order->phone, 'Sithinem : votre commande '.$order->number.' sera prête le '.$order->slot->date->format('d/m').' à '.substr($order->slot->starts_at, 0, 5).' (au lieu de '.substr($previous->starts_at, 0, 5).'). Suivi : '.$order->customerUrl());
+        $this->sms($order->phone, 'Sithinem : votre commande '.$order->number.' sera prête le '.$order->slot->date->format('d/m').' à '.substr($order->slot->starts_at, 0, 5).' (au lieu de '.substr($previous->starts_at, 0, 5).').'.($order->isGuest() ? '' : ' Suivi : '.route('orders.show', $order)));
     }
 
     public function smsEnabled(): bool

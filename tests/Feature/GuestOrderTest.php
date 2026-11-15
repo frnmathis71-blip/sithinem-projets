@@ -4,10 +4,11 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\TimeSlot;
 use App\Models\User;
-use App\Services\PersonalDataService;
+use App\Services\CustomerNotifier;
 use App\Services\SlotService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -26,23 +27,25 @@ afterEach(function () {
 test('the checkout asks a guest for their first name, last name and phone', function () {
     $this->withSession(['cart' => $this->cart])->get(route('cart'))->assertOk()
         ->assertSee('name="first_name"', false)->assertSee('name="last_name"', false)->assertSee('name="phone"', false)
-        ->assertSee('Confirmer ma commande');
+        ->assertSee('Confirmer ma commande')->assertDontSee('Connectez-vous pour confirmer votre commande');
 });
 
-test('a guest can order with their name and phone, then follow it through its link', function () {
+test('a guest can order with their name and phone and gets a confirmation without tracking', function () {
     $response = $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)(['first_name' => ' Marie ', 'last_name' => ' Dupont ']))
         ->assertSessionHasNoErrors();
     $order = Order::query()->firstOrFail();
-    expect($order->user_id)->toBeNull()->and($order->customer_name)->toBe('Marie Dupont')->and($order->phone)->toBe('+33612345678')
-        ->and($order->status)->toBe('received')->and($order->guest_token)->toHaveLength(48)
+    expect($order->user_id)->toBeNull()->and($order->isGuest())->toBeTrue()
+        ->and($order->customer_name)->toBe('Marie Dupont')->and($order->phone)->toBe('+33612345678')->and($order->status)->toBe('received')
         ->and(User::query()->count())->toBe(0)
         ->and(DB::table('order_status_histories')->where('order_id', $order->id)->value('user_id'))->toBeNull()
         ->and(DB::table('notification_outbox')->where('order_id', $order->id)->exists())->toBeTrue();
-    $response->assertRedirect($order->customerUrl());
-    $this->get($order->customerUrl())->assertOk()->assertSee('Marie Dupont')->assertSee('Nems')->assertSee('Gardez le lien');
-    $this->getJson(route('orders.guest.tracking', [$order, $order->guest_token]))->assertOk()->assertJsonPath('status', 'received');
-    // The home page reminds the guest of their order during the visit.
-    $this->get(route('home'))->assertOk()->assertSee('Commande #'.$order->id)->assertSee($order->customerUrl(), false);
+    $response->assertRedirect(route('orders.confirmation', $order));
+    $this->get(route('orders.confirmation', $order))->assertOk()
+        ->assertSee('votre commande #'.$order->id.' est enregistrée')->assertSee('Marie Dupont')->assertSee('Nems')
+        ->assertSee('ne peut pas être suivie en ligne')
+        ->assertDontSee('SUIVI EN DIRECT')->assertDontSee('data-order-tracking', false)->assertDontSee('Historique');
+    // No banner on the home page either.
+    $this->get(route('home'))->assertOk()->assertDontSee('Commande #'.$order->id);
 });
 
 test('first name, last name and phone are required to order without an account', function (string $field) {
@@ -51,23 +54,24 @@ test('first name, last name and phone are required to order without an account',
     expect(Order::query()->count())->toBe(0);
 })->with(['first_name', 'last_name', 'phone']);
 
-test('a guest order cannot be seen without its secret link', function () {
+test('the confirmation of a guest order is only shown to the session that placed it', function () {
     $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)());
     $order = Order::query()->firstOrFail();
-    $this->get(route('orders.guest', [$order, Str::random(48)]))->assertNotFound();
-    $this->getJson(route('orders.guest.tracking', [$order, Str::random(48)]))->assertNotFound();
-    $this->post(route('orders.guest.pay', [$order, Str::random(48)]))->assertNotFound();
+    $this->flushSession();
+    $this->get(route('orders.confirmation', $order))->assertNotFound();
+    $this->post(route('orders.confirmation.pay', $order))->assertNotFound();
     $this->get(route('orders.show', $order))->assertRedirect(route('login'));
     $this->actingAs(User::factory()->create())->get(route('orders.show', $order))->assertForbidden();
     $this->getJson(route('orders.tracking', $order))->assertForbidden();
 });
 
-test('an account order cannot be reached through the guest link', function () {
+test('an account order keeps its tracking and has no guest confirmation page', function () {
     $client = User::factory()->create();
-    $this->actingAs($client)->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)())->assertSessionHasNoErrors();
+    $this->actingAs($client)->withSession(['cart' => $this->cart, 'guest_orders' => [1, 2, 3]])->post(route('orders.store'), ($this->order)())->assertSessionHasNoErrors();
     $order = Order::query()->firstOrFail();
-    expect($order->user_id)->toBe($client->id)->and($order->guest_token)->toBeNull()->and($order->customer_name)->toBe(trim($client->first_name.' '.$client->name));
-    $this->get('/suivi/'.$order->id.'/'.Str::random(48))->assertNotFound();
+    expect($order->user_id)->toBe($client->id)->and($order->isGuest())->toBeFalse();
+    $this->get(route('orders.show', $order))->assertOk()->assertSee('SUIVI EN DIRECT');
+    $this->get(route('orders.confirmation', $order))->assertNotFound();
 });
 
 test('a guest cannot pay on site while SMS verification is on', function () {
@@ -84,13 +88,11 @@ test('placing the same guest checkout twice keeps one order', function () {
     expect(Order::query()->count())->toBe(1);
 });
 
-test('anonymising an old guest order also disables its link', function () {
+test('the pickup change text message sends a guest no tracking link', function () {
+    config(['services.sms.enabled' => true, 'services.sms.from' => '+33700000000', 'services.twilio.account_sid' => 'AC123', 'services.twilio.auth_token' => 'secret']);
+    Http::fake();
     $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)());
-    $order = Order::query()->firstOrFail();
-    $url = $order->customerUrl();
-    $order->update(['status' => 'completed']);
-    $this->travel(5)->years();
-    app(PersonalDataService::class)->purge();
-    expect($order->fresh()->customer_name)->toBe(PersonalDataService::ERASED_NAME)->and($order->fresh()->guest_token)->toBeNull();
-    $this->get($url)->assertNotFound();
+    $order = Order::query()->with('slot')->firstOrFail();
+    app(CustomerNotifier::class)->pickupChanged($order, $this->slot);
+    Http::assertSent(fn ($request) => str_contains($request['Body'], $order->number) && ! str_contains($request['Body'], 'Suivi'));
 });

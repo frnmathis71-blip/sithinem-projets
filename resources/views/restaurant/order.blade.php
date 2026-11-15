@@ -70,22 +70,26 @@
 </div>
 @else
 {{-- Checked every 3 seconds while the order is on its way: this part is refreshed in place when the restaurant changes it. --}}
-<div data-live-region="order" @if($order->isFollowed() && $order->isGuest()) data-order-tracking="{{ route('orders.guest.tracking', [$order, $order->guest_token]) }}" data-signature="{{ $order->trackingSignature() }}" @elseif($order->isFollowed()) data-order-tracking="{{ route('orders.live') }}" data-signature="{{ \App\Models\Order::liveSignature((int) auth()->id()) }}" @endif>
+{{-- A guest (no account) only gets this summary: no live tracking, no history. --}}
+@php($guest = $order->isGuest())
+<div data-live-region="order" @if($order->isFollowed() && !$guest) data-order-tracking="{{ route('orders.live') }}" data-signature="{{ \App\Models\Order::liveSignature((int) auth()->id()) }}" @endif>
 @include('restaurant.customer-message')
-<div class="section-heading"><div><p class="eyebrow">{{ $order->number }}</p><h1>Commande #{{ $order->id }}</h1></div><span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span></div>
+<div class="section-heading"><div><p class="eyebrow">{{ $order->number }}</p><h1>{{ $guest && $order->isActive() ? 'Merci, votre commande #'.$order->id.' est enregistrée' : 'Commande #'.$order->id }}</h1></div>@unless($guest && $order->isActive())<span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span>@endunless</div>
 @if($order->status === 'awaiting_payment' && !$order->paid_at)
-<div class="notice payment-pending" role="status"><p>{{ request('paiement') === 'annule' ? 'Le paiement n’a pas été effectué.' : 'Votre commande attend son paiement en ligne.' }} Votre créneau reste réservé {{ \App\Services\StripeCheckoutService::PAYMENT_WINDOW }} minutes ; sans paiement, la commande sera annulée.</p><form method="post" action="{{ $order->isGuest() ? route('orders.guest.pay', [$order, $order->guest_token]) : route('orders.pay', $order) }}">@csrf<button class="button">Payer maintenant · {{ $money($order->total) }}</button></form></div>
+<div class="notice payment-pending" role="status"><p>{{ request('paiement') === 'annule' ? 'Le paiement n’a pas été effectué.' : 'Votre commande attend son paiement en ligne.' }} Votre créneau reste réservé {{ \App\Services\StripeCheckoutService::PAYMENT_WINDOW }} minutes ; sans paiement, la commande sera annulée.</p><form method="post" action="{{ $guest ? route('orders.confirmation.pay', $order) : route('orders.pay', $order) }}">@csrf<button class="button">Payer maintenant · {{ $money($order->total) }}</button></form></div>
 @elseif($order->payment_method === 'online' && $order->paid_at && request('paiement') === 'confirme')
 <div class="notice success" role="status">Paiement reçu, merci ! Votre commande est transmise à la cuisine.</div>
 @endif
+@unless($guest)
 <section class="panel order-tracking">
     <p class="eyebrow">SUIVI EN DIRECT</p>
     @include('restaurant.order-steps')
     <p class="order-tracking-message" aria-live="polite">{{ \App\Models\Order::TRACKING[$order->status] ?? ($order->status === 'cancelled' ? 'Cette commande a été annulée. Contactez-nous pour toute question.' : 'Votre commande sera transmise au restaurant dès réception du paiement.') }}</p>
 </section>
+@endunless
 <div class="checkout-grid"><section class="panel"><h2>Votre sélection</h2>@foreach($order->items as $item)<div @class(['cart-row', 'promo-row' => $item->item_type === 'promotion'])><div><h3>{{ $item->item_type === 'promotion' ? $item->name : $item->quantity.' × '.$item->name }}</h3>@if($item->pricing_snapshot['promotion'] ?? null)<span class="badge promo">{{ $item->pricing_snapshot['promotion'] }} · au lieu de {{ $money($item->pricing_snapshot['original_price']) }}</span>@endif @if($item->item_type !== 'product')<p>@foreach($item->composition as $part){{ $part['quantity'] }} × {{ $part['name'] }}{{ !$loop->last ? ' · ' : '' }}@endforeach</p>@endif</div><strong>{{ $money($item->quantity * $item->unit_price) }}</strong></div>@endforeach<div class="total-row"><span>Total</span><strong>{{ $money($order->total) }}</strong></div><p class="payment-note">{{ $paymentNote }}</p></section>
 <section class="panel"><p class="eyebrow">RETRAIT AU RESTAURANT</p><h2>{{ $order->slot->date->format('d/m/Y') }} à {{ substr($order->slot->starts_at, 0, 5) }}</h2><p>{{ $order->customer_name }}<br><a href="tel:{{ preg_replace('/[^+0-9]/', '', $order->phone) }}">{{ $order->phone }}</a></p>
-<h3 class="mt-6">Historique</h3><ol class="timeline">@foreach($histories as $history)<li><strong>{{ \App\Models\Order::HISTORY_LABELS[$history->to_status] ?? $history->to_status }}</strong><span>{{ \Carbon\CarbonImmutable::parse($history->created_at, 'UTC')->timezone('Europe/Paris')->format('d/m à H:i') }}</span></li>@endforeach</ol>@if($order->isGuest())<p class="muted">Gardez le lien de cette page pour suivre votre commande : il est personnel, ne le partagez pas.</p>@else<a href="{{ route('orders.index') }}">← Toutes les commandes</a>@endif</section></div>
+@if($guest)<p class="muted">Présentez-vous au restaurant à l’heure de retrait en donnant votre nom ou le numéro de commande. Sans compte, la commande ne peut pas être suivie en ligne : <a href="{{ route('register') }}">créez un compte</a> pour suivre vos prochaines commandes.</p>@else<h3 class="mt-6">Historique</h3><ol class="timeline">@foreach($histories as $history)<li><strong>{{ \App\Models\Order::HISTORY_LABELS[$history->to_status] ?? $history->to_status }}</strong><span>{{ \Carbon\CarbonImmutable::parse($history->created_at, 'UTC')->timezone('Europe/Paris')->format('d/m à H:i') }}</span></li>@endforeach</ol><a href="{{ route('orders.index') }}">← Toutes les commandes</a>@endif</section></div>
 </div>
 @endif
 </x-restaurant-layout>

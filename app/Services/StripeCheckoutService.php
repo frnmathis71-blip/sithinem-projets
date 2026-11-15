@@ -32,16 +32,16 @@ class StripeCheckoutService
                 return $session['url'];
             }
         }
-        $page = $order->customerUrl();
-        $separator = str_contains($page, '?') ? '&' : '?';
+        // A guest has no order page: they come back to the confirmation page of their visit.
+        $page = $order->isGuest() ? route('orders.confirmation', $order) : route('orders.show', $order);
         $session = $this->client()->withHeaders(['Idempotency-Key' => 'checkout-'.$order->id.'-'.md5((string) $order->stripe_session_id)])
             ->post(self::API.'/checkout/sessions', [
                 'mode' => 'payment',
                 'client_reference_id' => (string) $order->id,
                 // A guest gave no email address: Stripe asks for one on its payment page.
                 'customer_email' => $order->user?->email,
-                'success_url' => $page.$separator.'paiement=confirme&session_id={CHECKOUT_SESSION_ID}',
-                'cancel_url' => $page.$separator.'paiement=annule',
+                'success_url' => $page.'?paiement=confirme&session_id={CHECKOUT_SESSION_ID}',
+                'cancel_url' => $page.'?paiement=annule',
                 'expires_at' => now()->addMinutes(self::PAYMENT_WINDOW)->addMinute()->timestamp,
                 'locale' => 'fr',
                 'metadata' => ['order_id' => $order->id, 'order_number' => $order->number],
