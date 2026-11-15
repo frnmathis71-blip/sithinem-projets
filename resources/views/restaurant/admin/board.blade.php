@@ -4,7 +4,7 @@
 <div class="admin-page-head">
     <div><p class="eyebrow">LE SERVICE</p><h1>{{ $scope === 'active' ? 'En préparation' : ($scope === 'history' ? 'Historique des commandes' : 'Toutes les commandes') }}</h1><p class="admin-date" data-board-date>{{ $day->locale('fr')->translatedFormat('l j F Y') }}</p></div>
     <div class="board-head-actions">
-        {{-- Off on every page load and never remembered (autocomplete="off" stops browsers restoring the box). --}}
+        {{-- Remembered on this device by app.js (localStorage) until switched off; autocomplete="off" leaves that to the script. --}}
         <label class="order-mode-switch"><input type="checkbox" role="switch" autocomplete="off" data-order-mode data-sound="{{ asset('sounds/nouvelle-commande.wav') }}" data-status-url="{{ route('admin.orders.status', '__ORDER__') }}"><span class="order-mode-track" aria-hidden="true"></span><span>Mode commande</span></label>
     <div class="admin-toolbar">
         <form class="day-picker" method="get" action="{{ route('admin.orders') }}" aria-label="Consulter une autre journée">
