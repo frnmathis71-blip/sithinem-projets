@@ -144,6 +144,7 @@ function chooseVariant(products, onChoose, showPrice, trigger) {
         image.draggable = false;
         image.decoding = 'async';
         const label = document.createElement('strong'); label.textContent = product.variant_name || product.name;
+        if (product.veggie_logo) { const logo = document.createElement('img'); logo.className = 'veggie-logo'; logo.src = product.veggie_logo; logo.alt = 'Veggie'; logo.title = 'Veggie'; label.prepend(logo, ' '); }
         button.append(image, label);
         if (showPrice) { const price = document.createElement('span'); price.textContent = money(product.price); button.append(price); }
         button.addEventListener('click', () => { dialog.close(); onChoose(product); });

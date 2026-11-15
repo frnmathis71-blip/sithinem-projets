@@ -105,7 +105,7 @@ class DynamicMenuService
             ->map(function (Product $p) {
                 $image = $p->image ?: $p->parent?->image;
 
-                return ['group_id' => $p->parent_id ?? $p->id, 'group_name' => $p->parent_id ? $p->parent->name : $p->name, 'variant_name' => $p->variant_label, 'prix_supplement' => $p->parent ? max(0, $p->price - $p->parent->price) : 0, 'group_image' => ($p->parent?->image ?: $image) ? Storage::disk('public')->url($p->parent?->image ?: $image) : asset('images/product-placeholder.svg'), 'id' => $p->id, 'name' => $p->displayName(), 'code' => $p->categoryCode(), 'price' => $p->price, 'image_url' => $image ? Storage::disk('public')->url($image) : asset('images/product-placeholder.svg'), 'has_photo' => (bool) $image, 'side_ids' => $this->sides($p)];
+                return ['group_id' => $p->parent_id ?? $p->id, 'group_name' => $p->parent_id ? $p->parent->name : $p->name, 'variant_name' => $p->variant_label, 'prix_supplement' => $p->parent ? max(0, $p->price - $p->parent->price) : 0, 'group_image' => ($p->parent?->image ?: $image) ? Storage::disk('public')->url($p->parent?->image ?: $image) : asset('images/product-placeholder.svg'), 'id' => $p->id, 'name' => $p->displayName(), 'code' => $p->categoryCode(), 'price' => $p->price, 'image_url' => $image ? Storage::disk('public')->url($image) : asset('images/product-placeholder.svg'), 'has_photo' => (bool) $image, 'veggie_logo' => $p->veggie || $p->parent?->veggie ? asset('images/veggie.svg') : null, 'side_ids' => $this->sides($p)];
             })->values()->all();
     }
 

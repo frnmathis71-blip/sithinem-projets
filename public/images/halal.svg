@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-labelledby="t"><title id="t">Halal</title>
+<circle cx="60" cy="60" r="56" fill="#fffdf8" stroke="#2f6b3f" stroke-width="5"/>
+<circle cx="60" cy="60" r="47" fill="none" stroke="#2f6b3f" stroke-width="1.5"/>
+<text x="60" y="58" text-anchor="middle" font-family="'Noto Naskh Arabic','Geeza Pro','Segoe UI','Arial',sans-serif" font-size="30" font-weight="700" fill="#2f6b3f">حلال</text>
+<text x="60" y="86" text-anchor="middle" font-family="'Instrument Sans','Arial',sans-serif" font-size="17" font-weight="800" letter-spacing="2.5" fill="#2f6b3f">HALAL</text>
+</svg>
