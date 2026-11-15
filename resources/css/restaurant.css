@@ -802,3 +802,15 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width:600px) {
     .restaurant .product-bottom.has-choice { grid-template-columns:minmax(0,1fr); gap:6px; }
 }
+
+/* Variant choice: same card widths as the three-column grid, but a short last row (two variants, or
+   four on a phone) is centred instead of leaving an empty cell on the right. */
+.variant-dialog .story-product-grid { display:flex; flex-wrap:wrap; justify-content:center; gap:20px; }
+.variant-dialog .story-product-grid > * { flex:0 0 calc((100% - 40px) / 3); min-width:0; }
+@media(max-width:700px) {
+    .variant-dialog .story-product-grid { gap:14px; }
+    .variant-dialog .story-product-grid > * { flex-basis:calc((100% - 14px) / 2); }
+}
+@media(max-width:360px) {
+    .variant-dialog .story-product-grid > * { flex-basis:100%; }
+}
