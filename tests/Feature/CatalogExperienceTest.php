@@ -134,4 +134,7 @@ test('menu builder shows each dish description like the menu cards', function ()
     $html = $this->get(route('menus.show', $rule))->assertOk()->assertSee('Vermicelles, salade croquante et nems maison.')->getContent();
     // A description that only repeats the name is not shown twice.
     expect(substr_count($html, 'story-product-description'))->toBe(1);
+    // Like on the menu cards, a long description opens with "plus" and closes with "moins".
+    expect($html)->toContain('Vermicelles, salade croquante et nems maison.<button type="button" class="description-toggle" data-description-toggle')
+        ->and(substr_count($html, 'data-story-card'))->toBe(2);
 });

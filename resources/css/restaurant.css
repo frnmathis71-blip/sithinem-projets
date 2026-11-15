@@ -825,8 +825,21 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 .restaurant .category-rank.is-special strong { margin-right:auto; }
 .restaurant .category-rank .button:disabled { opacity:.4; cursor:not-allowed; }
 /* Dish description in the menu builder, as on the menu cards. */
-.story-product-description { display:block; padding:6px 10px 0; font-size:.82rem; line-height:1.45; color:var(--muted); }
-@media(max-width:700px) { .story-product-description { padding:4px 6px 0; font-size:.74rem; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; } }
+.restaurant .story-choose { display:block; width:100%; margin:0; padding:0; border:0; background:none; text-align:left; font:inherit; color:inherit; cursor:pointer; }
+.restaurant .story-choose:focus-visible { outline:3px solid #365c45; outline-offset:4px; border-radius:12px; }
+.restaurant .story-product:has([data-choose-group][aria-pressed="true"]) .story-card-body { border-color:var(--green, #365c45); box-shadow:0 0 0 2px #365c45; background:#f0f5ed; }
+.restaurant .story-product:has([data-choose-group][aria-pressed="true"]) .story-check { opacity:1; transform:scale(1); }
+.restaurant .story-product:has([data-choose-group]:disabled) { opacity:.45; cursor:not-allowed; }
+/* Description cut after three lines: "plus" opens the full text, "moins" closes it, as on the menu cards. */
+.restaurant .story-product-description { position:relative; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; margin:0; padding:6px 10px 0; font-size:.82rem; line-height:1.45; color:var(--muted); }
+.restaurant .story-product-description.is-expanded { display:block; -webkit-line-clamp:unset; overflow:visible; }
+.restaurant .story-product-description .description-toggle { --toggle-bg:#fffdf7; position:absolute; right:0; bottom:0; padding:0 2px 0 14px; border:0; background:linear-gradient(90deg, transparent, var(--toggle-bg) 8px); font:inherit; font-weight:800; line-height:inherit; color:var(--orange); text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
+.restaurant .story-product:has([aria-pressed="true"]) .description-toggle { --toggle-bg:#f0f5ed; }
+.restaurant .story-product-description .description-toggle span { font-size:.9em; }
+.restaurant .story-product-description .description-toggle::before { content:''; position:absolute; inset:-12px -8px; }
+.restaurant .story-product-description.is-expanded > .description-toggle { position:static; margin-left:4px; padding:0; background:none; line-height:1; vertical-align:baseline; }
+.restaurant .story-product-description .description-toggle:focus-visible { outline:2px solid var(--orange); outline-offset:2px; border-radius:4px; }
+@media(max-width:700px) { .restaurant .story-product-description { padding:4px 6px 0; font-size:.76rem; } }
 
 /* ---------- Phones: compact header, short banner, light cookie notice, tighter home. ---------- */
 .restaurant .announcement-short { display:none; }
