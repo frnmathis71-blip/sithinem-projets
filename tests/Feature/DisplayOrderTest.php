@@ -3,7 +3,10 @@
 use App\Models\Category;
 use App\Models\MenuRule;
 use App\Models\User;
+use App\Services\AdminOperations;
+use App\Support\CatalogTabs;
 use App\Support\DisplayOrder;
+use Illuminate\Http\Request;
 
 beforeEach(function () {
     $this->actingAs(User::factory()->create(['role' => 'admin']));
@@ -34,7 +37,7 @@ test('saving a category at a position shifts the others and removes ties', funct
     $this->post(route('admin.categories.save'), ['name' => 'Les classiques', 'position' => 1])->assertSessionHasNoErrors();
     expect(categoryNames())->toBe(['Plat du chef', 'Les classiques', 'Entrée', 'Dessert', 'Boisson']);
 
-    $this->get(route('admin.card'))->assertOk()->assertSee('1re position (en premier)')->assertSee('5e position (en dernier)');
+    $this->get(route('admin.card'))->assertOk()->assertSee('1re position (en premier)')->assertSee('7e position (en dernier)');
 });
 
 test('categories move one position up or down', function () {
@@ -42,14 +45,14 @@ test('categories move one position up or down', function () {
         Category::create(['name' => $name, 'position' => 0]);
     }
     $c = Category::query()->where('name', 'C')->firstOrFail();
-    $this->post(route('admin.categories.move', $c), ['direction' => 'up'])->assertRedirect(route('admin.card').'#categories');
+    $this->post(route('admin.tabs.move', $c), ['direction' => 'up'])->assertRedirect(route('admin.card').'#categories');
     expect(categoryNames())->toBe(['A', 'C', 'B']);
-    $this->post(route('admin.categories.move', $c), ['direction' => 'up']);
-    $this->post(route('admin.categories.move', $c), ['direction' => 'up']);
+    $this->post(route('admin.tabs.move', $c), ['direction' => 'up']);
+    $this->post(route('admin.tabs.move', $c), ['direction' => 'up']);
     expect(categoryNames())->toBe(['C', 'A', 'B']);
-    $this->post(route('admin.categories.move', Category::query()->where('name', 'A')->firstOrFail()), ['direction' => 'down']);
+    $this->post(route('admin.tabs.move', Category::query()->where('name', 'A')->firstOrFail()), ['direction' => 'down']);
     expect(categoryNames())->toBe(['C', 'B', 'A']);
-    $this->post(route('admin.categories.move', $c), ['direction' => 'sideways'])->assertSessionHasErrors('direction');
+    $this->post(route('admin.tabs.move', $c), ['direction' => 'sideways'])->assertSessionHasErrors('direction');
 });
 
 test('deleting a category renumbers the remaining ones', function () {
@@ -62,7 +65,7 @@ test('deleting a category renumbers the remaining ones', function () {
 
 test('customers cannot reorder categories', function () {
     $category = Category::create(['name' => 'A']);
-    $this->actingAs(User::factory()->create())->post(route('admin.categories.move', $category), ['direction' => 'up'])->assertForbidden();
+    $this->actingAs(User::factory()->create())->post(route('admin.tabs.move', $category), ['direction' => 'up'])->assertForbidden();
 });
 
 test('menu formulas are placed at the chosen position', function () {
@@ -76,5 +79,43 @@ test('menu formulas are placed at the chosen position', function () {
 test('the position field keeps its own label next to the product types', function () {
     Category::create(['name' => 'Boissons', 'code' => 'drink']);
     $html = $this->get(route('admin.card'))->assertOk()->getContent();
-    expect(substr_count($html, '<label>Position<select name="position">'))->toBe(2);
+    // Offres, Boissons, Menus and the new category form.
+    expect(substr_count($html, '<label>Position<select name="position">'))->toBe(4);
+});
+
+test('the offers and menus tabs can be placed anywhere among the categories', function () {
+    foreach (['Entrée', 'Plat', 'Dessert'] as $name) {
+        Category::create(['name' => $name, 'position' => 0]);
+    }
+    $tabs = fn () => array_map(fn ($tab) => is_string($tab) ? $tab : $tab->name, CatalogTabs::ordered());
+    expect($tabs())->toBe(['offers', 'Entrée', 'Plat', 'Dessert', 'menus']);
+
+    $this->post(route('admin.tabs.place', 'menus'), ['position' => 0])->assertRedirect(route('admin.card').'#categories');
+    expect($tabs())->toBe(['menus', 'offers', 'Entrée', 'Plat', 'Dessert']);
+    $this->post(route('admin.tabs.move', 'offers'), ['direction' => 'down']);
+    $this->post(route('admin.tabs.move', 'offers'), ['direction' => 'down']);
+    expect($tabs())->toBe(['menus', 'Entrée', 'Plat', 'offers', 'Dessert']);
+
+    // A category saved at a position counts the special tabs.
+    $dessert = Category::query()->where('name', 'Dessert')->firstOrFail();
+    $this->post(route('admin.categories.save'), ['id' => $dessert->id, 'name' => 'Dessert', 'position' => 1]);
+    expect($tabs())->toBe(['menus', 'Dessert', 'Entrée', 'Plat', 'offers'])
+        ->and(categoryNames())->toBe(['Dessert', 'Entrée', 'Plat']);
+
+    $html = $this->get(route('menu'))->assertOk()->getContent();
+    expect(strpos($html, '>Menus</a>'))->toBeLessThan(strpos($html, '>Dessert</a>'))
+        ->and(strpos($html, '>Plat</a>'))->toBeLessThan(strpos($html, '>Offres</a>'));
+    $this->get(route('admin.card'))->assertOk()->assertSee('Onglet « Offres »')->assertSee('Onglet « Menus »');
+
+    $this->post(route('admin.tabs.place', 'menus'), ['position' => 'x'])->assertSessionHasErrors('position');
+    $this->post('/admin/categories/onglets/autre', ['position' => 0])->assertNotFound();
+});
+
+test('the windows application still orders categories among themselves', function () {
+    foreach (['A', 'B'] as $name) {
+        Category::create(['name' => $name, 'position' => 0]);
+    }
+    $b = Category::query()->where('name', 'B')->firstOrFail();
+    app(AdminOperations::class)->saveCategory(new Request(['id' => $b->id, 'name' => 'B', 'position' => 0]));
+    expect(categoryNames())->toBe(['B', 'A'])->and(CatalogTabs::keys()[0])->toBe('offers');
 });

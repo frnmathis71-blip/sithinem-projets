@@ -85,7 +85,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::get('/carte', [AdminController::class, 'card'])->name('card');
     Route::post('/categories', [AdminController::class, 'saveCategory'])->name('categories.save');
     Route::delete('/categories/{category}', [AdminController::class, 'deleteCategory'])->name('categories.delete');
-    Route::post('/categories/{category}/deplacer', [AdminController::class, 'moveCategory'])->name('categories.move');
+    Route::post('/categories/onglets/{tab}/deplacer', [AdminController::class, 'moveTab'])->where('tab', 'offers|menus|[0-9]+')->name('tabs.move');
+    Route::post('/categories/onglets/{tab}', [AdminController::class, 'placeTab'])->whereIn('tab', ['offers', 'menus'])->name('tabs.place');
     Route::get('/catalogue/{kind}', [AdminController::class, 'catalog'])->whereIn('kind', ['product', 'menu', 'offer'])->name('catalog');
     Route::get('/catalogue/{kind}/nouveau', [AdminController::class, 'editItem'])->whereIn('kind', ['product', 'menu', 'offer'])->name('catalog.create');
     Route::get('/catalogue/{kind}/{item}', [AdminController::class, 'editItem'])->whereIn('kind', ['product', 'menu', 'offer'])->name('catalog.edit');

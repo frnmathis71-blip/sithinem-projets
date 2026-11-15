@@ -203,17 +203,27 @@ class AdminController extends Controller
 
     public function saveCategory(Request $request): RedirectResponse
     {
-        app(AdminOperations::class)->saveCategory($request);
+        app(AdminOperations::class)->saveCategory($request, withTabs: true);
 
         return back()->with('success', 'Catégorie enregistrée.');
     }
 
-    public function moveCategory(Request $request, Category $category): RedirectResponse
+    /** Moves a menu tab ("offers", "menus" or a category id) one position up or down. */
+    public function moveTab(Request $request, string $tab): RedirectResponse
     {
         $direction = $request->validate(['direction' => 'required|in:up,down'])['direction'];
-        app(AdminOperations::class)->moveCategory($category->id, $direction === 'up' ? -1 : 1);
+        app(AdminOperations::class)->moveTab($tab, $direction === 'up' ? -1 : 1);
 
-        return redirect()->to(route('admin.card').'#categories')->with('success', 'Ordre des catégories mis à jour.');
+        return redirect()->to(route('admin.card').'#categories')->with('success', 'Ordre des onglets de la carte mis à jour.');
+    }
+
+    /** Places the "Offres" or "Menus" tab at the chosen position. */
+    public function placeTab(Request $request, string $tab): RedirectResponse
+    {
+        $position = $request->validate(['position' => 'required|integer|min:0|max:999'])['position'];
+        app(AdminOperations::class)->placeTab($tab, (int) $position);
+
+        return redirect()->to(route('admin.card').'#categories')->with('success', 'Ordre des onglets de la carte mis à jour.');
     }
 
     public function deleteCategory(Category $category): RedirectResponse

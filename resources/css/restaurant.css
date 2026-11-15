@@ -821,6 +821,8 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 .restaurant .category-rank { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:26px 0 10px; padding-top:18px; border-top:1px solid var(--line); }
 .restaurant .category-rank form { margin:0; }
 .restaurant .category-rank .badge { margin-right:auto; }
+.restaurant .category-rank.is-special .badge { margin-right:0; }
+.restaurant .category-rank.is-special strong { margin-right:auto; }
 .restaurant .category-rank .button:disabled { opacity:.4; cursor:not-allowed; }
 /* Dish description in the menu builder, as on the menu cards. */
 .story-product-description { display:block; padding:6px 10px 0; font-size:.82rem; line-height:1.45; color:var(--muted); }
