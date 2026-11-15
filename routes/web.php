@@ -37,7 +37,6 @@ Route::get('/creneaux', [StoreController::class, 'slots'])->middleware('throttle
 // only a confirmation page, reachable from the browser session that placed the order.
 Route::post('/commandes', [StoreController::class, 'place'])->block()->middleware('throttle:20,1')->name('orders.store');
 Route::get('/commande-confirmee/{order}', [StoreController::class, 'confirmation'])->middleware('throttle:60,1')->name('orders.confirmation');
-Route::post('/commande-confirmee/{order}/paiement', [StoreController::class, 'confirmationPay'])->block()->middleware('throttle:20,1')->name('orders.confirmation.pay');
 Route::middleware('auth')->group(function () {
     Route::get('/verifier-telephone', [PhoneVerificationController::class, 'show'])->name('phone.show');
     Route::post('/verifier-telephone/envoi', [PhoneVerificationController::class, 'send'])->block()->middleware('throttle:20,1')->name('phone.send');
@@ -47,7 +46,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/suivi-commandes', [StoreController::class, 'liveOrders'])->middleware('throttle:120,1')->name('orders.live');
     Route::get('/mes-commandes/{order}', [StoreController::class, 'show'])->name('orders.show');
     Route::get('/mes-commandes/{order}/suivi', [StoreController::class, 'tracking'])->middleware('throttle:60,1')->name('orders.tracking');
-    Route::post('/mes-commandes/{order}/paiement', [StoreController::class, 'pay'])->block()->middleware('throttle:20,1')->name('orders.pay');
     Route::get('/mon-compte', [StoreController::class, 'account'])->name('account');
     Route::patch('/mon-compte', [StoreController::class, 'saveAccount'])->name('account.update');
 });

@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Cache;
 class Order extends Model
 {
     /**
-     * An online order waits for its Stripe payment before reaching the kitchen; it keeps its slot meanwhile.
+     * Online payment is currently disabled: "awaiting_payment" only remains for orders placed while it was on.
      * Then the restaurant moves it along: received, accepted ("preparing", the value older orders already use), ready, completed.
      */
     public const STATUSES = ['awaiting_payment' => 'Paiement en attente', 'received' => 'Reçue', 'preparing' => 'Acceptée', 'ready' => 'Prête', 'completed' => 'Terminée', 'cancelled' => 'Annulée'];

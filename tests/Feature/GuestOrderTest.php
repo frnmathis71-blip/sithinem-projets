@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 
 beforeEach(function () {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:00:00', 'UTC'));
-    config(['services.twilio.enabled' => false, 'services.stripe.enabled' => false]);
+    config(['services.twilio.enabled' => false]);
     $this->product = Product::query()->create(['name' => 'Nems', 'price' => 650, 'available' => true]);
     $this->slot = TimeSlot::query()->findOrFail(app(SlotService::class)->forDate('2026-09-18')[0]['id']);
     $this->cart = ['product:'.$this->product->id => 2];
@@ -59,7 +59,6 @@ test('the confirmation of a guest order is only shown to the session that placed
     $order = Order::query()->firstOrFail();
     $this->flushSession();
     $this->get(route('orders.confirmation', $order))->assertNotFound();
-    $this->post(route('orders.confirmation.pay', $order))->assertNotFound();
     $this->get(route('orders.show', $order))->assertRedirect(route('login'));
     $this->actingAs(User::factory()->create())->get(route('orders.show', $order))->assertForbidden();
     $this->getJson(route('orders.tracking', $order))->assertForbidden();
@@ -74,11 +73,20 @@ test('an account order keeps its tracking and has no guest confirmation page', f
     $this->get(route('orders.confirmation', $order))->assertNotFound();
 });
 
-test('a guest cannot pay on site while SMS verification is on', function () {
+test('a guest cannot order while SMS verification is on', function () {
     config(['services.twilio.enabled' => true]);
     $this->withSession(['cart' => $this->cart])->get(route('cart'))->assertOk()->assertDontSee('name="first_name"', false)->assertSee('Me connecter');
     $this->post(route('orders.store'), ($this->order)())->assertSessionHasErrors('phone');
     expect(Order::query()->count())->toBe(0);
+});
+
+test('online payment is not offered and is refused', function () {
+    $this->withSession(['cart' => $this->cart])->get(route('cart'))->assertOk()
+        ->assertDontSee('name="payment_method"', false)->assertDontSee('Stripe')->assertSee('Paiement sur place lors du retrait.');
+    $this->post(route('orders.store'), ($this->order)(['payment_method' => 'online']));
+    $order = Order::query()->firstOrFail();
+    expect($order->payment_method)->toBe('onsite')->and($order->status)->toBe('received');
+    $this->post('/api/stripe/webhook')->assertNotFound();
 });
 
 test('placing the same guest checkout twice keeps one order', function () {
