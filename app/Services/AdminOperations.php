@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\RestaurantSetting;
 use App\Models\TimeSlot;
+use App\Support\CatalogTabs;
 use App\Support\DisplayOrder;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -227,27 +228,38 @@ class AdminOperations
         app(RestaurantLock::class)->run(fn () => app(CatalogService::class)->model($kind)::query()->findOrFail($item)->delete());
     }
 
-    public function saveCategory(Request $request): Category
+    /**
+     * With $withTabs, the position is the rank among all the menu tabs (categories, "Offres" and "Menus"),
+     * as chosen in the back-office; otherwise (Windows application) it is the rank among the categories only.
+     */
+    public function saveCategory(Request $request, bool $withTabs = false): Category
     {
         $data = $request->validate(['id' => 'nullable|exists:categories,id', 'code' => ['nullable', Rule::in(array_keys(Category::LABELS))], 'name' => ['required', 'string', 'max:255', Rule::unique('categories')->ignore($request->integer('id'))], 'position' => 'required|integer|min:0|max:999']);
 
-        return app(RestaurantLock::class)->run(function () use ($data) {
+        return app(RestaurantLock::class)->run(function () use ($data, $withTabs) {
             $category = Category::query()->updateOrCreate(['id' => $data['id'] ?? null], $data);
-            // The submitted position is a rank: the other categories shift to make room.
-            DisplayOrder::place(Category::query(), $category, $data['position']);
+            // The submitted position is a rank: the other entries shift to make room.
+            if ($withTabs) {
+                CatalogTabs::place((string) $category->id, $data['position']);
+            } else {
+                DisplayOrder::place(Category::query(), $category, $data['position']);
+            }
 
             return $category->refresh();
         });
     }
 
-    /** Moves a category one rank up (-1) or down (+1). */
-    public function moveCategory(int $category, int $offset): void
+    /** Moves a menu tab ("offers", "menus" or a category id) one rank up (-1) or down (+1). */
+    public function moveTab(string $key, int $offset): void
     {
-        app(RestaurantLock::class)->run(function () use ($category, $offset) {
-            DisplayOrder::normalize(Category::query());
-            $category = Category::query()->findOrFail($category);
-            DisplayOrder::place(Category::query(), $category, max(0, $category->position + $offset));
-        });
+        app(RestaurantLock::class)->run(fn () => CatalogTabs::move($key, $offset));
+    }
+
+    /** Places the "Offres" or "Menus" tab at a 0-based rank among the menu tabs. */
+    public function placeTab(string $key, int $rank): void
+    {
+        abort_unless(isset(CatalogTabs::LABELS[$key]), 404);
+        app(RestaurantLock::class)->run(fn () => CatalogTabs::place($key, $rank));
     }
 
     public function deleteCategory(int $category): void

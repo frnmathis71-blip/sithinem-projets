@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $default_amount_capacity
  * @property string $timezone
  * @property string|null $contact_phone
+ * @property int $offers_tab_position
+ * @property int $menus_tab_position
  */
 class RestaurantSetting extends Model
 {
