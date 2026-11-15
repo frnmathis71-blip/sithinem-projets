@@ -19,9 +19,12 @@
 @foreach($variants as $variant)
 <span data-product-card hidden><input type="radio" name="selections[{{ $code }}]" value="{{ $variant['id'] }}" data-formula-choice="{{ $code }}" aria-label="{{ $variant['name'] }}" @checked((string) old('selections.'.$code) === (string) $variant['id']) @disabled($code === 'main' && !$variant['side_ids'])></span>
 @endforeach
-<button type="button" class="story-product" data-choose-group="{{ $groupId }}" aria-pressed="false">
-<span class="story-card-body"><span class="story-image-wrap"><img src="{{ $option['group_image'] }}" alt="{{ $option['group_name'] }}" width="640" height="420" draggable="false" loading="lazy">@if(!$option['has_photo'])<span class="story-photo-note">Photo à venir</span>@endif<span class="story-check" aria-hidden="true">✓</span></span><span class="story-product-name">{{ $option['group_name'] }}</span>@if($option['group_description'])<span class="story-product-description">{{ $option['group_description'] }}</span>@endif<span class="story-product-note" data-group-choice></span>@if($product)<span class="story-product-note">{{ $variants->count() > 1 ? 'À partir de ' : '' }}{{ number_format($variants->min('price') / 100, 2, ',', ' ') }} €</span>@endif@if($code === 'chef_main')<span class="story-product-note">Garniture incluse</span>@endif</span>
-</button></div>
+{{-- The card is not one big button: the description inside has its own "plus / moins" button. A tap elsewhere on the card chooses the dish. --}}
+<div class="story-product" data-story-card><div class="story-card-body">
+<button type="button" class="story-choose" data-choose-group="{{ $groupId }}" aria-pressed="false"><span class="story-image-wrap"><img src="{{ $option['group_image'] }}" alt="{{ $option['group_name'] }}" width="640" height="420" draggable="false" loading="lazy">@if(!$option['has_photo'])<span class="story-photo-note">Photo à venir</span>@endif<span class="story-check" aria-hidden="true">✓</span></span><span class="story-product-name">{{ $option['group_name'] }}</span></button>
+@if($option['group_description'])<p class="story-product-description" data-description>{{ $option['group_description'] }}<button type="button" class="description-toggle" data-description-toggle aria-expanded="false" aria-label="Lire toute la description" hidden><span>plus</span></button></p>@endif
+<span class="story-product-note" data-group-choice></span>@if($product)<span class="story-product-note">{{ $variants->count() > 1 ? 'À partir de ' : '' }}{{ number_format($variants->min('price') / 100, 2, ',', ' ') }} €</span>@endif @if($code === 'chef_main')<span class="story-product-note">Garniture incluse</span>@endif
+</div></div></div>
 @endforeach
 </div>
 <p class="notice" data-story-empty @if($choices) hidden @endif>Aucun produit disponible pour ce choix. Revenez à la carte ou choisissez un autre plat.</p>

@@ -61,6 +61,8 @@ if (selection) {
         const side = selected('side');
         const price = Number(selection.dataset.basePrice) + (pair ? options.find(p => p.id === Number(side?.value))?.price ?? 0 : 0);
         selection.querySelector('[data-formula-total]').textContent = money(price) + (pair && !side ? ' + accompagnement' : '');
+        // Only the visible screen can measure whether its descriptions are cut.
+        bindDescriptions(screens[index]);
     };
     const move = direction => {
         if (direction > 0 && !selected(screens[index].dataset.formulaStep)) {
@@ -91,6 +93,11 @@ if (selection) {
                 advanceTimer = setTimeout(() => { if (index === step) move(1); }, 450);
             }
         }, pair, button);
+    }));
+    // A tap anywhere on a card chooses the dish, except on its own buttons ("plus / moins").
+    selection.querySelectorAll('[data-story-card]').forEach(card => card.addEventListener('click', event => {
+        if (event.target.closest('button, a')) return;
+        card.querySelector('[data-choose-group]').click();
     }));
     previous.addEventListener('click', () => { clearTimeout(advanceTimer); move(-1); });
     next.addEventListener('click', () => move(1));
