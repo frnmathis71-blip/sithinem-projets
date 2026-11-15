@@ -52,7 +52,8 @@ test('online payment stays hidden and refused until Stripe is configured', funct
     config(['services.stripe.enabled' => false]);
     $this->actingAs($this->client)->withSession(['cart' => ['product:'.$this->product->id => 1]])->get(route('cart'))
         ->assertOk()->assertDontSee('Payer en ligne maintenant');
-    $this->get(route('home'))->assertSee('Paiement au retrait')->assertDontSee('PAIEMENT EN LIGNE');
+    // The footer tells how to pay.
+    $this->get(route('home'))->assertSee('Paiement sur place lors du retrait')->assertDontSee('Paiement en ligne');
 
     expect(fn () => app(OrderService::class)->place($this->client, $this->slot->id, '0612345678', (string) Str::uuid(), ['product:'.$this->product->id => 1], paymentMethod: 'online'))
         ->toThrow(ValidationException::class);
