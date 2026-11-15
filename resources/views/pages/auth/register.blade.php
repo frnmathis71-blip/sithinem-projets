@@ -7,17 +7,27 @@
 
         <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6">
             @csrf <x-spam-trap />
-            <flux:input name="first_name" label="Prénom" :value="old('first_name')" autocomplete="given-name" />
-            <!-- Name -->
+            <!-- First name -->
             <flux:input
-                name="name"
-                :label="__('Name')"
-                :value="old('name')"
+                name="first_name"
+                label="Prénom"
+                :value="old('first_name')"
                 type="text"
                 required
                 autofocus
-                autocomplete="name"
-                :placeholder="__('Full name')"
+                autocomplete="given-name"
+                placeholder="Votre prénom"
+            />
+
+            <!-- Last name -->
+            <flux:input
+                name="name"
+                label="Nom"
+                :value="old('name')"
+                type="text"
+                required
+                autocomplete="family-name"
+                placeholder="Votre nom de famille"
             />
 
             <!-- Email Address -->

@@ -22,15 +22,18 @@ class CreateNewUser implements CreatesNewUsers
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
-            'first_name' => 'nullable|string|max:255',
-        ])->validate();
+            'first_name' => 'required|string|max:255',
+        ], [
+            'first_name.required' => 'Indiquez votre prénom.',
+            'name.required' => 'Indiquez votre nom.',
+        ], ['first_name' => 'prénom', 'name' => 'nom'])->validate();
 
         $user = User::create([
-            'name' => $input['name'],
+            'name' => trim($input['name']),
             'email' => $input['email'],
             'password' => $input['password'],
         ]);
-        $user->forceFill(['first_name' => $input['first_name'] ?? null])->save();
+        $user->forceFill(['first_name' => trim($input['first_name'])])->save();
 
         return $user;
     }
