@@ -48,6 +48,20 @@ class AdminOperations
         return ['query' => $query, 'date' => $date, 'scope' => $scope];
     }
 
+    /**
+     * Orders to announce in "mode commande": picked up today (restaurant time zone) and not accepted yet.
+     *
+     * @return Collection<int, Order>
+     */
+    public function incomingOrders(): Collection
+    {
+        $today = CarbonImmutable::now(RestaurantSetting::query()->findOrFail(1)->timezone)->format('Y-m-d');
+
+        return Order::query()->with(['slot', 'items'])->where('status', 'received')
+            ->whereHas('slot', fn (Builder $q) => $q->whereDate('date', $today))
+            ->orderBy('id')->limit(50)->get();
+    }
+
     public function changeStatus(Request $request, Order $order): string
     {
         $data = $request->validate(['status' => ['required', Rule::in(array_keys(Order::STATUSES))]]);

@@ -16,6 +16,7 @@ use App\Services\OrderPrintingService;
 use App\Services\OrderService;
 use App\Services\SlotService;
 use App\Services\StatisticsService;
+use App\Support\DesktopPresenter;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -44,7 +45,13 @@ class AdminController extends Controller
         $day = CarbonImmutable::parse($board['date']);
         $day->locale('fr');
 
-        return response()->json(['preparing' => $orders->whereIn('status', Order::ACTIVE)->count(), 'date' => $board['date'], 'date_label' => $day->translatedFormat('l j F Y'), 'html' => $html, 'signature' => hash('sha256', $html)])->header('Cache-Control', 'no-store');
+        $data = ['preparing' => $orders->whereIn('status', Order::ACTIVE)->count(), 'date' => $board['date'], 'date_label' => $day->translatedFormat('l j F Y'), 'html' => $html, 'signature' => hash('sha256', $html)];
+        if ($request->boolean('incoming')) {
+            // "Mode commande": today's orders still waiting to be accepted, whatever day or view the board shows.
+            $data['incoming'] = app(AdminOperations::class)->incomingOrders()->map(fn (Order $order) => DesktopPresenter::order($order))->values()->all();
+        }
+
+        return response()->json($data)->header('Cache-Control', 'no-store');
     }
 
     public function orders(Request $request): View
@@ -64,9 +71,12 @@ class AdminController extends Controller
         return app(AdminOperations::class)->boardQuery($request);
     }
 
-    public function status(Request $request, Order $order): RedirectResponse
+    public function status(Request $request, Order $order): RedirectResponse|JsonResponse
     {
         $status = app(AdminOperations::class)->changeStatus($request, $order);
+        if ($request->wantsJson()) {
+            return response()->json(['status' => $status, 'status_label' => Order::STATUSES[$status]]);
+        }
 
         return back()->with('success', $status === 'completed' ? 'Commande terminée et déplacée dans l’historique.' : 'Commande passée à « '.Order::STATUSES[$status].' ».');
     }

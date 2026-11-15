@@ -932,3 +932,41 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 .restaurant .promotion-card p { margin:0 0 8px; font-size:.86rem; color:var(--muted); }
 .restaurant .promotion-value { flex:none; display:grid; place-items:center; min-width:64px; height:64px; padding:0 8px; border-radius:50%; background:var(--orange); color:#fff; font-weight:700; font-size:.95rem; text-align:center; }
 .restaurant .cookie-banner .inline-form .button, .restaurant .cookie-form .button { gap:0; }
+
+/* Mode commande: switch on the orders board and the full-screen "new order" alert. */
+.restaurant .board-head-actions { display:flex; flex-direction:column; align-items:flex-end; gap:12px; }
+.restaurant .order-mode-switch { position:relative; display:inline-flex; align-items:center; gap:10px; min-height:44px; padding:6px 14px 6px 8px; border:1px solid var(--line); border-radius:999px; background:var(--surface, #fffdf9); font-size:.85rem; font-weight:700; cursor:pointer; user-select:none; }
+.restaurant .order-mode-switch input { position:absolute; opacity:0; width:1px; height:1px; margin:0; }
+.restaurant .order-mode-track { position:relative; flex:none; width:44px; height:26px; border-radius:999px; background:#c9cfbe; transition:background-color .15s ease-out; }
+.restaurant .order-mode-track::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px #0003; transition:transform .15s ease-out; }
+.restaurant .order-mode-switch:has(input:checked) { border-color:#1f9d55; color:#14713c; }
+.restaurant .order-mode-switch input:checked + .order-mode-track { background:#1f9d55; }
+.restaurant .order-mode-switch input:checked + .order-mode-track::after { transform:translateX(18px); }
+.restaurant .order-mode-switch:has(input:focus-visible) { outline:2px solid var(--orange); outline-offset:2px; }
+.restaurant .order-mode-status { flex-basis:100%; margin:0; font-size:.78rem; }
+body.order-alert-open { overflow:hidden; }
+.restaurant .order-alert { position:fixed; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center; overflow:auto; background:#06a94d; color:#fff; }
+.restaurant .order-alert-call { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:24px; width:100%; min-height:100%; padding:24px; border:0; background:transparent; color:inherit; font:inherit; text-align:center; cursor:pointer; animation:order-alert-pulse 1.2s ease-in-out infinite; }
+.restaurant .order-alert-title { font-size:clamp(3rem,11vw,9rem); font-weight:800; line-height:1; letter-spacing:-.04em; }
+.restaurant .order-alert-hint { font-size:clamp(1rem,2.4vw,1.6rem); font-weight:600; opacity:.9; }
+.restaurant .order-alert-call:focus-visible { outline:4px solid #fff; outline-offset:-12px; }
+.restaurant .order-alert-detail { width:100%; max-width:640px; margin:auto; padding:24px 16px; }
+.restaurant .order-alert-card { padding:28px; border-radius:18px; background:#fffdf9; color:var(--ink); box-shadow:0 20px 60px #0004; }
+.restaurant .order-alert-card h2 { margin:0 0 10px; font-size:clamp(1.5rem,4vw,2.2rem); }
+.restaurant .order-alert-card .eyebrow { margin-bottom:8px; }
+.restaurant .order-alert-meta { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; margin:0 0 12px; font-size:1.05rem; }
+.restaurant .order-alert-meta strong { font-size:1.4rem; }
+.restaurant .order-alert-card .rush-items { margin:14px 0; padding-left:20px; font-size:1.05rem; }
+.restaurant .order-alert-card .total-row { margin:16px 0; }
+.restaurant .order-alert-actions { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:12px; }
+.restaurant .order-alert-button { min-height:76px; padding:12px; border:0; border-radius:14px; font:inherit; font-size:clamp(1.2rem,3.5vw,1.6rem); font-weight:800; color:#fff; cursor:pointer; }
+.restaurant .order-alert-button.accept { background:#14713c; }
+.restaurant .order-alert-button.refuse { background:#b4283f; }
+.restaurant .order-alert-button.back { background:#e9e6dd; color:var(--ink); }
+.restaurant .order-alert-button:disabled { opacity:.6; cursor:wait; }
+.restaurant .order-alert-button:focus-visible { outline:3px solid var(--ink); outline-offset:3px; }
+.restaurant .order-alert-confirm > p { margin:16px 0 0; font-size:1rem; }
+.restaurant .order-alert [data-order-alert-close] { margin-top:12px; }
+@keyframes order-alert-pulse { 50% { background:#0bc25c; } }
+@media (prefers-reduced-motion: reduce) { .restaurant .order-alert-call { animation:none; } }
+@media (max-width:600px) { .restaurant .board-head-actions { width:100%; align-items:stretch; }.restaurant .order-mode-switch { align-self:flex-end; }.restaurant .order-alert-card { padding:20px; } }
