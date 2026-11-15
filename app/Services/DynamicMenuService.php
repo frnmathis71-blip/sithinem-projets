@@ -107,7 +107,7 @@ class DynamicMenuService
                 $description = trim((string) ($p->parent?->description ?: $p->description));
                 $groupName = $p->parent_id ? $p->parent->name : $p->name;
 
-                return ['group_id' => $p->parent_id ?? $p->id, 'group_name' => $groupName, 'group_description' => $description !== '' && $description !== trim($groupName) ? $description : null, 'variant_name' => $p->variant_label, 'prix_supplement' => $p->parent ? max(0, $p->price - $p->parent->price) : 0, 'group_image' => ($p->parent?->image ?: $image) ? Storage::disk('public')->url($p->parent?->image ?: $image) : asset('images/product-placeholder.svg'), 'id' => $p->id, 'name' => $p->displayName(), 'code' => $p->categoryCode(), 'price' => $p->price, 'image_url' => $image ? Storage::disk('public')->url($image) : asset('images/product-placeholder.svg'), 'has_photo' => (bool) $image, 'veggie_logo' => $p->veggie || $p->parent?->veggie ? asset('images/veggie.svg') : null, 'side_ids' => $this->sides($p)];
+                return ['group_id' => $p->parent_id ?? $p->id, 'group_name' => $groupName, 'group_description' => $description !== '' && $description !== trim($groupName) ? $description : null, 'variant_name' => $p->variant_label, 'prix_supplement' => $p->parent ? max(0, $p->price - $p->parent->price) : 0, 'group_image' => ($p->parent?->image ?: $image) ? Storage::disk('public')->url($p->parent?->image ?: $image) : asset('images/product-placeholder.svg'), 'id' => $p->id, 'name' => $p->displayName(), 'code' => $p->categoryCode(), 'price' => $p->price, 'sale_price' => app(PromotionService::class)->unitPrice($p)['price'], 'image_url' => $image ? Storage::disk('public')->url($image) : asset('images/product-placeholder.svg'), 'has_photo' => (bool) $image, 'veggie_logo' => $p->veggie || $p->parent?->veggie ? asset('images/veggie.svg') : null, 'side_ids' => $this->sides($p)];
             })->values()->all();
     }
 
@@ -127,6 +127,8 @@ class DynamicMenuService
      */
     public function suggestion(array $cart, array $refused = []): ?array
     {
+        // À la carte prices already lowered by a promotion: a formula is only proposed when it saves more.
+        $promotions = app(PromotionService::class);
         $candidates = [];
         $mains = [];
         $sides = [];
@@ -150,7 +152,7 @@ class DynamicMenuService
                         }
                     }
                     if ($product && app(CatalogService::class)->productAvailable($product) && in_array($product->categoryCode(), ['starter', 'chef_main', 'dessert', 'drink'], true)) {
-                        $candidates[$product->categoryCode()][] = ['key' => $key, 'keys' => [$key], 'selections' => [$product->categoryCode() => $product->id], 'price' => $product->price];
+                        $candidates[$product->categoryCode()][] = ['key' => $key, 'keys' => [$key], 'selections' => [$product->categoryCode() => $product->id], 'price' => $promotions->unitPrice($product)['price']];
                     }
                 }
             } catch (ValidationException) {
@@ -160,7 +162,7 @@ class DynamicMenuService
         foreach ($mains as $mainKey => $main) {
             foreach ($sides as $sideKey => $side) {
                 if ($main->acceptsSide($side)) {
-                    $candidates['main'][] = ['key' => $mainKey.'|'.$sideKey, 'keys' => [$mainKey, $sideKey], 'selections' => ['main' => $main->id, 'side' => $side->id], 'price' => $main->price + $side->price];
+                    $candidates['main'][] = ['key' => $mainKey.'|'.$sideKey, 'keys' => [$mainKey, $sideKey], 'selections' => ['main' => $main->id, 'side' => $side->id], 'price' => $promotions->unitPrice($main)['price'] + $promotions->unitPrice($side)['price']];
                 }
             }
         }

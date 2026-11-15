@@ -29,7 +29,7 @@ registerView('take-order', {
       const run = ++quoteRun;
       if (!draft.items.length) { quote = { lines: [], total: 0, valid: false, suggestion: null }; renderCart(); return loadSlots(); }
       try {
-        const result = await api('POST', '/ordering/quote', { json: { items: draft.items.map(({ key, quantity }) => ({ key, quantity })), refused: draft.refused } });
+        const result = await api('POST', '/ordering/quote', { json: { items: draft.items.map(({ key, quantity }) => ({ key, quantity })), refused: draft.refused, date: draft.date || null } });
         if (run !== quoteRun) return;
         quote = result;
         renderCart();
@@ -42,7 +42,10 @@ registerView('take-order', {
         const result = await api('GET', '/ordering/slots', { query: { date: draft.date, total: quote.total } });
         if (run !== slotRun) return;
         slots = result;
+        const previousDate = draft.date;
         if (!draft.date || !result.dates.some((day) => day.date === draft.date)) draft.date = result.date || '';
+        // Promotions depend on the pickup day: price the cart again for the date now chosen.
+        if (draft.date !== previousDate && draft.items.length) requote();
         const chosen = result.slots.find((slot) => slot.id === draft.slot);
         if (draft.slot && (!chosen || !chosen.selectable)) draft.slot = null;
         save();
@@ -177,7 +180,7 @@ registerView('take-order', {
         return h('li', { class: line && !line.available ? 'unavailable' : '' },
           h('div', { class: 'cart-line-main' }, h('strong', { text: line?.name || item.label }), line?.composition?.length ? h('small', { class: 'muted', text: line.composition.map((part) => part.name).join(' · ') }) : null,
             line && !line.available ? h('small', { class: 'danger-text', text: 'Indisponible : retirez cet article.' }) : null),
-          h('div', { class: 'cart-line-side' }, stepper(item.quantity, (value) => { item.quantity = value; cartChanged(); }), h('span', { class: 'num', text: line ? money(line.unit_price * item.quantity) : '…' }),
+          h('div', { class: 'cart-line-side' }, stepper(item.quantity, (value) => { item.quantity = value; cartChanged(); }), h('span', { class: 'num' }, line?.original_price ? h('s', { class: 'muted', text: money(line.original_price * item.quantity) + ' ' }) : null, line ? money(line.unit_price * item.quantity) : '…'),
             h('button', { type: 'button', class: 'link danger', onclick: () => { draft.items = draft.items.filter((other) => other !== item); cartChanged(); } }, 'Retirer')));
       })) : h('p', { class: 'muted cart-empty', text: 'Ajoutez des plats, formules ou offres depuis la carte.' }));
       fill(parts.suggestion, quote.suggestion ? h('div', { class: 'suggestion' }, h('div', {}, h('strong', { text: 'Regrouper en « ' + quote.suggestion.name + ' »' }), h('span', { text: money(quote.suggestion.before) + ' → ' + money(quote.suggestion.after) + ' · économie ' + money(quote.suggestion.saving) })),
@@ -185,10 +188,16 @@ registerView('take-order', {
           const result = await busy(event.currentTarget, () => api('POST', '/ordering/suggestion', { json: { items: draft.items.map(({ key, quantity }) => ({ key, quantity })), signature: quote.suggestion.signature, refused: draft.refused } }), 'Articles regroupés en formule.');
           if (result) { draft.items = result.items.map((item) => ({ ...item, label: draft.items.find((old) => old.key === item.key)?.label || quote.suggestion.name })); cartChanged(); }
         } }, 'Appliquer'), h('button', { class: 'button small', type: 'button', onclick: () => { draft.refused = [...draft.refused, quote.suggestion.signature].slice(-100); cartChanged(); } }, 'Non merci'))) : '');
+      // Promotional offers: savings as lines of their own, and what the customer could still get.
+      const promotions = [...(quote.discounts || []).map((discount) => h('li', { class: 'promo' },
+        h('div', { class: 'cart-line-main' }, h('strong', { text: discount.name }), discount.composition?.length ? h('small', { class: 'muted', text: discount.composition.map((part) => part.quantity + ' × ' + part.name).join(' · ') }) : null),
+        h('div', { class: 'cart-line-side' }, h('span', { class: 'num', text: money(discount.amount) })))),
+        ...(quote.hints || []).map((hint) => h('li', { class: 'promo-hint' }, h('small', { text: hint })))];
+      if (promotions.length && draft.items.length) parts.lines.append(h('ul', { class: 'cart-lines promotions' }, promotions));
       fill(parts.total, h('span', { text: 'Total' }), h('strong', { class: 'num', text: money(quote.total) }));
       fill(parts.source, segmented([{ value: 'phone', label: 'Téléphone' }, { value: 'counter', label: 'Comptoir' }], draft.source, (value) => { draft.source = value; save(); renderCart(); }));
       const dates = slots?.dates || [];
-      fill(parts.date, field('Date', select(dates.length ? dates.map((day) => ({ value: day.date, label: day.label })) : [{ value: '', label: slots ? 'Aucune date ouverte' : 'Chargement…' }], draft.date, { disabled: !dates.length, onchange: (event) => { draft.date = event.target.value; draft.slot = null; save(); loadSlots(); } })));
+      fill(parts.date, field('Date', select(dates.length ? dates.map((day) => ({ value: day.date, label: day.label })) : [{ value: '', label: slots ? 'Aucune date ouverte' : 'Chargement…' }], draft.date, { disabled: !dates.length, onchange: (event) => { draft.date = event.target.value; draft.slot = null; save(); requote(); } })));
       fill(parts.slots, slots?.error ? h('p', { class: 'notice error', text: slots.error })
         : !slots ? h('p', { class: 'muted', text: 'Chargement des créneaux…' })
           : slots.slots.length ? h('div', { class: 'slot-picker', role: 'radiogroup', 'aria-label': 'Créneau de retrait' }, slots.slots.map((slot) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(draft.slot === slot.id), class: 'slot-choice' + (draft.slot === slot.id ? ' selected' : ''), disabled: !slot.selectable, title: slot.reason || slot.status, onclick: () => { draft.slot = slot.id; save(); renderCart(); } },

@@ -6,6 +6,8 @@
 @include('restaurant.customer-message')
 <ul class="rush-items">
 @foreach($order->items as $item)
+    {{-- Kitchen board: the dishes only; a promotion is a price, not something to cook. --}}
+    @continue($item->item_type === 'promotion')
     <li>
         <b>{{ $item->quantity }} ×</b> {{ $item->name }}
         @if($item->item_type !== 'product' && $item->composition)

@@ -49,6 +49,7 @@
             </header>
             <ul>
                 @foreach($order->items as $item)
+                    @if($item->item_type === 'promotion')<li><em>{{ $item->name }} : {{ number_format($item->unit_price / 100, 2, ',', ' ') }} €</em></li>@continue @endif
                     <li><strong>{{ $item->quantity }} × {{ $item->name }}</strong>
                         @if($item->item_type !== 'product' && $item->composition)
                             <ul>@foreach($item->composition as $part)<li>{{ $part['quantity'] }} × {{ $part['name'] }} (par menu)</li>@endforeach</ul>

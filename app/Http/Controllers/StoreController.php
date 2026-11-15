@@ -13,6 +13,7 @@ use App\Services\DynamicMenuService;
 use App\Services\FeaturedProductService;
 use App\Services\OrderService;
 use App\Services\PhoneVerificationService;
+use App\Services\PromotionService;
 use App\Services\SlotService;
 use App\Services\StripeCheckoutService;
 use Carbon\CarbonImmutable;
@@ -169,12 +170,23 @@ class StoreController extends Controller
             $lines[] = ['key' => $key, 'item' => $item, 'name' => $item instanceof Product ? $item->displayName() : ($item ? $item->name : 'Article retiré'), 'price' => $item ? $item->price : 0, 'composition' => [], 'quantity' => $quantity, 'available' => $type !== 'menu' && $item && $catalog->available($item)];
             $total += ($item->price ?? 0) * $quantity;
         }
+        // Promotional offers for the chosen pickup day, as the order will be priced.
+        $promotion = app(PromotionService::class)->apply(array_map(fn ($line) => ['item_type' => $line['item'] instanceof Product ? 'product' : 'other', 'item_id' => $line['item']?->id, 'quantity' => $line['quantity'], 'unit_price' => $line['price']], $lines),
+            $date ? CarbonImmutable::parse($date.' 12:00', $settings->timezone) : null);
+        foreach ($promotion['lines'] as $index => $promoted) {
+            $lines[$index]['original_price'] = $promoted['unit_price'] !== $lines[$index]['price'] ? $lines[$index]['price'] : null;
+            $lines[$index]['promotion'] = $promoted['pricing_snapshot']['promotion'] ?? null;
+            $lines[$index]['price'] = $promoted['unit_price'];
+        }
+        $discounts = $promotion['discounts'];
+        $hints = $promotion['hints'];
+        $total = $promotion['total'];
         $request->session()->put('cart_displayed_total', $total);
         if (! $request->session()->has('checkout_key')) {
             $request->session()->put('checkout_key', (string) Str::uuid());
         }
 
-        return view('restaurant.cart', ['lines' => $lines, 'total' => $total, 'date' => $date, 'slots' => $date ? $slots->forDate($date, $total) : [], 'settings' => $settings, 'bookingDates' => $bookingDates, 'weekdays' => $weekdays, 'onlinePayment' => app(StripeCheckoutService::class)->enabled()]);
+        return view('restaurant.cart', ['lines' => $lines, 'discounts' => $discounts, 'hints' => $hints, 'total' => $total, 'date' => $date, 'slots' => $date ? $slots->forDate($date, $total) : [], 'settings' => $settings, 'bookingDates' => $bookingDates, 'weekdays' => $weekdays, 'onlinePayment' => app(StripeCheckoutService::class)->enabled()]);
     }
 
     public function updateCart(Request $request, CatalogService $catalog): RedirectResponse

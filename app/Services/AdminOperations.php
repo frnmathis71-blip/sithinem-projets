@@ -8,6 +8,7 @@ use App\Models\MenuRule;
 use App\Models\Offer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Promotion;
 use App\Models\RestaurantSetting;
 use App\Models\TimeSlot;
 use App\Support\CatalogTabs;
@@ -274,6 +275,75 @@ class AdminOperations
             $category->delete();
             DisplayOrder::normalize(Category::query());
         });
+    }
+
+    /** Creates or updates a promotional offer from the back-office form. */
+    public function savePromotion(Request $request, ?int $promotion = null): Promotion
+    {
+        $targets = ['all', 'category', 'product'];
+        $data = $request->validate([
+            'name' => 'required|string|max:255', 'description' => 'nullable|string|max:2000',
+            'type' => ['required', Rule::in(array_keys(Promotion::TYPES))],
+            'target_type' => ['required_unless:type,order', 'nullable', Rule::in($targets)],
+            'target_category_id' => 'nullable|required_if:target_type,category|exists:categories,id',
+            'target_product_id' => 'nullable|required_if:target_type,product|exists:products,id',
+            'reward_target_type' => ['nullable', Rule::in(['same', ...$targets])],
+            'reward_category_id' => 'nullable|required_if:reward_target_type,category|exists:categories,id',
+            'reward_product_id' => 'nullable|required_if:reward_target_type,product|exists:products,id',
+            'buy_quantity' => 'nullable|integer|min:1|max:20', 'reward_quantity' => 'nullable|integer|min:1|max:20',
+            'value_type' => 'required|in:percent,amount',
+            'value' => ['required', 'regex:/^\d{1,5}([.,]\d{1,2})?$/'],
+            'min_total' => ['nullable', 'regex:/^\d{1,5}([.,]\d{1,2})?$/'],
+            'max_per_order' => 'nullable|integer|min:1|max:50',
+            'starts_on' => 'nullable|date_format:Y-m-d', 'ends_on' => 'nullable|date_format:Y-m-d|after_or_equal:starts_on',
+            'limit_weekdays' => 'nullable|boolean', 'available_weekdays' => 'nullable|array', 'available_weekdays.*' => 'integer|between:1,7',
+            'active' => 'required|boolean',
+        ], [
+            'ends_on.after_or_equal' => 'La date de fin doit suivre la date de début.',
+            'value.regex' => 'Indiquez une valeur comme 5, 10 ou 2,50.',
+            'min_total.regex' => 'Indiquez un montant minimum comme 25 ou 25,50.',
+        ]);
+        $catalog = app(CatalogManagementService::class);
+        $type = $data['type'];
+        $value = $data['value_type'] === 'percent' ? (int) round((float) str_replace(',', '.', $data['value'])) : $catalog->cents($data['value']);
+        if ($value < 1 || ($data['value_type'] === 'percent' && $value > 100)) {
+            throw ValidationException::withMessages(['value' => $data['value_type'] === 'percent' ? 'Le pourcentage doit être compris entre 1 et 100 (100 % = offert).' : 'Le montant de la remise doit être positif.']);
+        }
+        $target = fn (?string $kind, string $prefix) => match ($kind) {
+            'category' => (int) $data[$prefix.'_category_id'],
+            'product' => (int) $data[$prefix.'_product_id'],
+            default => null,
+        };
+        $targetType = $type === 'order' ? 'all' : ($data['target_type'] ?? 'all');
+        $rewardType = $type === 'buy_get' && ($data['reward_target_type'] ?? 'same') !== 'same' ? $data['reward_target_type'] : null;
+        $days = $request->boolean('limit_weekdays') ? array_values(array_unique(array_map('intval', $data['available_weekdays'] ?? []))) : [];
+        if ($request->boolean('limit_weekdays') && $days === []) {
+            throw ValidationException::withMessages(['available_weekdays' => 'Choisissez au moins un jour, ou décochez « Valable uniquement certains jours ».']);
+        }
+
+        return app(RestaurantLock::class)->run(function () use ($promotion, $data, $type, $value, $target, $targetType, $rewardType, $days, $catalog) {
+            $entry = $promotion ? Promotion::query()->findOrFail($promotion) : new Promotion;
+            $entry->fill([
+                'name' => $data['name'], 'description' => $data['description'] ?? null, 'type' => $type,
+                'target_type' => $targetType, 'target_id' => $type === 'order' ? null : $target($targetType, 'target'),
+                'reward_target_type' => $rewardType, 'reward_target_id' => $rewardType ? $target($rewardType, 'reward') : null,
+                'buy_quantity' => $type === 'buy_get' ? (int) ($data['buy_quantity'] ?? 1) : 1,
+                'reward_quantity' => $type === 'buy_get' ? (int) ($data['reward_quantity'] ?? 1) : 1,
+                'value_type' => $data['value_type'], 'value' => $value,
+                'min_total' => filled($data['min_total'] ?? null) ? $catalog->cents($data['min_total']) : null,
+                'max_per_order' => $type === 'buy_get' && filled($data['max_per_order'] ?? null) ? (int) $data['max_per_order'] : null,
+                'starts_on' => $data['starts_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null,
+                'available_weekdays' => $days === [] ? null : $days, 'active' => (bool) $data['active'],
+            ])->save();
+
+            return $entry;
+        });
+    }
+
+    /** Past orders keep the saving and the promotion's name they were placed with. */
+    public function deletePromotion(int $promotion): void
+    {
+        app(RestaurantLock::class)->run(fn () => Promotion::query()->findOrFail($promotion)->delete());
     }
 
     public function saveRule(Request $request, ?int $rule = null, bool $restore = false): MenuRule

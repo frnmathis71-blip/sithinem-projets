@@ -100,6 +100,13 @@ class OrderPrintingService
             $order->slot->date->format('d/m/Y').' - Retrait '.substr($order->slot->starts_at, 0, 5),
             $order->customer_name, Order::STATUSES[$order->status], str_repeat('-', 24)];
         foreach ($order->items as $item) {
+            if ($item->item_type === 'promotion') {
+                // Price information only: the free dishes already have their own line.
+                $lines[] = strtoupper($item->name).' : '.number_format($item->unit_price / 100, 2, ',', ' ').' EUR';
+                $lines[] = '';
+
+                continue;
+            }
             $lines[] = $item->quantity.' x '.$item->name;
             if ($item->item_type !== 'product') {
                 foreach ($item->composition ?? [] as $part) {

@@ -5,6 +5,7 @@ use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\DynamicMenuController;
 use App\Http\Controllers\OrderPrintController;
 use App\Http\Controllers\PhoneVerificationController;
+use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\PushController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\StaffOrderController;
@@ -87,6 +88,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::delete('/categories/{category}', [AdminController::class, 'deleteCategory'])->name('categories.delete');
     Route::post('/categories/onglets/{tab}/deplacer', [AdminController::class, 'moveTab'])->where('tab', 'offers|menus|[0-9]+')->name('tabs.move');
     Route::post('/categories/onglets/{tab}', [AdminController::class, 'placeTab'])->whereIn('tab', ['offers', 'menus'])->name('tabs.place');
+    Route::get('/offres-promotionnelles/nouvelle', [PromotionController::class, 'edit'])->name('promotions.create');
+    Route::get('/offres-promotionnelles/{promotion}', [PromotionController::class, 'edit'])->whereNumber('promotion')->name('promotions.edit');
+    Route::post('/offres-promotionnelles/{promotion?}', [PromotionController::class, 'save'])->whereNumber('promotion')->name('promotions.save');
+    Route::delete('/offres-promotionnelles/{promotion}', [PromotionController::class, 'delete'])->whereNumber('promotion')->name('promotions.delete');
     Route::get('/catalogue/{kind}', [AdminController::class, 'catalog'])->whereIn('kind', ['product', 'menu', 'offer'])->name('catalog');
     Route::get('/catalogue/{kind}/nouveau', [AdminController::class, 'editItem'])->whereIn('kind', ['product', 'menu', 'offer'])->name('catalog.create');
     Route::get('/catalogue/{kind}/{item}', [AdminController::class, 'editItem'])->whereIn('kind', ['product', 'menu', 'offer'])->name('catalog.edit');

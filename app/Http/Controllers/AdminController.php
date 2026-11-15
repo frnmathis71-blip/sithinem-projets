@@ -7,6 +7,7 @@ use App\Models\Menu;
 use App\Models\Offer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Promotion;
 use App\Models\RestaurantSetting;
 use App\Models\TimeSlot;
 use App\Services\AdminOperations;
@@ -159,7 +160,7 @@ class AdminController extends Controller
 
     public function card(): View
     {
-        return view('restaurant.admin.card', ['categories' => Category::query()->orderBy('position')->orderBy('id')->get(), 'products' => Product::query()->with('variants')->whereNull('parent_id')->orderBy('name')->get(), 'menus' => Menu::query()->orderBy('name')->get(), 'offers' => Offer::query()->orderBy('name')->get()]);
+        return view('restaurant.admin.card', ['categories' => Category::query()->orderBy('position')->orderBy('id')->get(), 'products' => Product::query()->with('variants')->whereNull('parent_id')->orderBy('name')->get(), 'menus' => Menu::query()->orderBy('name')->get(), 'offers' => Offer::query()->orderBy('name')->get(), 'promotions' => Promotion::query()->orderByDesc('active')->orderBy('name')->get()]);
     }
 
     public function catalog(): RedirectResponse

@@ -59,7 +59,8 @@ if (selection) {
         const names = screens.map(screen => options.find(p => p.id === Number(selected(screen.dataset.formulaStep)?.value))?.name).filter(Boolean);
         selection.querySelector('[data-formula-summary]').textContent = names.length ? names.join(' · ') : 'Aucun produit sélectionné.';
         const side = selected('side');
-        const price = Number(selection.dataset.basePrice) + (pair ? options.find(p => p.id === Number(side?.value))?.price ?? 0 : 0);
+        const sidePrice = options.find(p => p.id === Number(side?.value));
+        const price = Number(selection.dataset.basePrice) + (pair ? sidePrice?.sale_price ?? sidePrice?.price ?? 0 : 0);
         selection.querySelector('[data-formula-total]').textContent = money(price) + (pair && !side ? ' + accompagnement' : '');
         // Only the visible screen can measure whether its descriptions are cut.
         bindDescriptions(screens[index]);
@@ -161,7 +162,13 @@ function chooseVariant(products, onChoose, showPrice, trigger) {
         const label = document.createElement('strong'); label.textContent = product.variant_name || product.name;
         if (product.veggie_logo) { const logo = document.createElement('img'); logo.className = 'veggie-logo'; logo.src = product.veggie_logo; logo.alt = 'Veggie'; logo.title = 'Veggie'; label.prepend(logo, ' '); }
         button.append(image, label);
-        if (showPrice) { const price = document.createElement('span'); price.textContent = money(product.price); button.append(price); }
+        if (showPrice) {
+            const price = document.createElement('span');
+            // Promotional price: the usual one struck through before it.
+            if (product.sale_price < product.price) { const old = document.createElement('s'); old.className = 'old-price'; old.textContent = money(product.price); price.append(old, ' '); }
+            price.append(money(product.sale_price ?? product.price));
+            button.append(price);
+        }
         button.addEventListener('click', () => { dialog.close(); onChoose(product); });
         return button;
     }));

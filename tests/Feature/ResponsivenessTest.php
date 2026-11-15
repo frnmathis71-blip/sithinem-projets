@@ -100,5 +100,5 @@ test('phones get a one-line header with a menu button, a short banner and short 
     expect($html)->toContain('data-nav-toggle aria-expanded="false" aria-controls="main-nav"')
         ->toContain('id="main-nav"')
         ->toContain('class="announcement-short"')
-        ->toContain('aria-label="Refuser les cookies facultatifs">Refuser<span class="cookie-extra">');
+        ->toContain('aria-label="Refuser les cookies facultatifs">Refuser<span class="cookie-extra">&nbsp;');
 });

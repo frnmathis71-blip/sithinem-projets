@@ -57,6 +57,7 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 - Rôles : `users.role` = `client` (défaut) ou `admin`. Aucun admin créé automatiquement.
 - Commandes : statuts dans `Order::STATUSES`, transitions dans `Order::TRANSITIONS`, origine `online`/`phone`/`counter`. Pour une commande saisie par le personnel, `user_id` = l’admin et les coordonnées client sont sur la commande.
 - Fuseau métier : Europe/Paris ; dates stockées en UTC.
+- **Offres promotionnelles** (`promotions`, `PromotionService`, onglet « Offres promotionnelles » de la carte) : remise sur des articles (prix barré), « X acheté(s) = Y offert(s) / remisé(s) », remise sur la commande dès un montant. Appliquées par `CatalogService::quote()` sur les seuls plats à la carte (menus, formules et offres groupées exclus), jugées sur le **jour de retrait**. Le panier, la commande et l’application Windows doivent calculer avec la même date, sinon « Le tarif a changé ». Chaque remise hors prix barré devient une ligne `item_type = promotion` à prix négatif.
 
 ## Authentification — points d’attention
 
