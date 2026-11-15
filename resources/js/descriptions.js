@@ -1,4 +1,4 @@
-// On a phone the dish descriptions are cut after two lines: a "+" opens the full text, a "−" closes it again.
+// On a phone the dish descriptions are cut after two lines: "plus" opens the full text, "moins" closes it again.
 // The toggle only shows when the text is really cut, so short descriptions and wide screens stay unchanged.
 function refresh(root = document) {
     root.querySelectorAll('[data-description]:not(.is-expanded)').forEach(description => {
@@ -21,7 +21,7 @@ document.addEventListener('click', event => {
     const expanded = description.classList.toggle('is-expanded');
     toggle.setAttribute('aria-expanded', String(expanded));
     toggle.setAttribute('aria-label', expanded ? 'Réduire la description' : 'Lire toute la description');
-    toggle.firstElementChild.textContent = expanded ? '−' : '+';
+    toggle.firstElementChild.textContent = expanded ? 'moins' : 'plus';
 });
 
 // The web font changes the line breaks once loaded.
