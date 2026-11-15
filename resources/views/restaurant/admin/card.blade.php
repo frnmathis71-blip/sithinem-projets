@@ -34,7 +34,7 @@
         </form>
     </details>
     @foreach($categories->map(fn($category) => ['id' => $category->id, 'name' => $category->name])->push(['id' => null, 'name' => 'Sans catégorie']) as $category)
-        @php($group = $products->where('offer_only', false)->where('category_id', $category['id']))
+        @php($group = $products->where('offer_only', false)->filter(fn ($product) => $product->displayCategoryId() === $category['id']))
         @if($group->isNotEmpty())
             <section class="card-group"><div class="section-heading"><h2>{{ $category['name'] }}</h2><span class="muted">{{ $group->count() }} plat(s)</span></div><div class="order-list">@foreach($group as $product)@include('restaurant.admin.product-row')@endforeach</div></section>
         @endif

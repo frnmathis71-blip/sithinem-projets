@@ -52,7 +52,9 @@ class StoreController extends Controller
             $query->whereNull('parent_id')->where('offer_only', false)->with('variants');
         }
         if ($type === 'product' && $request->filled('category')) {
-            $query->where('category_id', $request->integer('category'));
+            // A dish is listed under the category chosen for display, otherwise under its own type's category.
+            $category = $request->integer('category');
+            $query->where(fn ($q) => $q->where('display_category_id', $category)->orWhere(fn ($q) => $q->whereNull('display_category_id')->where('category_id', $category)));
         }
         if ($type === 'offer') {
             $query->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()));
@@ -67,8 +69,9 @@ class StoreController extends Controller
         if ($request->routeIs('menu') && $type === 'product' && ! $request->filled('category')) {
             // "Tout voir" follows the category chips: offers, then each category in its order, drinks always last.
             $order = $categories->values()->mapWithKeys(fn (Category $category, int $index) => [$category->id => $category->getAttribute('code') === 'drink' ? PHP_INT_MAX : $index]);
+            $rank = fn (CatalogItem $item) => $order[$item instanceof Product ? (int) $item->displayCategoryId() : 0] ?? PHP_INT_MAX - 1;
             $items = $this->currentOffers($catalog)->concat($items->sortBy([
-                fn (CatalogItem $a, CatalogItem $b) => ($order[$a->getAttribute('category_id')] ?? PHP_INT_MAX - 1) <=> ($order[$b->getAttribute('category_id')] ?? PHP_INT_MAX - 1),
+                fn (CatalogItem $a, CatalogItem $b) => $rank($a) <=> $rank($b),
                 fn (CatalogItem $a, CatalogItem $b) => $a->name <=> $b->name,
             ])->values());
         }
@@ -130,7 +133,7 @@ class StoreController extends Controller
                 continue;
             }
             $photo = $dish->image ?: ($dish->has_variants ? $dish->variants->first(fn (Product $v) => $v->available && $v->image)?->image : null);
-            $slides[] = ['label' => 'Plat du chef', 'days' => $dish->weekdayLabel(), 'name' => $dish->name, 'price' => $price($dish->price, $dish->has_variants), 'image' => $image($photo), 'url' => route('menu', ['category' => $chef]).'#carte'];
+            $slides[] = ['label' => 'Plat du chef', 'days' => $dish->weekdayLabel(), 'name' => $dish->name, 'price' => $price($dish->price, $dish->has_variants), 'image' => $image($photo), 'url' => route('menu', ['category' => $dish->displayCategoryId()]).'#carte'];
         }
 
         return $slides;
