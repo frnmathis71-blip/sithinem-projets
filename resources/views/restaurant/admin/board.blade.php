@@ -3,6 +3,9 @@
 <x-restaurant-layout title="Commandes" :admin="true">
 <div class="admin-page-head">
     <div><p class="eyebrow">LE SERVICE</p><h1>{{ $scope === 'active' ? 'En préparation' : ($scope === 'history' ? 'Historique des commandes' : 'Toutes les commandes') }}</h1><p class="admin-date" data-board-date>{{ $day->locale('fr')->translatedFormat('l j F Y') }}</p></div>
+    <div class="board-head-actions">
+        {{-- Off on every page load and never remembered (autocomplete="off" stops browsers restoring the box). --}}
+        <label class="order-mode-switch"><input type="checkbox" role="switch" autocomplete="off" data-order-mode data-sound="{{ asset('sounds/nouvelle-commande.wav') }}" data-status-url="{{ route('admin.orders.status', '__ORDER__') }}"><span class="order-mode-track" aria-hidden="true"></span><span>Mode commande</span></label>
     <div class="admin-toolbar">
         <form class="day-picker" method="get" action="{{ route('admin.orders') }}" aria-label="Consulter une autre journée">
             <input type="hidden" name="view" value="{{ $scope }}">
@@ -18,11 +21,13 @@
             @endforeach
         </nav>
     </div>
+    </div>
 </div>
 <div class="board-layout">
     <section class="board-feed" data-feed-url="{{ route('admin.feed', request()->only('date', 'view', 'slot')) }}">
         <div class="live-strip">
             <p class="live-status" data-feed-message aria-live="polite">Actualisation automatique toutes les 3 secondes.</p>
+            <p class="muted order-mode-status" data-order-mode-status aria-live="polite" hidden></p>
             @if($scope === 'active')
                 <div class="sound-control"><button type="button" class="button secondary small" data-order-sound aria-pressed="false">Activer le son</button><p class="muted" data-order-sound-status aria-live="polite">Activez le son pour entendre les nouvelles commandes de la journée affichée. Gardez cette page ouverte.</p></div>
             @endif
@@ -50,5 +55,34 @@
         </section>
         <details class="panel"><summary>Notifications sur cet appareil</summary><button class="button secondary full" data-enable-push data-key="{{ config('restaurant.vapid.public_key') }}" data-url="{{ route('admin.push.store') }}" @disabled(!$pushConfigured)>Activer les notifications sur cet appareil</button><p data-push-status aria-live="polite"></p></details>
     </aside>
+</div>
+<div class="order-alert" data-order-alert hidden role="alertdialog" aria-modal="true" aria-labelledby="order-alert-title">
+    <button type="button" class="order-alert-call" data-order-alert-call>
+        <span id="order-alert-title" class="order-alert-title">Nouvelle commande !</span>
+        <span class="order-alert-hint">Touchez l’écran pour voir la commande</span>
+    </button>
+    <div class="order-alert-detail" data-order-alert-detail hidden>
+        <div class="order-alert-card">
+            <p class="eyebrow">Nouvelle commande · <span data-order-alert-source></span></p>
+            <h2><span class="order-number" data-order-alert-number></span> <span data-order-alert-customer></span></h2>
+            <p class="order-alert-meta"><span>Retrait souhaité à <strong data-order-alert-time></strong></span><a data-order-alert-phone></a></p>
+            <div class="notice" data-order-alert-message hidden><strong>Message du client · À lire avant préparation</strong><p></p></div>
+            <ul class="rush-items" data-order-alert-items></ul>
+            <div class="total-row"><span>Total</span><strong data-order-alert-total></strong></div>
+            <p class="notice error" data-order-alert-error hidden role="alert"></p>
+            <div class="order-alert-actions" data-order-alert-choice>
+                <button type="button" class="order-alert-button refuse" data-order-alert-refuse>Refuser</button>
+                <button type="button" class="order-alert-button accept" data-order-alert-accept>Accepter</button>
+            </div>
+            <div class="order-alert-confirm" data-order-alert-confirm hidden>
+                <p><strong>Refuser cette commande ?</strong> Elle passera au statut « Annulée » et le montant du créneau sera libéré.</p>
+                <div class="order-alert-actions">
+                    <button type="button" class="order-alert-button back" data-order-alert-back>Retour</button>
+                    <button type="button" class="order-alert-button refuse" data-order-alert-refuse-confirm>Oui, refuser</button>
+                </div>
+            </div>
+            <button type="button" class="button secondary full" data-order-alert-close hidden>Fermer</button>
+        </div>
+    </div>
 </div>
 </x-restaurant-layout>

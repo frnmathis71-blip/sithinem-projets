@@ -46,6 +46,7 @@ document.querySelector('[data-checkout]')?.addEventListener('submit', event => {
 
 const feed = document.querySelector('[data-feed-url]');
 if (feed) {
+    const orderMode = createOrderMode(() => refresh());
     const board = feed.querySelector('[data-board-orders]');
     const seenOrders = new Set([...feed.querySelectorAll('[data-order]')].map(card => card.dataset.order));
     const soundButton = document.querySelector('[data-order-sound]');
@@ -94,7 +95,7 @@ if (feed) {
         if (refreshing) return;
         refreshing = true;
         try {
-            const response = await fetch(feed.dataset.feedUrl, { headers: { Accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(15000) });
+            const response = await fetch(orderMode.feedUrl(feed.dataset.feedUrl), { headers: { Accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(15000) });
             if (!response.ok) throw new Error();
             const data = await response.json();
             if (board && board.dataset.signature !== data.signature) {
@@ -114,6 +115,7 @@ if (feed) {
                     chime().catch(() => disableSound('Cliquez sur « Activer le son » pour réactiver les alertes.'));
                 }
             }
+            orderMode.receive(data.incoming);
             feed.querySelector('[data-feed-message]').textContent = `${data.preparing} commande${data.preparing > 1 ? 's' : ''} en cours. Actualisation automatique toutes les 3 secondes.`;
             const dateLabel = document.querySelector('[data-board-date]');
             if (dateLabel) dateLabel.textContent = data.date_label;
@@ -123,6 +125,186 @@ if (feed) {
     refresh();
     setInterval(refresh, 3000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+}
+
+/**
+ * "Mode commande": a full-screen green alert, with a looping sound, for each new order to pick up today,
+ * until someone accepts or refuses it. Off on every page load and never stored anywhere.
+ */
+function createOrderMode(refresh) {
+    const toggle = document.querySelector('[data-order-mode]');
+    const overlay = document.querySelector('[data-order-alert]');
+    const inactive = { feedUrl: url => url, receive: () => {} };
+    if (!toggle || !overlay) return inactive;
+    toggle.checked = false;
+    const $ = selector => overlay.querySelector(selector);
+    const status = document.querySelector('[data-order-mode-status]');
+    const call = $('[data-order-alert-call]');
+    const detail = $('[data-order-alert-detail]');
+    const choice = $('[data-order-alert-choice]');
+    const confirmBox = $('[data-order-alert-confirm]');
+    const error = $('[data-order-alert-error]');
+    const closeButton = $('[data-order-alert-close]');
+    const euros = cents => (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+    let enabled = false;
+    let primed = false;
+    let sound;
+    let wakeLock;
+    let current = null;
+    let queue = [];
+    const announced = new Set();
+
+    const say = message => { status.hidden = !message; status.textContent = message ?? ''; };
+    const stopSound = () => { if (sound) { sound.pause(); sound.currentTime = 0; } };
+    const playSound = () => {
+        if (!sound) return;
+        sound.currentTime = 0;
+        sound.play().catch(() => say('Le son est bloqué par le navigateur : désactivez puis réactivez le mode commande.'));
+    };
+    const keepAwake = async () => {
+        try { if (enabled && !document.hidden && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch { /* optional */ }
+    };
+    document.addEventListener('visibilitychange', keepAwake);
+
+    const fill = order => {
+        $('[data-order-alert-number]').textContent = `#${order.id}`;
+        $('[data-order-alert-customer]').textContent = order.customer_name ?? '';
+        $('[data-order-alert-source]').textContent = order.source_label;
+        $('[data-order-alert-time]').textContent = order.slot.start;
+        const phone = $('[data-order-alert-phone]');
+        phone.textContent = order.phone ?? '';
+        phone.hidden = !order.phone;
+        if (order.phone) phone.href = `tel:${order.phone.replace(/[^+0-9]/g, '')}`;
+        const message = $('[data-order-alert-message]');
+        message.hidden = !order.customer_message;
+        message.querySelector('p').textContent = order.customer_message ?? '';
+        $('[data-order-alert-items]').replaceChildren(...order.items.map(item => {
+            const line = document.createElement('li');
+            const quantity = document.createElement('b');
+            quantity.textContent = `${item.quantity} ×`;
+            line.append(quantity, ` ${item.name}`);
+            if (item.composition.length) {
+                const parts = document.createElement('ul');
+                parts.append(...item.composition.map(part => Object.assign(document.createElement('li'), { textContent: `${part.quantity} × ${part.name}` })));
+                line.append(parts);
+            }
+            return line;
+        }));
+        $('[data-order-alert-total]').textContent = euros(order.total);
+    };
+
+    const showNext = () => {
+        // Called by the poll and by the timer after an answer: never replace an order still on screen.
+        if (current || !enabled || !queue.length) return;
+        current = queue.shift();
+        fill(current);
+        call.hidden = false;
+        detail.hidden = true;
+        choice.hidden = false;
+        confirmBox.hidden = true;
+        error.hidden = true;
+        closeButton.hidden = true;
+        overlay.classList.remove('is-open');
+        overlay.hidden = false;
+        document.body.classList.add('order-alert-open');
+        call.focus({ preventScroll: true });
+        playSound();
+    };
+
+    const close = () => {
+        stopSound();
+        current = null;
+        overlay.hidden = true;
+        document.body.classList.remove('order-alert-open');
+        if (enabled && queue.length) setTimeout(showNext, 400);
+        else toggle.focus({ preventScroll: true });
+    };
+
+    const setStatus = async newStatus => {
+        const order = current;
+        overlay.querySelectorAll('.order-alert-button').forEach(button => { button.disabled = true; });
+        error.hidden = true;
+        try {
+            const response = await fetch(toggle.dataset.statusUrl.replace('__ORDER__', order.id), {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf() }, body: JSON.stringify({ status: newStatus }),
+            });
+            if (response.ok) { close(); refresh(); return; }
+            const body = await response.json().catch(() => ({}));
+            error.textContent = body.errors?.status?.[0] ?? (response.status === 419 ? 'Votre session a expiré : rechargez la page.' : 'Impossible de modifier cette commande. Ouvrez-la depuis la liste.');
+            choice.hidden = true;
+            confirmBox.hidden = true;
+            closeButton.hidden = false;
+            closeButton.focus();
+        } catch {
+            error.textContent = 'Connexion interrompue : la commande n’a pas été modifiée. Réessayez.';
+        } finally {
+            error.hidden = false;
+            overlay.querySelectorAll('.order-alert-button').forEach(button => { button.disabled = false; });
+        }
+    };
+
+    call.addEventListener('click', () => {
+        stopSound();
+        call.hidden = true;
+        detail.hidden = false;
+        overlay.classList.add('is-open');
+        $('[data-order-alert-accept]').focus({ preventScroll: true });
+    });
+    $('[data-order-alert-accept]').addEventListener('click', () => setStatus('preparing'));
+    $('[data-order-alert-refuse]').addEventListener('click', () => { choice.hidden = true; confirmBox.hidden = false; $('[data-order-alert-back]').focus(); });
+    $('[data-order-alert-back]').addEventListener('click', () => { confirmBox.hidden = true; choice.hidden = false; $('[data-order-alert-refuse]').focus(); });
+    $('[data-order-alert-refuse-confirm]').addEventListener('click', () => setStatus('cancelled'));
+    closeButton.addEventListener('click', () => { close(); refresh(); });
+
+    toggle.addEventListener('change', async () => {
+        if (!toggle.checked) {
+            enabled = false;
+            queue = [];
+            if (current) close();
+            wakeLock?.release().catch(() => {});
+            say(null);
+            return;
+        }
+        enabled = true;
+        primed = false;
+        // This click is the user gesture browsers require: load the sound and play it once, muted, to unlock it.
+        sound ??= Object.assign(new Audio(toggle.dataset.sound), { loop: true, preload: 'auto' });
+        sound.muted = true;
+        try {
+            await sound.play();
+            say('Mode commande activé : gardez cette page ouverte, chaque nouvelle commande du jour s’affichera en plein écran.');
+        } catch {
+            say('Mode commande activé, mais le son n’a pas pu être autorisé : vérifiez les réglages audio du navigateur.');
+        }
+        sound.pause();
+        sound.currentTime = 0;
+        sound.muted = false;
+        keepAwake();
+        refresh();
+    });
+
+    return {
+        feedUrl(url) {
+            if (!enabled) return url;
+            const withIncoming = new URL(url, window.location.href);
+            withIncoming.searchParams.set('incoming', '1');
+            return withIncoming.toString();
+        },
+        receive(incoming) {
+            if (!enabled || !Array.isArray(incoming)) return;
+            const waiting = new Set(incoming.map(order => order.id));
+            // Orders already waiting when the mode was switched on are on the board: only announce later ones.
+            incoming.forEach(order => {
+                if (!announced.has(order.id) && primed) queue.push(order);
+                announced.add(order.id);
+            });
+            primed = true;
+            // Accepted or refused meanwhile (on another screen, on the Windows app…): no longer announced.
+            queue = queue.filter(order => waiting.has(order.id));
+            if (current && !call.hidden && !waiting.has(current.id)) close();
+            else if (!current && queue.length) showNext();
+        },
+    };
 }
 
 document.querySelector('[data-enable-push]')?.addEventListener('click', async event => {
