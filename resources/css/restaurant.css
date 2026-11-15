@@ -814,3 +814,4 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 @media(max-width:360px) {
     .variant-dialog .story-product-grid > * { flex-basis:100%; }
 }
+.variant-dialog-footer { display:flex; justify-content:center; margin-top:22px; }

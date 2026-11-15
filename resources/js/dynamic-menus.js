@@ -152,6 +152,12 @@ function chooseVariant(products, onChoose, showPrice, trigger) {
     }));
     dialog.onclose = () => trigger?.focus({preventScroll: true});
     dialog.querySelector('[data-variant-close]').onclick = () => dialog.close();
+    // A click on the dimmed page around the window closes it (the backdrop belongs to the dialog element).
+    dialog.onclick = event => {
+        if (event.target !== dialog) return;
+        const box = dialog.getBoundingClientRect();
+        if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    };
     dialog.showModal();
 }
 
