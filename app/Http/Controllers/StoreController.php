@@ -88,12 +88,20 @@ class StoreController extends Controller
      */
     private function currentOrders(Request $request): Collection
     {
-        if (! $request->user()) {
-            return collect();
-        }
         $today = CarbonImmutable::now(RestaurantSetting::query()->findOrFail(1)->timezone)->format('Y-m-d');
+        $orders = Order::query()->with('slot');
+        if ($request->user()) {
+            $orders->where('user_id', $request->user()->id);
+        } else {
+            // Guest orders placed during this visit.
+            $ids = array_map('intval', (array) $request->session()->get('guest_orders', []));
+            if ($ids === []) {
+                return collect();
+            }
+            $orders->whereIn('id', $ids)->whereNull('user_id')->whereNotNull('guest_token');
+        }
 
-        return Order::query()->with('slot')->where('user_id', $request->user()->id)->where('source', 'online')
+        return $orders->where('source', 'online')
             ->whereIn('status', [...Order::ACTIVE, 'awaiting_payment'])
             ->whereHas('slot', fn ($q) => $q->whereDate('date', '>=', $today))->get()
             ->sortBy(fn (Order $order) => $order->slot->date->format('Y-m-d').' '.$order->slot->starts_at)->values();
@@ -246,32 +254,63 @@ class StoreController extends Controller
 
     public function place(Request $request, OrderService $orders): RedirectResponse
     {
-        $data = $request->validate(['slot_id' => 'required|integer|exists:time_slots,id', 'phone' => 'required|string|max:30', 'idempotency_key' => 'required|uuid', 'customer_message' => 'nullable|string|max:1000', 'payment_method' => 'sometimes|in:onsite,online']);
+        $user = $request->user();
+        $data = $request->validate([
+            'slot_id' => 'required|integer|exists:time_slots,id', 'phone' => 'required|string|max:30', 'idempotency_key' => 'required|uuid',
+            'customer_message' => 'nullable|string|max:1000', 'payment_method' => 'sometimes|in:onsite,online',
+            // Without an account, the customer says who will collect the order.
+            ...($user ? [] : ['first_name' => 'required|string|max:120', 'last_name' => 'required|string|max:120']),
+        ], ['first_name.required' => 'Indiquez votre prénom.', 'last_name.required' => 'Indiquez votre nom.', 'phone.required' => 'Indiquez votre numéro de téléphone.'], ['first_name' => 'prénom', 'last_name' => 'nom', 'phone' => 'téléphone']);
         /** @var array<string, int> $cart */
         $cart = $request->session()->get('cart', []);
         if (collect(array_keys($cart))->contains(fn ($key) => str_starts_with($key, 'menu:'))) {
             return back()->withErrors(['cart' => 'Les anciennes formules doivent être retirées du panier et recomposées avec le constructeur de menu.']);
         }
-        $user = $request->user();
-        abort_unless($user !== null, 401);
-        $order = $orders->place($user, (int) $data['slot_id'], $data['phone'], $data['idempotency_key'], $cart, $request->session()->get('cart_displayed_total'), $data['customer_message'] ?? null, $data['payment_method'] ?? 'onsite');
+        $arguments = [(int) $data['slot_id'], $data['phone'], $data['idempotency_key'], $cart, $request->session()->get('cart_displayed_total'), $data['customer_message'] ?? null, $data['payment_method'] ?? 'onsite'];
+        $order = $user ? $orders->place($user, ...$arguments) : $orders->placeAsGuest($data['first_name'], $data['last_name'], ...$arguments);
         $request->session()->forget(['cart', 'checkout_key']);
+        if ($order->isGuest()) {
+            // The banner of the home page keeps showing the guest's orders during their visit.
+            $ids = array_map('intval', (array) $request->session()->get('guest_orders', []));
+            $request->session()->put('guest_orders', array_slice(array_values(array_unique([...$ids, $order->id])), -10));
+        }
         if ($order->status === 'awaiting_payment') {
             return $this->toPayment($order);
         }
 
-        return redirect()->route('orders.show', $order)->with('success', 'Votre commande est enregistrée. Paiement sur place lors du retrait.');
+        return redirect()->to($order->customerUrl())->with('success', $order->isGuest()
+            ? 'Votre commande est enregistrée. Paiement sur place lors du retrait. Gardez cette page en favori pour suivre votre commande.'
+            : 'Votre commande est enregistrée. Paiement sur place lors du retrait.');
     }
 
     /** Resumes the payment of an online order still awaiting it. */
     public function pay(Request $request, Order $order): RedirectResponse
     {
-        abort_unless($order->user_id === $request->user()?->id, 403);
+        abort_unless($order->user_id !== null && $order->user_id === $request->user()?->id, 403);
+
+        return $this->resumePayment($order);
+    }
+
+    public function guestPay(Order $order, string $token): RedirectResponse
+    {
+        $this->authorizeGuest($order, $token);
+
+        return $this->resumePayment($order);
+    }
+
+    private function resumePayment(Order $order): RedirectResponse
+    {
         if ($order->status !== 'awaiting_payment' || $order->paid_at) {
-            return redirect()->route('orders.show', $order);
+            return redirect()->to($order->customerUrl());
         }
 
         return $this->toPayment($order);
+    }
+
+    /** A guest order is only reachable with its secret link. */
+    private function authorizeGuest(Order $order, string $token): void
+    {
+        abort_unless($order->isGuest() && hash_equals((string) $order->guest_token, $token), 404);
     }
 
     private function toPayment(Order $order): RedirectResponse
@@ -281,7 +320,7 @@ class StoreController extends Controller
         } catch (\Throwable $exception) {
             report($exception);
 
-            return redirect()->route('orders.show', $order)->withErrors(['payment' => 'Le paiement en ligne est momentanément indisponible. Réessayez dans un instant : votre créneau reste réservé '.StripeCheckoutService::PAYMENT_WINDOW.' minutes.']);
+            return redirect()->to($order->customerUrl())->withErrors(['payment' => 'Le paiement en ligne est momentanément indisponible. Réessayez dans un instant : votre créneau reste réservé '.StripeCheckoutService::PAYMENT_WINDOW.' minutes.']);
         }
     }
 
@@ -292,7 +331,20 @@ class StoreController extends Controller
 
     public function show(Request $request, Order $order): View
     {
-        abort_unless($order->user_id === $request->user()?->id || $request->user()?->role === 'admin', 403);
+        abort_unless(($order->user_id !== null && $order->user_id === $request->user()?->id) || $request->user()?->role === 'admin', 403);
+
+        return $this->orderPage($request, $order);
+    }
+
+    public function guestShow(Request $request, Order $order, string $token): View
+    {
+        $this->authorizeGuest($order, $token);
+
+        return $this->orderPage($request, $order);
+    }
+
+    private function orderPage(Request $request, Order $order): View
+    {
         // Back from Stripe: confirm right away instead of waiting for the webhook.
         if ($order->status === 'awaiting_payment' && $request->query('paiement') === 'confirme' && $request->filled('session_id')) {
             try {
@@ -317,9 +369,21 @@ class StoreController extends Controller
 
     public function tracking(Request $request, Order $order): JsonResponse
     {
-        abort_unless($order->user_id === $request->user()?->id, 403);
+        abort_unless($order->user_id !== null && $order->user_id === $request->user()?->id, 403);
 
-        return response()->json(['status' => $order->status, 'signature' => md5($order->status.'|'.$order->time_slot_id.'|'.$order->total.'|'.$order->paid_at)])->header('Cache-Control', 'no-store');
+        return $this->trackingResponse($order);
+    }
+
+    public function guestTracking(Order $order, string $token): JsonResponse
+    {
+        $this->authorizeGuest($order, $token);
+
+        return $this->trackingResponse($order);
+    }
+
+    private function trackingResponse(Order $order): JsonResponse
+    {
+        return response()->json(['status' => $order->status, 'signature' => $order->trackingSignature()])->header('Cache-Control', 'no-store');
     }
 
     /**

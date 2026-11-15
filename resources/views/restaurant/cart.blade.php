@@ -40,20 +40,30 @@
 <fieldset class="slot-grid" data-slots-url="{{ route('slots', ['date' => $date]) }}"><legend class="sr-only">Heure de retrait</legend>
 @forelse($slots as $slot)<label @class(['slot-option', 'unavailable' => !$slot['selectable']]) data-slot="{{ $slot['id'] }}"><input type="radio" name="slot_id" value="{{ $slot['id'] }}" @disabled(!$slot['selectable']) @checked((string) old('slot_id') === (string) $slot['id'] && $slot['selectable']) required><strong>{{ $slot['start'] }}</strong><span data-slot-label>{{ $slot['reason'] ?? 'Disponible' }}</span></label>@empty<p class="notice">Le restaurant est fermé à cette date. Choisissez un autre jour.</p>@endforelse
 </fieldset><p class="muted" data-slot-update aria-live="polite">La disponibilité est vérifiée à la validation.</p>
-@auth
+@php($customer = auth()->user())
+@php($smsCheck = (bool) config('services.twilio.enabled'))
+{{-- Without an account, paying on site is only possible while SMS verification is off; paying online always is. --}}
+@php($guestCanOrder = !$customer && (!$smsCheck || $onlinePayment))
+@if(!$staffOrder && !$customer && $guestCanOrder)
+<fieldset class="staff-client guest-client"><legend>Vos coordonnées</legend>
+<p class="muted">Commandez sans compte, ou <a href="{{ route('login') }}">connectez-vous</a> pour retrouver vos commandes.</p>
+<div class="two-fields"><div><label for="first-name">Prénom</label><input id="first-name" name="first_name" maxlength="120" required autocomplete="given-name" value="{{ old('first_name') }}"></div>
+<div><label for="last-name">Nom</label><input id="last-name" name="last_name" maxlength="120" required autocomplete="family-name" value="{{ old('last_name') }}"></div></div>
+<label for="phone">Téléphone pour le retrait</label><input id="phone" type="tel" name="phone" autocomplete="tel" maxlength="30" required value="{{ old('phone') }}" placeholder="06 12 34 56 78">
+</fieldset>
+@endif
+@if($staffOrder || $customer || $guestCanOrder)
 <label for="customer-message">{{ $staffOrder ? 'Consignes du client (facultatif)' : 'Message pour le restaurant (facultatif)' }}</label>
 <textarea id="customer-message" name="customer_message" rows="4" maxlength="1000" aria-describedby="customer-message-help" placeholder="Ex. : sans oignons dans le plat de poulet. Précisez le plat concerné et toute allergie.">{{ old('customer_message') }}</textarea>
 <p id="customer-message-help" class="muted">Allergies, ingrédient à retirer ou autre précision · 1 000 caractères maximum.</p>
-@endauth
-@auth
 {{-- Paying on site needs a verified phone when SMS verification is on; paying online never does. --}}
-@php($verified = !config('services.twilio.enabled') || auth()->user()->phone_verified_at)
-@if($staffOrder)
-@elseif(config('services.twilio.enabled') && auth()->user()->phone_verified_at)
-<p>Téléphone vérifié : {{ auth()->user()->phone }} · <a href="{{ route('phone.show') }}">Modifier</a></p>
-<input type="hidden" name="phone" value="{{ auth()->user()->phone }}">
-@elseif(!config('services.twilio.enabled') || $onlinePayment)
-<label for="phone">Téléphone pour le retrait</label><input id="phone" type="tel" name="phone" autocomplete="tel" maxlength="30" required value="{{ old('phone', auth()->user()->phone) }}" placeholder="06 12 34 56 78">
+@php($verified = !$smsCheck || $customer?->phone_verified_at)
+@if($staffOrder || !$customer)
+@elseif($smsCheck && $customer->phone_verified_at)
+<p>Téléphone vérifié : {{ $customer->phone }} · <a href="{{ route('phone.show') }}">Modifier</a></p>
+<input type="hidden" name="phone" value="{{ $customer->phone }}">
+@elseif(!$smsCheck || $onlinePayment)
+<label for="phone">Téléphone pour le retrait</label><input id="phone" type="tel" name="phone" autocomplete="tel" maxlength="30" required value="{{ old('phone', $customer->phone) }}" placeholder="06 12 34 56 78">
 @else
 <p>Vérifiez votre téléphone par SMS pour confirmer votre première commande. Votre panier sera conservé.</p><a class="button full" href="{{ route('phone.show') }}">Vérifier mon téléphone</a>
 @endif
@@ -61,13 +71,13 @@
 @php($method = old('payment_method', $verified ? 'onsite' : 'online'))
 <fieldset class="payment-choice"><legend>Paiement</legend>
 <label class="payment-option"><input type="radio" name="payment_method" value="online" @checked($method === 'online')><span><strong>Payer en ligne maintenant</strong><small>Carte bancaire · paiement sécurisé par Stripe</small></span></label>
-<label @class(['payment-option', 'unavailable' => !$verified])><input type="radio" name="payment_method" value="onsite" @checked($method === 'onsite' && $verified) @disabled(!$verified)><span><strong>Payer sur place au retrait</strong><small>@if($verified)Au restaurant, lors du retrait @else Disponible après <a href="{{ route('phone.show') }}">vérification de votre téléphone</a>@endif</small></span></label>
+<label @class(['payment-option', 'unavailable' => !$verified])><input type="radio" name="payment_method" value="onsite" @checked($method === 'onsite' && $verified) @disabled(!$verified)><span><strong>Payer sur place au retrait</strong><small>@if($verified)Au restaurant, lors du retrait @elseif($customer)Disponible après <a href="{{ route('phone.show') }}">vérification de votre téléphone</a>@else Disponible en vous <a href="{{ route('login') }}">connectant</a> avec un téléphone vérifié @endif</small></span></label>
 </fieldset>
 @endif
 @if($staffOrder || $verified || $onlinePayment)
 @if($staffOrder || !$onlinePayment)<p class="payment-note">Paiement sur place lors du retrait.</p>@endif<button class="button full" @disabled(!collect($slots)->contains('selectable', true) || collect($lines)->contains('available', false))>{{ $staffOrder ? 'Enregistrer la commande' : 'Confirmer ma commande' }} · {{ number_format($total / 100, 2, ',', ' ') }} €</button>
 @endif
-@else<p>Connectez-vous pour confirmer votre commande. Votre panier sera conservé.</p><a href="{{ route('login') }}" class="button full">Me connecter</a><a href="{{ route('register') }}" class="text-button">Créer un compte</a>@endauth
+@else<p>Connectez-vous pour confirmer votre commande. Votre panier sera conservé.</p><a href="{{ route('login') }}" class="button full">Me connecter</a><a href="{{ route('register') }}" class="text-button">Créer un compte</a>@endif
 </form></section></div>
 @endif
 </x-restaurant-layout>

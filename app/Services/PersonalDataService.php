@@ -81,6 +81,6 @@ class PersonalDataService
     private function anonymiseOrders(Builder $orders): int
     {
         return $orders->where('customer_name', '!=', self::ERASED_NAME)
-            ->update(['customer_name' => self::ERASED_NAME, 'phone' => '', 'customer_message' => null]);
+            ->update(['customer_name' => self::ERASED_NAME, 'phone' => '', 'customer_message' => null, 'guest_token' => null]);
     }
 }

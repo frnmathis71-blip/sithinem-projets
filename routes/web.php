@@ -33,12 +33,16 @@ Route::get('/composer-mon-menu', [DynamicMenuController::class, 'builder'])->nam
 Route::post('/composer-mon-menu', [DynamicMenuController::class, 'add'])->block()->middleware('throttle:60,1')->name('menus.add');
 Route::post('/panier/proposition', [DynamicMenuController::class, 'proposal'])->block()->middleware('throttle:60,1')->name('menus.proposal');
 Route::get('/creneaux', [StoreController::class, 'slots'])->middleware('throttle:120,1')->name('slots');
+// Ordering is open to guests: they give their name and phone, then follow the order through its secret link.
+Route::post('/commandes', [StoreController::class, 'place'])->block()->middleware('throttle:20,1')->name('orders.store');
+Route::get('/suivi/{order}/{token}', [StoreController::class, 'guestShow'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:60,1')->name('orders.guest');
+Route::get('/suivi/{order}/{token}/statut', [StoreController::class, 'guestTracking'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:120,1')->name('orders.guest.tracking');
+Route::post('/suivi/{order}/{token}/paiement', [StoreController::class, 'guestPay'])->where('token', '[A-Za-z0-9]{48}')->block()->middleware('throttle:20,1')->name('orders.guest.pay');
 Route::middleware('auth')->group(function () {
     Route::get('/verifier-telephone', [PhoneVerificationController::class, 'show'])->name('phone.show');
     Route::post('/verifier-telephone/envoi', [PhoneVerificationController::class, 'send'])->block()->middleware('throttle:20,1')->name('phone.send');
     Route::post('/verifier-telephone', [PhoneVerificationController::class, 'check'])->block()->middleware('throttle:20,1')->name('phone.check');
     Route::get('/commande', [StoreController::class, 'cart'])->name('checkout');
-    Route::post('/commandes', [StoreController::class, 'place'])->block()->middleware('throttle:20,1')->name('orders.store');
     Route::get('/mes-commandes', [StoreController::class, 'orders'])->name('orders.index');
     Route::get('/suivi-commandes', [StoreController::class, 'liveOrders'])->middleware('throttle:120,1')->name('orders.live');
     Route::get('/mes-commandes/{order}', [StoreController::class, 'show'])->name('orders.show');
