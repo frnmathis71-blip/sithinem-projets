@@ -1,3 +1,4 @@
+import { bindDescriptions } from './descriptions';
 const currency = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 const money = cents => currency.format(cents / 100);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -155,6 +156,7 @@ function chooseVariant(products, onChoose, showPrice, trigger) {
 
 // Called again after the menu switches category in place, for the cards it brings.
 export function bindCatalogCards(root = document) {
+    bindDescriptions(root);
     const catalogData = root.querySelector('[data-catalog-options]');
     if (!catalogData) return;
     const products = JSON.parse(catalogData.textContent);
