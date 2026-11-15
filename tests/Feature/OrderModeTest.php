@@ -29,7 +29,7 @@ function orderModePlace($test, string $date): Order
     return app(OrderService::class)->place($test->client, $slot->id, '06 12 34 56 78', (string) Str::uuid(), $test->cart, customerMessage: 'Sans coriandre');
 }
 
-test('the orders board shows the order mode switch, off and never restored by the browser', function () {
+test('the orders board shows the order mode switch, its state left to the script', function () {
     $this->actingAs($this->admin)->get(route('admin.orders'))->assertOk()
         ->assertSee('Mode commande')
         ->assertSee('data-order-mode', false)

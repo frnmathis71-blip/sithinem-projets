@@ -46,7 +46,6 @@ document.querySelector('[data-checkout]')?.addEventListener('submit', event => {
 
 const feed = document.querySelector('[data-feed-url]');
 if (feed) {
-    const orderMode = createOrderMode(() => refresh());
     const board = feed.querySelector('[data-board-orders]');
     const seenOrders = new Set([...feed.querySelectorAll('[data-order]')].map(card => card.dataset.order));
     const soundButton = document.querySelector('[data-order-sound]');
@@ -122,6 +121,7 @@ if (feed) {
         } catch { feed.querySelector('[data-feed-message]').textContent = 'Connexion interrompue. Nouvelle tentative automatique…'; }
         finally { refreshing = false; }
     };
+    const orderMode = createOrderMode(refresh);
     refresh();
     setInterval(refresh, 3000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
@@ -129,14 +129,16 @@ if (feed) {
 
 /**
  * "Mode commande": a full-screen green alert, with a looping sound, for each new order to pick up today,
- * until someone accepts or refuses it. Off on every page load and never stored anywhere.
+ * until someone accepts or refuses it. Remembered on this device until someone switches it off.
  */
 function createOrderMode(refresh) {
     const toggle = document.querySelector('[data-order-mode]');
     const overlay = document.querySelector('[data-order-alert]');
     const inactive = { feedUrl: url => url, receive: () => {} };
     if (!toggle || !overlay) return inactive;
-    toggle.checked = false;
+    const storageKey = 'sithinem.order-mode';
+    const remembered = () => { try { return localStorage.getItem(storageKey) === 'on'; } catch { return false; } };
+    const remember = on => { try { if (on) localStorage.setItem(storageKey, 'on'); else localStorage.removeItem(storageKey); } catch { /* private browsing */ } };
     const $ = selector => overlay.querySelector(selector);
     const status = document.querySelector('[data-order-mode-status]');
     const call = $('[data-order-alert-call]');
@@ -159,7 +161,7 @@ function createOrderMode(refresh) {
     const playSound = () => {
         if (!sound) return;
         sound.currentTime = 0;
-        sound.play().catch(() => say('Le son est bloqué par le navigateur : désactivez puis réactivez le mode commande.'));
+        sound.play().catch(() => say('Le son est bloqué par le navigateur : touchez la page une fois pour l’autoriser.'));
     };
     const keepAwake = async () => {
         try { if (enabled && !document.hidden && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch { /* optional */ }
@@ -256,32 +258,59 @@ function createOrderMode(refresh) {
     $('[data-order-alert-refuse-confirm]').addEventListener('click', () => setStatus('cancelled'));
     closeButton.addEventListener('click', () => { close(); refresh(); });
 
-    toggle.addEventListener('change', async () => {
-        if (!toggle.checked) {
-            enabled = false;
-            queue = [];
-            if (current) close();
-            wakeLock?.release().catch(() => {});
-            say(null);
-            return;
-        }
-        enabled = true;
-        primed = false;
-        // This click is the user gesture browsers require: load the sound and play it once, muted, to unlock it.
-        sound ??= Object.assign(new Audio(toggle.dataset.sound), { loop: true, preload: 'auto' });
+    // Browsers only allow sound after a gesture on the page: play it once, muted, from that gesture.
+    const loadSound = () => { sound ??= Object.assign(new Audio(toggle.dataset.sound), { loop: true, preload: 'auto' }); };
+    const unlockSound = async () => {
+        loadSound();
+        if (!sound.paused) return true; // already ringing for an order
         sound.muted = true;
-        try {
-            await sound.play();
-            say('Mode commande activé : gardez cette page ouverte, chaque nouvelle commande du jour s’affichera en plein écran.');
-        } catch {
-            say('Mode commande activé, mais le son n’a pas pu être autorisé : vérifiez les réglages audio du navigateur.');
-        }
+        let unlocked = true;
+        try { await sound.play(); } catch { unlocked = false; }
         sound.pause();
         sound.currentTime = 0;
         sound.muted = false;
+        return unlocked;
+    };
+    const unlockOnFirstTouch = () => {
+        const unlock = async () => {
+            if (!enabled || !(await unlockSound())) return;
+            document.removeEventListener('pointerdown', unlock, true);
+            document.removeEventListener('keydown', unlock, true);
+            say('Mode commande activé : gardez cette page ouverte, chaque nouvelle commande du jour s’affichera en plein écran.');
+        };
+        document.addEventListener('pointerdown', unlock, true);
+        document.addEventListener('keydown', unlock, true);
+    };
+
+    const enable = async ({ fromClick }) => {
+        enabled = true;
+        // Switched on now: orders already waiting are on the board. Back after a reload: announce every order still waiting.
+        primed = !fromClick;
+        loadSound();
+        if (!fromClick) {
+            // After a reload no gesture has happened yet (a muted test play would wrongly succeed): wait for the first touch.
+            say('Mode commande toujours activé. Touchez la page une fois pour autoriser le son des alertes.');
+            unlockOnFirstTouch();
+        } else if (await unlockSound()) {
+            say('Mode commande activé : gardez cette page ouverte, chaque nouvelle commande du jour s’affichera en plein écran.');
+        } else {
+            say('Mode commande activé, mais le son n’a pas pu être autorisé : vérifiez les réglages audio du navigateur.');
+        }
         keepAwake();
         refresh();
+    };
+
+    toggle.addEventListener('change', () => {
+        remember(toggle.checked);
+        if (toggle.checked) { enable({ fromClick: true }); return; }
+        enabled = false;
+        queue = [];
+        if (current) close();
+        wakeLock?.release().catch(() => {});
+        say(null);
     });
+    toggle.checked = remembered();
+    if (toggle.checked) enable({ fromClick: false });
 
     return {
         feedUrl(url) {
@@ -293,7 +322,7 @@ function createOrderMode(refresh) {
         receive(incoming) {
             if (!enabled || !Array.isArray(incoming)) return;
             const waiting = new Set(incoming.map(order => order.id));
-            // Orders already waiting when the mode was switched on are on the board: only announce later ones.
+            // First answer after a click: orders already waiting are on the board and not announced (after a reload, they are).
             incoming.forEach(order => {
                 if (!announced.has(order.id) && primed) queue.push(order);
                 announced.add(order.id);
