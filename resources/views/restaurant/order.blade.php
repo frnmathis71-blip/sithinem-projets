@@ -69,6 +69,8 @@
     </div>
 </div>
 @else
+{{-- Checked every 3 seconds while the order is on its way: this part is refreshed in place when the restaurant changes it. --}}
+<div data-live-region="order" @if($order->isFollowed()) data-order-tracking="{{ route('orders.live') }}" data-signature="{{ \App\Models\Order::liveSignature((int) auth()->id()) }}" @endif>
 @include('restaurant.customer-message')
 <div class="section-heading"><div><p class="eyebrow">{{ $order->number }}</p><h1>Commande #{{ $order->id }}</h1></div><span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span></div>
 @if($order->status === 'awaiting_payment' && !$order->paid_at)
@@ -76,8 +78,7 @@
 @elseif($order->payment_method === 'online' && $order->paid_at && request('paiement') === 'confirme')
 <div class="notice success" role="status">Paiement reçu, merci ! Votre commande est transmise à la cuisine.</div>
 @endif
-{{-- The page checks the order every 20 seconds and reloads itself when the restaurant changes it. --}}
-<section class="panel order-tracking" @if($order->isActive() || $order->status === 'awaiting_payment') data-order-tracking="{{ route('orders.tracking', $order) }}" data-signature="{{ md5($order->status.'|'.$order->time_slot_id.'|'.$order->total.'|'.$order->paid_at) }}" @endif>
+<section class="panel order-tracking">
     <p class="eyebrow">SUIVI EN DIRECT</p>
     @include('restaurant.order-steps')
     <p class="order-tracking-message" aria-live="polite">{{ \App\Models\Order::TRACKING[$order->status] ?? ($order->status === 'cancelled' ? 'Cette commande a été annulée. Contactez-nous pour toute question.' : 'Votre commande sera transmise au restaurant dès réception du paiement.') }}</p>
@@ -85,5 +86,6 @@
 <div class="checkout-grid"><section class="panel"><h2>Votre sélection</h2>@foreach($order->items as $item)<div class="cart-row"><div><h3>{{ $item->quantity }} × {{ $item->name }}</h3>@if($item->item_type !== 'product')<p>@foreach($item->composition as $part){{ $part['quantity'] }} × {{ $part['name'] }}{{ !$loop->last ? ' · ' : '' }}@endforeach</p>@endif</div><strong>{{ $money($item->quantity * $item->unit_price) }}</strong></div>@endforeach<div class="total-row"><span>Total</span><strong>{{ $money($order->total) }}</strong></div><p class="payment-note">{{ $paymentNote }}</p></section>
 <section class="panel"><p class="eyebrow">RETRAIT AU RESTAURANT</p><h2>{{ $order->slot->date->format('d/m/Y') }} à {{ substr($order->slot->starts_at, 0, 5) }}</h2><p>{{ $order->customer_name }}<br><a href="tel:{{ preg_replace('/[^+0-9]/', '', $order->phone) }}">{{ $order->phone }}</a></p>
 <h3 class="mt-6">Historique</h3><ol class="timeline">@foreach($histories as $history)<li><strong>{{ \App\Models\Order::HISTORY_LABELS[$history->to_status] ?? $history->to_status }}</strong><span>{{ \Carbon\CarbonImmutable::parse($history->created_at, 'UTC')->timezone('Europe/Paris')->format('d/m à H:i') }}</span></li>@endforeach</ol><a href="{{ route('orders.index') }}">← Toutes les commandes</a></section></div>
+</div>
 @endif
 </x-restaurant-layout>

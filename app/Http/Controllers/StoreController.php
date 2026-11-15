@@ -297,6 +297,12 @@ class StoreController extends Controller
     }
 
     /** Current status for the customer's order page, which refreshes itself when the restaurant moves the order along. */
+    /** Polled every 3 seconds by the customer's order pages (home banner, order list, order page). */
+    public function liveOrders(Request $request): JsonResponse
+    {
+        return response()->json(['signature' => Order::liveSignature((int) $request->user()?->id)])->header('Cache-Control', 'no-store');
+    }
+
     public function tracking(Request $request, Order $order): JsonResponse
     {
         abort_unless($order->user_id === $request->user()?->id, 403);
