@@ -124,7 +124,8 @@ class CatalogService
 
     /**
      * @param  array<string, int>  $cart
-     * @return array{lines: array<int, array<string, mixed>>, total: int}
+     *                                    The lines follow the cart's order (one per key), then come the promotion lines (negative prices).
+     * @return array{lines: array<int, array<string, mixed>>, total: int, subtotal: int, hints: list<string>}
      */
     public function quote(array $cart, ?CarbonImmutable $pickup = null): array
     {
@@ -132,12 +133,10 @@ class CatalogService
             throw ValidationException::withMessages(['cart' => 'Votre panier est vide ou contient trop de références.']);
         }
         $lines = [];
-        $total = 0;
         foreach ($cart as $key => $quantity) {
             if (str_starts_with($key, 'composed:')) {
                 $line = app(DynamicMenuService::class)->quote($key, $quantity, $pickup);
                 $lines[] = $line;
-                $total += $quantity * $line['unit_price'];
 
                 continue;
             }
@@ -147,9 +146,10 @@ class CatalogService
                 throw ValidationException::withMessages(['cart' => 'Un article du panier est indisponible pour ce retrait. Modifiez votre panier.']);
             }
             $lines[] = ['item_type' => $type, 'item_id' => $item->id, 'name' => $item instanceof Product ? $item->displayName() : $item->name, 'composition' => $this->composition($item, true, $pickup), 'quantity' => $quantity, 'unit_price' => $item->price];
-            $total += $quantity * $item->price;
         }
+        // Promotional offers: reduced unit prices, then one negative line per other saving.
+        $promoted = app(PromotionService::class)->apply($lines, $pickup);
 
-        return ['lines' => $lines, 'total' => $total];
+        return ['lines' => [...$promoted['lines'], ...$promoted['discounts']], 'total' => $promoted['total'], 'subtotal' => $promoted['subtotal'], 'hints' => $promoted['hints']];
     }
 }

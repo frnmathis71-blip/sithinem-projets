@@ -1,6 +1,7 @@
+@php($basePrice = $rule ? $rule->price : app(\App\Services\PromotionService::class)->unitPrice($product)['price'])
 <x-restaurant-layout :title="$rule ? $rule->label() : 'Choisir mon accompagnement'">
 <div class="section-heading story-heading"><div><p class="eyebrow">VOTRE MENU, À VOTRE GOÛT</p><h1>{{ $rule ? $rule->label() : $product->displayName() }}</h1>@if($rule?->description)<p>{{ $rule->description }}</p>@endif</div><a href="{{ $rule ? route('menus.index') : route('menu') }}">← {{ $rule ? 'Les menus' : 'La carte' }}</a></div>
-<form method="post" action="{{ route('menus.add') }}" class="formula-story" data-formula-selection data-base-price="{{ $rule ? $rule->price : $product->price }}" data-pair="{{ $product ? '1' : '0' }}">@csrf
+<form method="post" action="{{ route('menus.add') }}" class="formula-story" data-formula-selection data-base-price="{{ $basePrice }}" data-pair="{{ $product ? '1' : '0' }}">@csrf
 <script type="application/json" data-formula-options>@json($options)</script>
 @if($rule)<input type="hidden" name="rule_id" value="{{ $rule->id }}">@else<input type="hidden" name="selections[main]" value="{{ $product->id }}">@endif
 <div class="story-progress"><span data-story-progress aria-live="polite">Étape 1 / {{ count($steps) }}</span><span class="muted">Un choix par écran</span><progress data-story-bar max="{{ count($steps) }}" value="1" aria-label="Progression dans le menu"></progress></div>
@@ -23,7 +24,7 @@
 <div class="story-product" data-story-card><div class="story-card-body">
 <button type="button" class="story-choose" data-choose-group="{{ $groupId }}" aria-pressed="false"><span class="story-image-wrap"><img src="{{ $option['group_image'] }}" alt="{{ $option['group_name'] }}" width="640" height="420" draggable="false" loading="lazy">@if(!$option['has_photo'])<span class="story-photo-note">Photo à venir</span>@endif<span class="story-check" aria-hidden="true">✓</span></span><span class="story-product-name">{{ $option['group_name'] }}</span></button>
 @if($option['group_description'])<p class="story-product-description" data-description>{{ $option['group_description'] }}<button type="button" class="description-toggle" data-description-toggle aria-expanded="false" aria-label="Lire toute la description" hidden><span>plus</span></button></p>@endif
-<span class="story-product-note" data-group-choice></span>@if($product)<span class="story-product-note">{{ $variants->count() > 1 ? 'À partir de ' : '' }}{{ number_format($variants->min('price') / 100, 2, ',', ' ') }} €</span>@endif @if($code === 'chef_main')<span class="story-product-note">Garniture incluse</span>@endif
+<span class="story-product-note" data-group-choice></span>@if($product)<span class="story-product-note">{{ $variants->count() > 1 ? 'À partir de ' : '' }}{{ number_format($variants->min('sale_price') / 100, 2, ',', ' ') }} €</span>@endif @if($code === 'chef_main')<span class="story-product-note">Garniture incluse</span>@endif
 </div></div></div>
 @endforeach
 </div>
@@ -31,5 +32,5 @@
 </fieldset>
 @endforeach
 </div>
-<footer class="story-controls"><div class="story-recap"><div data-formula-summary aria-live="polite">Aucun produit sélectionné.</div><strong data-formula-total>{{ number_format(($rule ? $rule->price : $product->price) / 100, 2, ',', ' ') }} €{{ $product ? ' + accompagnement' : '' }}</strong></div><div class="story-buttons"><button type="button" class="button secondary" data-story-previous disabled>Précédent</button><span class="story-swipe-hint muted">Glissez pour changer d’écran</span><button type="button" class="button" data-story-next disabled @if(count($steps) === 1) hidden @endif>Suivant →</button><button class="button" data-formula-submit disabled @if(count($steps) !== 1) hidden @endif>Ajouter au panier</button></div><p class="muted" data-formula-status aria-live="polite">Sélectionnez un produit pour continuer.</p></footer>
+<footer class="story-controls"><div class="story-recap"><div data-formula-summary aria-live="polite">Aucun produit sélectionné.</div><strong data-formula-total>{{ number_format($basePrice / 100, 2, ',', ' ') }} €{{ $product ? ' + accompagnement' : '' }}</strong></div><div class="story-buttons"><button type="button" class="button secondary" data-story-previous disabled>Précédent</button><span class="story-swipe-hint muted">Glissez pour changer d’écran</span><button type="button" class="button" data-story-next disabled @if(count($steps) === 1) hidden @endif>Suivant →</button><button class="button" data-formula-submit disabled @if(count($steps) !== 1) hidden @endif>Ajouter au panier</button></div><p class="muted" data-formula-status aria-live="polite">Sélectionnez un produit pour continuer.</p></footer>
 </form>@include('restaurant.variant-dialog')</x-restaurant-layout>

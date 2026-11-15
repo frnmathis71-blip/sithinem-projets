@@ -377,3 +377,21 @@ function centerActiveTab(tabs) {
     }
 }
 document.querySelectorAll('.category-links').forEach(centerActiveTab);
+
+// Back-office promotional offer form: only the fields of the chosen type and target are shown.
+const promotionForm = document.querySelector('[data-promotion-form]');
+if (promotionForm) {
+    const refresh = () => {
+        const type = promotionForm.querySelector('[name="type"]:checked')?.value;
+        promotionForm.querySelectorAll('[data-promotion-show]').forEach(part => { part.hidden = !part.dataset.promotionShow.split(' ').includes(type); });
+        promotionForm.querySelectorAll('[data-target-pick]').forEach(pick => {
+            const kind = pick.querySelector('[data-target-kind]').value;
+            pick.querySelectorAll('[data-target-for]').forEach(field => {
+                field.hidden = field.dataset.targetFor !== kind;
+                field.querySelector('select').required = !field.hidden && !field.closest('[hidden]');
+            });
+        });
+    };
+    promotionForm.addEventListener('change', refresh);
+    refresh();
+}

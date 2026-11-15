@@ -61,9 +61,23 @@
     @endforeach
     @if($products->where('offer_only', false)->isEmpty())<div class="empty-state"><h2>Ajoutez votre premier plat</h2><p>Vous pourrez ensuite lui ajouter des tailles, garnitures ou variantes.</p></div>@endif
     <section class="panel"><h2>Les formules de menu</h2><p>Vous choisissez les catégories et le prix de chaque formule. Vos clients personnalisent uniquement les produits.</p><a class="button" href="{{ route('admin.menu-rules') }}">Gérer les formules et leurs prix</a></section>
-    <section class="card-group">
-        <div class="section-heading"><h2>Les offres</h2><a href="{{ route('admin.catalog.create', 'offer') }}">Créer une offre +</a></div>
+    @php($offerTab = request('offres') === 'promotions' ? 'promotions' : 'grouped')
+    @php($promotionService = app(\App\Services\PromotionService::class))
+    @php($today = $promotionService->day())
+    <section class="card-group" id="offres">
+        <div class="section-heading"><h2>Les offres</h2><a href="{{ $offerTab === 'promotions' ? route('admin.promotions.create') : route('admin.catalog.create', 'offer') }}">{{ $offerTab === 'promotions' ? 'Créer une offre promotionnelle +' : 'Créer une offre groupée +' }}</a></div>
+        <nav class="offer-tabs" aria-label="Type d’offre">
+            <a href="{{ route('admin.card') }}#offres" @class(['active' => $offerTab === 'grouped']) @if($offerTab === 'grouped') aria-current="page" @endif><strong>Offres groupées · {{ $offers->count() }}</strong><span>Plusieurs articles à un prix fixe</span></a>
+            <a href="{{ route('admin.card', ['offres' => 'promotions']) }}#offres" @class(['active' => $offerTab === 'promotions']) @if($offerTab === 'promotions') aria-current="page" @endif><strong>Offres promotionnelles · {{ $promotions->count() }}</strong><span>Prix barré, article offert, remise sur la commande</span></a>
+        </nav>
+        @if($offerTab === 'grouped')
         <div class="order-list">@forelse($offers as $offer)<a class="panel order-summary" href="{{ route('admin.catalog.edit', ['offer', $offer->id]) }}"><div><h3>{{ $offer->name }}</h3><p>{{ $offer->ends_at ? 'Jusqu’au '.$offer->ends_at->timezone('Europe/Paris')->format('d/m/Y à H:i') : 'Sans date de fin' }}</p><span class="badge">{{ $offer->available ? 'Activée' : 'Indisponible' }}</span></div><strong>{{ number_format($offer->price / 100, 2, ',', ' ') }} € · Modifier</strong></a>@empty<p class="muted">Créez une offre à partir de vos plats ou d’un produit réservé à cette occasion.</p>@endforelse</div>
+        @else
+        <div class="promotion-list">@forelse($promotions as $promotion)
+            @php($status = !$promotion->active ? 'Inactive' : ($promotion->ends_on && $promotion->ends_on->format('Y-m-d') < $today->format('Y-m-d') ? 'Terminée' : ($promotion->starts_on && $promotion->starts_on->format('Y-m-d') > $today->format('Y-m-d') ? 'À venir' : 'En cours')))
+            <a class="panel order-summary promotion-item" href="{{ route('admin.promotions.edit', $promotion) }}"><div><h3>{{ $promotion->name }}</h3><p>{{ ucfirst($promotionService->summary($promotion)) }}</p>@if($promotion->periodLabel())<p class="muted">{{ $promotion->periodLabel() }}</p>@endif<span @class(['badge', 'promo' => $status === 'En cours', 'muted-badge' => $status !== 'En cours'])>{{ $status }}</span></div><strong>Modifier</strong></a>
+        @empty<div class="empty-state"><h3>Aucune offre promotionnelle</h3><p>Prix barré, boisson offerte pour une entrée achetée, 2 achetés = le 3e offert, remise dès un montant d’achat…</p><a class="button" href="{{ route('admin.promotions.create') }}">Créer une offre promotionnelle</a></div>@endforelse</div>
+        @endif
     </section>
     @if($products->where('offer_only', true)->isNotEmpty())<section class="card-group"><h2>Produits réservés aux offres</h2><p class="muted">Ces produits sont absents de la carte classique. Ils sont disponibles uniquement dans la composition d’une offre.</p><div class="order-list">@foreach($products->where('offer_only', true) as $product)@include('restaurant.admin.product-row')@endforeach</div></section>@endif
 </x-restaurant-layout>

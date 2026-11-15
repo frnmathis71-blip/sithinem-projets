@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\RestaurantSetting;
 use App\Services\CatalogService;
 use App\Services\DynamicMenuService;
+use App\Services\PromotionService;
 use App\Services\SlotService;
 use App\Support\DesktopPresenter;
 use Carbon\CarbonImmutable;
@@ -55,14 +56,16 @@ class CartController extends Controller
 
     public function quote(Request $request, CatalogService $catalog, DynamicMenuService $menus): JsonResponse
     {
-        $data = $request->validate(['items' => 'present|array|max:50', 'items.*.key' => self::KEY, 'items.*.quantity' => 'required|integer|min:1|max:50', 'refused' => 'nullable|array|max:100', 'refused.*' => 'string|size:64']);
+        $data = $request->validate(['items' => 'present|array|max:50', 'items.*.key' => self::KEY, 'items.*.quantity' => 'required|integer|min:1|max:50', 'refused' => 'nullable|array|max:100', 'refused.*' => 'string|size:64', 'date' => 'nullable|date_format:Y-m-d']);
         $cart = self::cart($data['items']);
         $lines = [];
+        $raw = [];
         $total = 0;
         $valid = $cart !== [];
         foreach ($cart as $key => $quantity) {
             try {
                 $line = $catalog->quote([$key => $quantity])['lines'][0];
+                $raw[] = ['item_type' => $line['item_type'], 'item_id' => $line['item_id'], 'quantity' => $quantity, 'unit_price' => $line['pricing_snapshot']['original_price'] ?? $line['unit_price']];
                 $lines[] = ['key' => $key, 'name' => $line['name'], 'quantity' => $quantity, 'unit_price' => $line['unit_price'], 'available' => true,
                     'composition' => $line['item_type'] === 'product' ? [] : array_map(fn ($part) => ['name' => $part['name'], 'quantity' => $part['quantity']], $line['composition'])];
                 $total += $line['unit_price'] * $quantity;
@@ -71,9 +74,26 @@ class CartController extends Controller
                 $lines[] = ['key' => $key, 'name' => 'Article indisponible — à retirer', 'quantity' => $quantity, 'unit_price' => 0, 'available' => false, 'composition' => []];
             }
         }
+        // Promotional offers: reduced unit prices on the cart lines, other savings as separate lines.
+        $discounts = [];
+        $hints = [];
+        if ($valid) {
+            // Priced for the chosen pickup day, exactly as the order will be.
+            $pickup = isset($data['date']) ? CarbonImmutable::parse($data['date'].' 12:00', 'Europe/Paris') : null;
+            $promoted = app(PromotionService::class)->apply($raw, $pickup);
+            foreach ($promoted['lines'] as $index => $line) {
+                $lines[$index]['original_price'] = $line['unit_price'] !== $raw[$index]['unit_price'] ? $raw[$index]['unit_price'] : null;
+                $lines[$index]['unit_price'] = $line['unit_price'];
+            }
+            foreach ($promoted['discounts'] as $discount) {
+                $discounts[] = ['name' => $discount['name'], 'amount' => $discount['unit_price'], 'composition' => array_map(fn ($part) => ['name' => $part['name'], 'quantity' => $part['quantity']], $discount['composition'])];
+            }
+            $total = $promoted['total'];
+            $hints = $promoted['hints'];
+        }
         $suggestion = $valid ? $menus->suggestion($cart, $data['refused'] ?? []) : null;
 
-        return response()->json(['lines' => $lines, 'total' => $total, 'valid' => $valid,
+        return response()->json(['lines' => $lines, 'discounts' => $discounts, 'hints' => $hints, 'total' => $total, 'valid' => $valid,
             'suggestion' => $suggestion ? ['signature' => $suggestion['signature'], 'name' => $suggestion['line']['name'], 'before' => $suggestion['before'], 'after' => $suggestion['after'], 'saving' => $suggestion['saving']] : null]);
     }
 

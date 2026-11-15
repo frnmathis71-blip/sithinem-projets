@@ -1,6 +1,7 @@
 @php($archived = $archived ?? false)
 <x-restaurant-layout :title="$archived ? 'Restaurer un article' : 'Éditer la carte'" :admin="true">
     <div class="section-heading"><div><p class="eyebrow">{{ $archived ? 'RETOUR SUR LA CARTE' : 'LE SOIN DU DÉTAIL' }}</p><h1>{{ $archived ? 'Restaurer '.$item->name : ($item->exists ? 'Modifier '.$item->name : ['product' => 'Nouveau plat', 'menu' => 'Nouveau menu', 'offer' => 'Nouvelle offre'][$kind]) }}</h1></div>@if($archived)<a href="{{ route('admin.archives') }}">← Retour aux archives</a>@else<a href="{{ route('admin.card') }}">← Retour à la carte</a>@endif</div>
+    @if($kind === 'offer' && !$item->exists && !$archived)@include('restaurant.admin.offer-tabs', ['active' => 'grouped'])@endif
     @if($archived)<p class="notice">{{ $kind === 'offer' ? 'Cette offre est archivée' : 'Ce plat est archivé' }} depuis le {{ $item->deleted_at?->timezone('Europe/Paris')->format('d/m/Y') }}. Vérifiez ou modifiez les informations ci-dessous{{ $kind === 'offer' ? ', notamment la période de validité et la composition,' : '' }} puis restaurez-{{ $kind === 'offer' ? 'la' : 'le' }} : {{ $kind === 'offer' ? 'elle sera' : 'il sera' }} de nouveau proposé{{ $kind === 'offer' ? 'e' : '' }} à la vente si {{ $kind === 'offer' ? 'elle est disponible' : 'il est disponible' }}.</p>@endif
     <form method="post" action="{{ $archived ? route('admin.archives.restore', [$kind, $item->id]) : route('admin.catalog.save', [$kind, $item->id]) }}" enctype="multipart/form-data" class="checkout-grid">
         @csrf

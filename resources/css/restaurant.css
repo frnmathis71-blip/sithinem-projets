@@ -890,3 +890,45 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
     .restaurant .hero-carousel-dot[aria-current="true"] { width:44px; }
     .restaurant .button.small { min-height:44px; }
 }
+
+/* ---------- Promotional offers ---------- */
+.restaurant .offer-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0 0 24px; }
+.restaurant .offer-tabs a { display:flex; flex-direction:column; gap:4px; padding:16px 20px; border:2px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink); text-decoration:none; }
+.restaurant .offer-tabs a span { font-size:.8rem; color:var(--muted); }
+.restaurant .offer-tabs a.active { border-color:var(--ink); background:#f0f5ed; }
+.restaurant .offer-tabs a:hover { border-color:#9baa91; }
+.restaurant .promotion-form { display:grid; gap:18px; }
+.restaurant .promotion-form .panel { margin:0; }
+.restaurant .promotion-form h3 { margin:18px 0 8px; font-size:1rem; }
+.restaurant .promotion-types { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.restaurant .promotion-type { position:relative; display:flex; flex-direction:column; gap:6px; padding:16px 16px 16px 44px; border:2px solid var(--line); border-radius:16px; background:var(--surface); cursor:pointer; }
+.restaurant .promotion-type input { position:absolute; left:16px; top:18px; margin:0; accent-color:var(--ink); }
+.restaurant .promotion-type span { font-size:.8rem; color:var(--muted); line-height:1.45; }
+.restaurant .promotion-type:has(input:checked) { border-color:var(--ink); background:#f0f5ed; }
+.restaurant .promotion-type:has(input:focus-visible) { outline:3px solid var(--orange); outline-offset:3px; }
+.restaurant .promotion-target { display:grid; grid-template-columns:minmax(0,180px) minmax(0,1fr); gap:16px; align-items:end; }
+.restaurant .promotion-target-pick { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:end; }
+.restaurant .promotion-target:has(> [data-promotion-show][hidden]) { grid-template-columns:minmax(0,1fr); }
+.restaurant .promotion-list { display:grid; gap:12px; }
+.restaurant .promotion-item { display:flex; justify-content:space-between; gap:16px; align-items:center; }
+.restaurant .promotion-item p { margin:4px 0; }
+.restaurant .badge.promo { background:#fbe3d6; color:#9a3b1c; font-weight:600; }
+.restaurant .badge.muted-badge { background:#ecebe6; color:#6c6a60; }
+.restaurant .old-price { color:var(--muted); font-weight:400; margin-right:4px; }
+.restaurant .promo-row h3 { color:#9a3b1c; }
+.restaurant .promo-row strong { color:#9a3b1c; }
+.restaurant .notice.promo-hint { background:#fdf1ea; border-color:#f0cdb9; color:#7d3218; margin:12px 0 0; }
+@media (max-width:800px) {
+    .restaurant .promotion-types, .restaurant .offer-tabs { grid-template-columns:minmax(0,1fr); }
+    .restaurant .promotion-target, .restaurant .promotion-target-pick { grid-template-columns:minmax(0,1fr); }
+    .restaurant .promotion-item { flex-direction:column; align-items:flex-start; }
+}
+.restaurant .sale-price { color:#9a3b1c; }
+.restaurant .product-bottom .old-price { font-size:.8em; }
+.restaurant .promotion-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr)); gap:14px; margin:0 0 28px; }
+.restaurant .promotion-cards > p { grid-column:1 / -1; margin:0; font-size:.82rem; }
+.restaurant .promotion-card { display:flex; gap:16px; align-items:flex-start; padding:18px; border:1px solid #f0cdb9; border-radius:18px; background:#fdf4ee; }
+.restaurant .promotion-card h3 { margin:0 0 4px; font-size:1.05rem; }
+.restaurant .promotion-card p { margin:0 0 8px; font-size:.86rem; color:var(--muted); }
+.restaurant .promotion-value { flex:none; display:grid; place-items:center; min-width:64px; height:64px; padding:0 8px; border-radius:50%; background:var(--orange); color:#fff; font-weight:700; font-size:.95rem; text-align:center; }
+.restaurant .cookie-banner .inline-form .button, .restaurant .cookie-form .button { gap:0; }

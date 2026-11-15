@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\PromotionService;
 use App\Support\CategoryCodes;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
@@ -27,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CategoryCodes::class);
+        $this->app->scoped(PromotionService::class);
         // The production password rule asks api.pwnedpasswords.com whether a password leaked. Laravel waits
         // up to 30 s: on a host with slow or filtered outgoing traffic, sign-up then outlasted the web
         // server's limit (503) while PHP still created the account. The check is skipped on failure anyway.
