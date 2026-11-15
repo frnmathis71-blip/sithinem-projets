@@ -159,6 +159,8 @@ function chooseVariant(products, onChoose, showPrice, trigger) {
         if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
     };
     dialog.showModal();
+    // The browser would focus (and outline) the first choice: the window itself takes the focus instead.
+    dialog.focus({preventScroll: true});
 }
 
 // Called again after the menu switches category in place, for the cards it brings.
