@@ -33,11 +33,11 @@ Route::get('/composer-mon-menu', [DynamicMenuController::class, 'builder'])->nam
 Route::post('/composer-mon-menu', [DynamicMenuController::class, 'add'])->block()->middleware('throttle:60,1')->name('menus.add');
 Route::post('/panier/proposition', [DynamicMenuController::class, 'proposal'])->block()->middleware('throttle:60,1')->name('menus.proposal');
 Route::get('/creneaux', [StoreController::class, 'slots'])->middleware('throttle:120,1')->name('slots');
-// Ordering is open to guests: they give their name and phone, then follow the order through its secret link.
+// Ordering is open to guests (first name, last name and phone). They get no online tracking:
+// only a confirmation page, reachable from the browser session that placed the order.
 Route::post('/commandes', [StoreController::class, 'place'])->block()->middleware('throttle:20,1')->name('orders.store');
-Route::get('/suivi/{order}/{token}', [StoreController::class, 'guestShow'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:60,1')->name('orders.guest');
-Route::get('/suivi/{order}/{token}/statut', [StoreController::class, 'guestTracking'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:120,1')->name('orders.guest.tracking');
-Route::post('/suivi/{order}/{token}/paiement', [StoreController::class, 'guestPay'])->where('token', '[A-Za-z0-9]{48}')->block()->middleware('throttle:20,1')->name('orders.guest.pay');
+Route::get('/commande-confirmee/{order}', [StoreController::class, 'confirmation'])->middleware('throttle:60,1')->name('orders.confirmation');
+Route::post('/commande-confirmee/{order}/paiement', [StoreController::class, 'confirmationPay'])->block()->middleware('throttle:20,1')->name('orders.confirmation.pay');
 Route::middleware('auth')->group(function () {
     Route::get('/verifier-telephone', [PhoneVerificationController::class, 'show'])->name('phone.show');
     Route::post('/verifier-telephone/envoi', [PhoneVerificationController::class, 'send'])->block()->middleware('throttle:20,1')->name('phone.send');
