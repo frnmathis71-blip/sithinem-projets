@@ -151,3 +151,14 @@ test('card, formulas, slots and calendar are managed with the same validation as
     $this->withToken($token)->deleteJson(route('desktop.exceptions.delete', $calendar->json('exceptions.0.id')))->assertOk();
     $this->withToken($token)->postJson(route('desktop.hours'), ['weekday' => 1, 'is_open' => true, 'starts_at' => '20:00', 'ends_at' => '19:00'])->assertUnprocessable();
 });
+
+test('the desktop app lists a dish under its display category', function () {
+    $token = desktopToken($this);
+    $desserts = Category::query()->where('code', 'dessert')->value('id');
+    $this->withToken($token)->postJson(route('desktop.card.save', ['product', $this->main->id]), ['name' => 'Curry de poulet', 'price' => '12', 'available' => true, 'category_id' => $this->main->category_id, 'display_category_id' => $desserts])
+        ->assertOk();
+    expect($this->main->fresh()->categoryCode())->toBe('main');
+    $this->withToken($token)->getJson(route('desktop.card.item', ['product', $this->main->id]))->assertOk()->assertJsonPath('item.display_category_id', $desserts);
+    $this->withToken($token)->getJson(route('desktop.card'))->assertOk()->assertJsonFragment(['name' => 'Curry de poulet', 'display_category_id' => $desserts]);
+    $this->withToken($token)->getJson(route('desktop.ordering.catalog'))->assertOk()->assertJsonFragment(['name' => 'Curry de poulet', 'category_id' => $desserts]);
+});

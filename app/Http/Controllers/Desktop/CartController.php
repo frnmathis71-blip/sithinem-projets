@@ -33,7 +33,7 @@ class CartController extends Controller
         ];
         $products = Product::query()->with(['variants.parent'])->whereNull('parent_id')->where('offer_only', false)->where('available', true)->orderBy('name')->get()
             ->map(fn (Product $product) => [
-                'id' => $product->id, 'name' => $product->name, 'description' => $product->description, 'category_id' => $product->getAttribute('category_id'),
+                'id' => $product->id, 'name' => $product->name, 'description' => $product->description, 'category_id' => $product->displayCategoryId(),
                 'image' => DesktopPresenter::image($product->image), 'has_variants' => $product->has_variants,
                 'options' => $product->has_variants ? $product->variants->map($unit)->values()->all() : [$unit($product)],
             ])->filter(fn ($product) => collect($product['options'])->contains('available', true))->values();

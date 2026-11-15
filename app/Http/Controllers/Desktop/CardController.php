@@ -25,7 +25,7 @@ class CardController extends Controller
             'labels' => Category::LABELS,
             'products' => Product::query()->with('variants')->whereNull('parent_id')->orderBy('name')->get()->map(fn (Product $product) => [
                 'id' => $product->id, 'name' => $product->name, 'description' => $product->description, 'price' => $product->price, 'available' => $product->available,
-                'category_id' => $product->getAttribute('category_id'), 'offer_only' => $product->offer_only, 'has_variants' => $product->has_variants,
+                'category_id' => $product->getAttribute('category_id'), 'display_category_id' => $product->displayCategoryId(), 'offer_only' => $product->offer_only, 'has_variants' => $product->has_variants,
                 'image' => DesktopPresenter::image($product->image), 'variants' => $product->has_variants ? $product->variants->map($variant)->values()->all() : [],
             ])->values(),
             'offers' => Offer::query()->orderBy('name')->get()->map(fn (Offer $offer) => [
@@ -43,7 +43,7 @@ class CardController extends Controller
         $data = ['kind' => $kind, 'id' => $entry->getKey(), 'name' => $entry->name, 'description' => $entry->description, 'price' => $entry->exists ? $entry->price : null,
             'available' => $entry->exists ? $entry->available : true, 'image' => DesktopPresenter::image($entry->image)];
         if ($entry instanceof Product) {
-            $data += ['category_id' => $entry->getAttribute('category_id'), 'offer_only' => $entry->offer_only, 'has_variants' => $entry->has_variants,
+            $data += ['category_id' => $entry->getAttribute('category_id'), 'display_category_id' => $entry->display_category_id, 'offer_only' => $entry->offer_only, 'has_variants' => $entry->has_variants,
                 'restricted_sides' => (bool) $entry->getAttribute('restricted_sides'), 'compatible_side_ids' => $entry->getAttribute('compatible_side_ids') ?? [],
                 'variants' => $entry->exists ? $entry->variants->map(fn (Product $variant) => ['id' => $variant->id, 'label' => $variant->variant_label, 'price' => $variant->price, 'available' => $variant->available, 'image' => DesktopPresenter::image($variant->image)])->values()->all() : [],
                 'sides' => $choices->filter(fn (Product $product) => $product->categoryCode() === 'side')->map(fn (Product $side) => ['id' => $side->id, 'name' => $side->displayName()])->values()->all()];

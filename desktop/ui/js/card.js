@@ -38,6 +38,7 @@ async function editProduct(id, reload) {
   const price = h('input', { inputmode: 'decimal', value: decimal(item.price), placeholder: '12,50' });
   const available = select([{ value: '1', label: 'Disponible' }, { value: '0', label: 'Indisponible' }], item.available ? '1' : '0');
   const category = select(categoryOptions(data.categories, data.labels), item.category_id ?? '');
+  const displayCategory = select([{ value: '', label: 'Celle de son type de plat' }, ...data.categories.map((entry) => ({ value: entry.id, label: entry.name }))], item.display_category_id ?? '');
   const offerOnly = check('Réserver ce produit aux offres', { checked: item.offer_only });
   const photo = photoInput(item.image);
   const restricted = check('Limiter aux accompagnements cochés', { checked: item.restricted_sides });
@@ -62,7 +63,8 @@ async function editProduct(id, reload) {
   variantsToggle.querySelector('input').addEventListener('change', syncVariants);
   const body = h('div', { class: 'editor' }, errors,
     h('section', {}, h('h3', { text: 'Présentation' }), field('Nom', name), field('Description', description),
-      h('div', { class: 'grid-2' }, field('Prix (€)', price), field('Disponibilité', available)), field('Catégorie', category),
+      h('div', { class: 'grid-2' }, field('Prix (€)', price), field('Disponibilité', available)), h('div', { class: 'grid-2' }, field('Type de plat', category), field('Afficher dans la catégorie', displayCategory)),
+      h('p', { class: 'hint', text: 'Le type de plat règle les accompagnements et les formules ; la catégorie d’affichage choisit la rubrique de la carte.' }),
       offerOnly, h('p', { class: 'hint', text: 'Un produit réservé aux offres n’est ni vendu seul ni inclus dans un menu classique.' }),
       h('div', { class: 'field' }, h('span', { class: 'label', text: 'Photo · JPG, PNG ou WebP · 20 Mo maximum' }), photo.node)),
     h('section', {}, h('h3', { text: 'Déclinaisons' }), variantsToggle, h('p', { class: 'hint', text: 'Exemples : « Petite », « Grande », « Poulet ». Chaque déclinaison a son propre prix.' }), variantPanel),
@@ -73,7 +75,7 @@ async function editProduct(id, reload) {
   const saveButton = h('button', { class: 'button primary', type: 'button' }, 'Enregistrer le plat');
   saveButton.onclick = async () => {
     const hasVariants = variantsToggle.querySelector('input').checked;
-    const form = [['name', name.value], ['description', description.value], ['available', available.value], ['category_id', category.value],
+    const form = [['name', name.value], ['description', description.value], ['available', available.value], ['category_id', category.value], ['display_category_id', displayCategory.value],
       ['offer_only', offerOnly.querySelector('input').checked], ['has_variants', hasVariants], ['restricted_sides', restricted.querySelector('input').checked], ...(await photo.entries())];
     if (!hasVariants) form.push(['price', price.value.trim()]);
     for (const entry of sides) if (entry.box.querySelector('input').checked) form.push(['compatible_side_ids[]', entry.side.id]);
@@ -182,7 +184,7 @@ registerView('card', {
       try {
         data = await api('GET', '/card');
         const sale = data.products.filter((product) => !product.offer_only);
-        const groups = [...data.categories, { id: null, name: 'Sans catégorie' }].map((category) => ({ category, products: sale.filter((product) => (product.category_id ?? null) === (category.id ?? null)) })).filter((group) => group.products.length);
+        const groups = [...data.categories, { id: null, name: 'Sans catégorie' }].map((category) => ({ category, products: sale.filter((product) => (product.display_category_id ?? null) === (category.id ?? null)) })).filter((group) => group.products.length);
         const offerOnly = data.products.filter((product) => product.offer_only);
         fill(content, 
           groups.length ? groups.map((group) => h('section', { class: 'panel list' }, h('div', { class: 'list-head' }, h('h2', { text: group.category.name }), h('span', { class: 'muted', text: group.products.length + ' plat(s)' })), group.products.map(productRow)))

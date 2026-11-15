@@ -146,6 +146,7 @@ class AdminOperations
                     $fail('Choisissez une catégorie valide.');
                 }
             }];
+            $rules['display_category_id'] = 'nullable|integer|exists:categories,id';
             $rules['has_variants'] = 'sometimes|boolean';
             $rules['offer_only'] = 'sometimes|boolean';
             $rules['price'] = ['exclude_if:has_variants,1', 'required', $money];
@@ -237,6 +238,8 @@ class AdminOperations
             // Unclassified main courses must not become orderable without their side.
             $productIds = Product::withTrashed()->where('category_id', $category->id)->pluck('id');
             Product::withTrashed()->where(fn (Builder $query) => $query->where('category_id', $category->id)->orWhereIn('parent_id', $productIds))->update(['category_id' => null, 'available' => false]);
+            // Dishes only listed under this category go back under their own type's category.
+            Product::withTrashed()->where('display_category_id', $category->id)->update(['display_category_id' => null]);
             $category->delete();
         });
     }

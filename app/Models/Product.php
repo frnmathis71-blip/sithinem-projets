@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $variant_label
  * @property bool $has_variants
  * @property bool $offer_only
+ * @property int|null $display_category_id
  * @property-read Product|null $parent
  */
 class Product extends CatalogItem
@@ -20,7 +21,7 @@ class Product extends CatalogItem
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return [...parent::casts(), 'has_variants' => 'boolean', 'offer_only' => 'boolean', 'restricted_sides' => 'boolean', 'compatible_side_ids' => 'array'];
+        return [...parent::casts(), 'has_variants' => 'boolean', 'offer_only' => 'boolean', 'restricted_sides' => 'boolean', 'compatible_side_ids' => 'array', 'display_category_id' => 'integer'];
     }
 
     /** @return BelongsTo<Product, $this> */
@@ -51,6 +52,15 @@ class Product extends CatalogItem
         $categoryId = ($this->parent ?? $this)->getAttribute('category_id');
 
         return app(CategoryCodes::class)->of($categoryId === null ? null : (int) $categoryId);
+    }
+
+    /** The menu category the dish is listed under: the one chosen for display, otherwise its own type's category. */
+    public function displayCategoryId(): ?int
+    {
+        $owner = $this->parent ?? $this;
+        $categoryId = $owner->getAttribute('display_category_id') ?? $owner->getAttribute('category_id');
+
+        return $categoryId === null ? null : (int) $categoryId;
     }
 
     public function requiresSide(): bool
