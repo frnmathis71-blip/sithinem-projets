@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\RestaurantSetting;
 use App\Models\TimeSlot;
+use App\Support\DisplayOrder;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -230,7 +231,23 @@ class AdminOperations
     {
         $data = $request->validate(['id' => 'nullable|exists:categories,id', 'code' => ['nullable', Rule::in(array_keys(Category::LABELS))], 'name' => ['required', 'string', 'max:255', Rule::unique('categories')->ignore($request->integer('id'))], 'position' => 'required|integer|min:0|max:999']);
 
-        return app(RestaurantLock::class)->run(fn () => Category::query()->updateOrCreate(['id' => $data['id'] ?? null], $data));
+        return app(RestaurantLock::class)->run(function () use ($data) {
+            $category = Category::query()->updateOrCreate(['id' => $data['id'] ?? null], $data);
+            // The submitted position is a rank: the other categories shift to make room.
+            DisplayOrder::place(Category::query(), $category, $data['position']);
+
+            return $category->refresh();
+        });
+    }
+
+    /** Moves a category one rank up (-1) or down (+1). */
+    public function moveCategory(int $category, int $offset): void
+    {
+        app(RestaurantLock::class)->run(function () use ($category, $offset) {
+            DisplayOrder::normalize(Category::query());
+            $category = Category::query()->findOrFail($category);
+            DisplayOrder::place(Category::query(), $category, max(0, $category->position + $offset));
+        });
     }
 
     public function deleteCategory(int $category): void
@@ -243,6 +260,7 @@ class AdminOperations
             // Dishes only listed under this category go back under their own type's category.
             Product::withTrashed()->where('display_category_id', $category->id)->update(['display_category_id' => null]);
             $category->delete();
+            DisplayOrder::normalize(Category::query());
         });
     }
 
@@ -260,6 +278,7 @@ class AdminOperations
                 $entry->deleted_at = null;
             }
             $entry->fill(['name' => $data['name'], 'description' => $data['description'] ?? null, 'category_key' => $menus->categoryKey($data['categories']), 'price' => app(CatalogManagementService::class)->cents($data['price']), 'available' => $data['available'], 'visible' => $data['visible'], 'position' => $data['position'], 'version' => $entry->exists ? $entry->version + 1 : 1])->save();
+            DisplayOrder::place(MenuRule::query(), $entry, $data['position']);
 
             return $entry;
         });

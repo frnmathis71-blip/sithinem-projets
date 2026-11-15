@@ -208,6 +208,14 @@ class AdminController extends Controller
         return back()->with('success', 'Catégorie enregistrée.');
     }
 
+    public function moveCategory(Request $request, Category $category): RedirectResponse
+    {
+        $direction = $request->validate(['direction' => 'required|in:up,down'])['direction'];
+        app(AdminOperations::class)->moveCategory($category->id, $direction === 'up' ? -1 : 1);
+
+        return redirect()->to(route('admin.card').'#categories')->with('success', 'Ordre des catégories mis à jour.');
+    }
+
     public function deleteCategory(Category $category): RedirectResponse
     {
         app(AdminOperations::class)->deleteCategory($category->id);

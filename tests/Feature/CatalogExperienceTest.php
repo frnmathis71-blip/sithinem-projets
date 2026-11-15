@@ -124,3 +124,14 @@ test('"Tout voir" lists the offers first, then each category in the menu order, 
     $this->get(route('menu'))->assertOk()->assertSeeInOrder(['Ajouter Duo du soir', 'Ajouter Bo bun', 'Ajouter Nems', 'Ajouter Aaa thé glacé']);
     $this->get(route('menu', ['category' => $drink->id]))->assertOk()->assertSee('Aaa thé glacé')->assertDontSee('Ajouter Duo du soir');
 });
+
+test('menu builder shows each dish description like the menu cards', function () {
+    $category = Category::create(['name' => 'Chefs', 'code' => 'chef_main']);
+    $parent = Product::create(['name' => 'Bò bún', 'description' => 'Vermicelles, salade croquante et nems maison.', 'has_variants' => true, 'price' => 1000, 'category_id' => $category->id]);
+    Product::create(['name' => 'Bò bún', 'parent_id' => $parent->id, 'variant_label' => 'Bœuf', 'price' => 1000]);
+    Product::create(['name' => 'Pik kaï', 'description' => 'Pik kaï', 'price' => 900, 'category_id' => $category->id]);
+    $rule = MenuRule::create(['category_key' => 'chef_main', 'price' => 2000]);
+    $html = $this->get(route('menus.show', $rule))->assertOk()->assertSee('Vermicelles, salade croquante et nems maison.')->getContent();
+    // A description that only repeats the name is not shown twice.
+    expect(substr_count($html, 'story-product-description'))->toBe(1);
+});

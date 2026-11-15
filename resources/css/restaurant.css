@@ -817,3 +817,11 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 .variant-dialog-footer { display:flex; justify-content:center; margin-top:22px; }
 /* The dialog takes the focus itself when it opens, so no choice or button starts out outlined. */
 .restaurant .variant-dialog:focus, .restaurant .variant-dialog:focus-visible { outline:none; }
+/* Category order in the back-office: current rank with move up/down buttons. */
+.restaurant .category-rank { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:26px 0 10px; padding-top:18px; border-top:1px solid var(--line); }
+.restaurant .category-rank form { margin:0; }
+.restaurant .category-rank .badge { margin-right:auto; }
+.restaurant .category-rank .button:disabled { opacity:.4; cursor:not-allowed; }
+/* Dish description in the menu builder, as on the menu cards. */
+.story-product-description { display:block; padding:6px 10px 0; font-size:.82rem; line-height:1.45; color:var(--muted); }
+@media(max-width:700px) { .story-product-description { padding:4px 6px 0; font-size:.74rem; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; } }

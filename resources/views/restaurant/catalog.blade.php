@@ -3,7 +3,7 @@
 @if($currentOrders->isNotEmpty())@include('restaurant.current-order')@endif
 <div class="home-intro" data-home-intro>
     <section class="hero">
-        <div class="hero-copy"><p class="eyebrow"><span class="little-dot"></span> VOTRE RENDEZ-VOUS GOURMAND</p><h1>Du cœur en cuisine.<br>Du bonheur <em>à emporter.</em></h1><p>Les saveurs de l’Asie, cuisinées à la commande et prêtes à l’heure que vous choisissez.</p><a class="button" href="#carte">Découvrir la carte</a></div>
+        <div class="hero-copy"><p class="eyebrow"><span class="little-dot"></span> VOTRE RENDEZ-VOUS GOURMAND</p><h1>Un voyage gourmand <em>aux saveurs de l’Asie.</em></h1><p>Commandez en ligne et choisissez librement votre jour et votre heure de retrait.</p><a class="button" href="#carte">Découvrir la carte</a></div>
         @include('restaurant.hero-carousel')
     </section>
 </div>

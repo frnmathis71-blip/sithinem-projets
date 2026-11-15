@@ -10,12 +10,17 @@
     </div>
     <details id="categories" class="panel card-categories">
         <summary>Modifier les catégories de nourriture</summary>
-        <p class="muted">Les déclinaisons d’un plat partagent sa catégorie. L’ordre détermine l’affichage de la carte.</p>
+        <p class="muted">Les déclinaisons d’un plat partagent sa catégorie. Les catégories apparaissent sur la carte dans l’ordre ci-dessous : utilisez les flèches ou choisissez directement une position, les autres catégories se décalent automatiquement.</p>
         @foreach($categories as $category)
+            <div class="category-rank">
+                <span class="badge">{{ \App\Support\DisplayOrder::label($loop->index, $loop->count) }}</span>
+                <form method="post" action="{{ route('admin.categories.move', $category) }}">@csrf<input type="hidden" name="direction" value="up"><button class="button small secondary" @disabled($loop->first) aria-label="Monter « {{ $category->name }} » d’une position">↑ Monter</button></form>
+                <form method="post" action="{{ route('admin.categories.move', $category) }}">@csrf<input type="hidden" name="direction" value="down"><button class="button small secondary" @disabled($loop->last) aria-label="Descendre « {{ $category->name }} » d’une position">↓ Descendre</button></form>
+            </div>
             <form class="filter-form" method="post" action="{{ route('admin.categories.save') }}">
                 @csrf<input type="hidden" name="id" value="{{ $category->id }}">
                 <label>Nom de la catégorie<input name="name" value="{{ $category->name }}" required maxlength="255"></label>
-                <label>Type de produits<select name="code"><option value="">À classer</option>@foreach(\App\Models\Category::LABELS as $code => $label)<option value="{{ $code }}" @selected(($category->code ?? '') === $code)>{{ $label }}</option>@endforeach</select></label><label>Ordre<input type="number" name="position" value="{{ $category->position }}" min="0" max="999" required></label>
+                <label>Type de produits<select name="code"><option value="">À classer</option>@foreach(\App\Models\Category::LABELS as $code => $label)<option value="{{ $code }}" @selected(($category->code ?? '') === $code)>{{ $label }}</option>@endforeach</select></label>@include('restaurant.admin.position-select', ['selected' => $loop->index, 'count' => $loop->count])
                 <button class="button small secondary">Enregistrer</button>
             </form>
             <details class="category-delete">
@@ -29,7 +34,7 @@
         @endforeach
         <form class="filter-form" method="post" action="{{ route('admin.categories.save') }}">
             @csrf<label>Nouvelle catégorie<input name="name" required maxlength="255" placeholder="Entrées, plats, desserts…"></label>
-            <label>Type de produits<select name="code"><option value="">À classer</option>@foreach(\App\Models\Category::LABELS as $code => $label)<option value="{{ $code }}">{{ $label }}</option>@endforeach</select></label><label>Ordre<input type="number" name="position" value="{{ $categories->count() }}" min="0" max="999" required></label>
+            <label>Type de produits<select name="code"><option value="">À classer</option>@foreach(\App\Models\Category::LABELS as $code => $label)<option value="{{ $code }}">{{ $label }}</option>@endforeach</select></label>@include('restaurant.admin.position-select', ['selected' => $categories->count(), 'count' => $categories->count() + 1])
             <button class="button small">Ajouter la catégorie</button>
         </form>
     </details>
