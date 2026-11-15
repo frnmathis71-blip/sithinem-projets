@@ -48,10 +48,10 @@ $adminLinks = [
 </aside>
 @else
 @php($onlinePayment = app(\App\Services\StripeCheckoutService::class)->enabled())
-<div class="announcement">CUISINÉ AVEC CŒUR · À EMPORTER UNIQUEMENT · {{ $onlinePayment ? 'PAIEMENT EN LIGNE OU AU RETRAIT' : 'PAIEMENT AU RETRAIT' }}</div>
-<header class="site-header">
+<div class="announcement"><span class="announcement-long">CUISINÉ AVEC CŒUR · À EMPORTER UNIQUEMENT · {{ $onlinePayment ? 'PAIEMENT EN LIGNE OU AU RETRAIT' : 'PAIEMENT AU RETRAIT' }}</span><span class="announcement-short" aria-hidden="true">À EMPORTER · {{ $onlinePayment ? 'PAIEMENT EN LIGNE OU AU RETRAIT' : 'PAIEMENT AU RETRAIT' }}</span></div>
+<header class="site-header" data-site-header>
     <a href="{{ route('home') }}" class="brand" aria-label="Sithinem, accueil"><img class="brand-logo" src="{{ asset('images/sithinem-logo.png') }}" alt="Sithinem Traiteur" width="96" height="96"></a>
-    <nav class="main-nav" aria-label="Navigation principale">
+    <nav class="main-nav" id="main-nav" aria-label="Navigation principale">
         <a href="{{ route('home') }}" @class(['active' => request()->routeIs('home')])>Accueil</a>
         <a href="{{ route('menu') }}" @class(['active' => request()->routeIs('menu')])>La carte</a>
         <a href="{{ route('offers') }}" @class(['active' => request()->routeIs('offers')])>Les offres</a>
@@ -64,6 +64,8 @@ $adminLinks = [
             <a href="{{ route('login') }}">Connexion</a>
         @endauth
     </nav>
+    {{-- Phones: the navigation opens from this button (shown only once the script is ready). --}}
+    <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav" hidden><span class="nav-toggle-icon" aria-hidden="true"></span><span data-nav-toggle-label>Menu</span></button>
     @php($cartCount = array_sum(session('cart', [])))
     <a @class(['button', 'cart-link', 'has-items' => $cartCount > 0]) href="{{ route('cart') }}" aria-label="Mon panier, {{ $cartCount }} article(s)">Mon panier <span aria-hidden="true">{{ $cartCount }}</span></a>
 </header>

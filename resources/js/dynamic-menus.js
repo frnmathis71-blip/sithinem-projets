@@ -17,6 +17,8 @@ if (selection) {
     const selected = code => choices.find(choice => choice.dataset.formulaChoice === code && choice.checked && !choice.disabled);
     let index = 0;
     let stepAnimation;
+    let advanceTimer;
+    const autoAdvance = window.matchMedia('(max-width: 700px)');
     reducedMotion.addEventListener('change', () => {
         if (reducedMotion.matches) stepAnimation?.cancel();
     });
@@ -82,9 +84,15 @@ if (selection) {
         chooseVariant(options.filter(p => enabled.some(input => Number(input.value) === p.id)), product => {
             enabled.find(input => Number(input.value) === product.id).checked = true;
             update();
+            // Phones: once a dish is chosen, the next screen comes by itself (the last one waits for "Ajouter au panier").
+            if (autoAdvance.matches && index < screens.length - 1) {
+                clearTimeout(advanceTimer);
+                const step = index;
+                advanceTimer = setTimeout(() => { if (index === step) move(1); }, 450);
+            }
         }, pair, button);
     }));
-    previous.addEventListener('click', () => move(-1));
+    previous.addEventListener('click', () => { clearTimeout(advanceTimer); move(-1); });
     next.addEventListener('click', () => move(1));
     selection.addEventListener('change', update);
     selection.addEventListener('submit', event => {
