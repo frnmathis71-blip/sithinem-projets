@@ -138,3 +138,10 @@ test('menu builder shows each dish description like the menu cards', function ()
     expect($html)->toContain('Vermicelles, salade croquante et nems maison.<button type="button" class="description-toggle" data-description-toggle')
         ->and(substr_count($html, 'data-story-card'))->toBe(2);
 });
+
+test('chef dishes no longer carry the "Garniture incluse" label', function () {
+    $chef = Category::create(['name' => 'Plats du chef', 'code' => 'chef_main']);
+    Product::create(['name' => 'Assiette du chef', 'price' => 1750, 'category_id' => $chef->id]);
+    $this->get(route('menu'))->assertOk()->assertSee('Assiette du chef')->assertDontSee('Garniture incluse');
+    $this->get(route('menus.show', MenuRule::create(['category_key' => 'chef_main', 'price' => 2000])))->assertOk()->assertDontSee('Garniture incluse');
+});

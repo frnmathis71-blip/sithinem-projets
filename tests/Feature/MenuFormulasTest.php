@@ -30,7 +30,7 @@ test('chef is a complete product at a la carte price without any side step', fun
     $this->post(route('cart.update'), ['type' => 'product', 'id' => $chef->id, 'quantity' => 1])->assertSessionHasNoErrors();
     expect(session('cart'))->toBe(['product:'.$chef->id => 1]);
     $this->get(route('menus.builder', ['product' => $chef->id]))->assertNotFound();
-    $this->get(route('menus.show', $this->chef))->assertOk()->assertSee('data-formula-step="chef_main"', false)->assertDontSee('data-formula-step="side"', false)->assertDontSee('data-formula-step="main"', false)->assertDontSee('data-formula-step="starter"', false)->assertSee('Garniture incluse');
+    $this->get(route('menus.show', $this->chef))->assertOk()->assertSee('data-formula-step="chef_main"', false)->assertDontSee('data-formula-step="side"', false)->assertDontSee('data-formula-step="main"', false)->assertDontSee('data-formula-step="starter"', false)->assertDontSee('Garniture incluse');
 });
 
 test('chef formula has no side and cannot accept a classic main or additional side', function () {
