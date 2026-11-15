@@ -14,6 +14,8 @@ test('the footer shows the halal logo and the site no longer mentions ordering 3
     foreach ([route('home'), route('menu'), route('cart')] as $url) {
         $this->get($url)->assertOk()->assertSee('images/halal.svg', false)->assertDontSee('30 min')->assertDontSee('30 minutes');
     }
+    // The three promises under the home banner were removed too.
+    $this->get(route('home'))->assertOk()->assertDontSee('Préparé pour vous')->assertDontSee('Paiement au retrait');
 });
 
 test('a dish ticked veggie shows the veggie logo in its description', function () {
