@@ -308,18 +308,41 @@ document.addEventListener('submit', (event) => {
     if (message && !window.confirm(message)) event.preventDefault();
 }, true);
 
-// Customer order page: follows the order and reloads when the restaurant moves it along or changes it.
-const tracking = document.querySelector('[data-order-tracking]');
-if (tracking) {
+// Customer order pages (home banner, « Mes commandes », an order): every 3 seconds they ask whether one of the
+// customer's orders changed, and if so refresh their order sections in place, without reloading the page.
+const tracker = document.querySelector('[data-order-tracking]');
+if (tracker) {
+    const url = tracker.dataset.orderTracking;
+    let signature = tracker.dataset.signature;
+    let checking = false;
+    let timer = null;
+    const typing = region => region.contains(document.activeElement) && document.activeElement.matches('input, textarea, select');
     const check = async () => {
-        if (document.hidden) return;
+        if (document.hidden || checking) return;
+        checking = true;
         try {
-            const response = await fetch(tracking.dataset.orderTracking, { headers: { Accept: 'application/json' }, cache: 'no-store' });
-            if (response.ok && (await response.json()).signature !== tracking.dataset.signature) location.reload();
+            const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+            if (!response.ok) return;
+            const latest = (await response.json()).signature;
+            if (latest === signature) return;
+            const page = await fetch(location.href, { headers: { Accept: 'text/html' }, cache: 'no-store' });
+            if (!page.ok) return;
+            const next = new DOMParser().parseFromString(await page.text(), 'text/html');
+            const regions = [...document.querySelectorAll('[data-live-region]')];
+            if (regions.some(typing)) return; // Try again once the customer has finished typing.
+            for (const region of regions) {
+                const fresh = next.querySelector(`[data-live-region="${region.dataset.liveRegion}"]`);
+                if (fresh) region.replaceWith(document.importNode(fresh, true)); else region.remove();
+            }
+            signature = latest;
+            // Nothing left to follow (the order was collected or cancelled): stop asking.
+            if (!document.querySelector('[data-order-tracking]')) clearInterval(timer);
         } catch {
             // Offline for a moment: the next check will catch up.
+        } finally {
+            checking = false;
         }
     };
-    setInterval(check, 20000);
+    timer = setInterval(check, 3000);
     document.addEventListener('visibilitychange', check);
 }

@@ -3,7 +3,7 @@
 @php($today = now('Europe/Paris')->format('Y-m-d'))
 @php($day = $order->slot->date->format('Y-m-d') === $today ? 'aujourd’hui' : ($order->slot->date->format('Y-m-d') === now('Europe/Paris')->addDay()->format('Y-m-d') ? 'demain' : 'le '.$order->slot->date->format('d/m')))
 <section @class(['current-order', 'is-ready' => $order->status === 'ready', 'is-waiting' => $order->status === 'awaiting_payment']) aria-label="Votre commande en cours"
-    data-order-tracking="{{ route('orders.tracking', $order) }}" data-signature="{{ md5($order->status.'|'.$order->time_slot_id.'|'.$order->total.'|'.$order->paid_at) }}">
+    data-live-region="current-order" data-order-tracking="{{ route('orders.live') }}" data-signature="{{ \App\Models\Order::liveSignature((int) auth()->id()) }}">
     <span class="current-order-icon" aria-hidden="true">{{ $order->status === 'ready' ? '✓' : '◷' }}</span>
     <div class="current-order-text">
         <p class="current-order-title"><strong>Commande #{{ $order->id }}</strong><span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span></p>

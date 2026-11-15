@@ -39,6 +39,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/commande', [StoreController::class, 'cart'])->name('checkout');
     Route::post('/commandes', [StoreController::class, 'place'])->block()->middleware('throttle:20,1')->name('orders.store');
     Route::get('/mes-commandes', [StoreController::class, 'orders'])->name('orders.index');
+    Route::get('/suivi-commandes', [StoreController::class, 'liveOrders'])->middleware('throttle:120,1')->name('orders.live');
     Route::get('/mes-commandes/{order}', [StoreController::class, 'show'])->name('orders.show');
     Route::get('/mes-commandes/{order}/suivi', [StoreController::class, 'tracking'])->middleware('throttle:60,1')->name('orders.tracking');
     Route::post('/mes-commandes/{order}/paiement', [StoreController::class, 'pay'])->block()->middleware('throttle:20,1')->name('orders.pay');

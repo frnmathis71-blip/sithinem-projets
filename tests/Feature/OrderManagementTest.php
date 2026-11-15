@@ -142,3 +142,34 @@ test('the order banner belongs to its customer only', function () {
     app(OrderService::class)->placeForStaff($this->admin, $this->friday->id, '0611223344', (string) Str::uuid(), ['product:'.$this->nems->id => 1], 'Client au téléphone', 'phone', 650);
     $this->actingAs($this->admin)->get(route('home'))->assertDontSee('Votre commande en cours');
 });
+
+test('the customer pages follow their orders live, every change giving a new signature', function () {
+    $this->actingAs($this->client);
+    $live = route('orders.live');
+    foreach ([route('home'), route('orders.index'), route('orders.show', $this->order)] as $url) {
+        $this->get($url)->assertOk()->assertSee('data-live-region', false)->assertSee('data-order-tracking="'.$live.'"', false);
+    }
+
+    $signature = $this->getJson($live)->assertOk()->assertHeader('Cache-Control')->json('signature');
+    expect($this->getJson($live)->json('signature'))->toBe($signature);
+    app(OrderService::class)->changeStatus($this->order, $this->admin, 'preparing');
+    $preparing = $this->getJson($live)->json('signature');
+    expect($preparing)->not->toBe($signature);
+    app(OrderService::class)->reschedule($this->order->fresh(), $this->admin, $this->saturday->id);
+    expect($this->getJson($live)->json('signature'))->not->toBe($preparing);
+
+    // Another customer's orders never change this customer's signature.
+    $other = User::factory()->create(['phone' => '+33698765432', 'phone_verified_at' => now()]);
+    $mine = $this->getJson($live)->json('signature');
+    app(OrderService::class)->place($other, $this->friday->id, '06 98 76 54 32', (string) Str::uuid(), ['product:'.$this->rice->id => 1]);
+    expect($this->actingAs($this->client)->getJson($live)->json('signature'))->toBe($mine);
+
+    // Once collected, the order page stops asking.
+    app(OrderService::class)->changeStatus($this->order->fresh(), $this->admin, 'ready');
+    app(OrderService::class)->changeStatus($this->order->fresh(), $this->admin, 'completed');
+    $this->get(route('orders.show', $this->order))->assertOk()->assertDontSee('data-order-tracking', false);
+});
+
+test('guests cannot read the live order signature', function () {
+    $this->getJson(route('orders.live'))->assertUnauthorized();
+});

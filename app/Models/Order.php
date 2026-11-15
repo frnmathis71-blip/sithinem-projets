@@ -63,6 +63,22 @@ class Order extends Model
         return in_array($this->status, self::ACTIVE, true);
     }
 
+    /** Whether the customer still follows this order live (on its way, or waiting for its payment). */
+    public function isFollowed(): bool
+    {
+        return $this->isActive() || $this->status === 'awaiting_payment';
+    }
+
+    /**
+     * Changes whenever one of the customer's recent orders moves on, is moved, edited or paid:
+     * the customer pages poll it and refresh what they show when it differs.
+     */
+    public static function liveSignature(int $userId): string
+    {
+        return md5(self::query()->where('user_id', $userId)->latest('id')->limit(50)->get(['id', 'status', 'time_slot_id', 'total', 'paid_at'])
+            ->map(fn (Order $order) => $order->id.':'.$order->status.':'.$order->time_slot_id.':'.$order->total.':'.$order->getRawOriginal('paid_at'))->implode('|'));
+    }
+
     public const PAYMENT_METHODS = ['onsite' => 'Sur place au retrait', 'online' => 'En ligne'];
 
     /** Older status names, current ones, and the changes the restaurant made to an order. */

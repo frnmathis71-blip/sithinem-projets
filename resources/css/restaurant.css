@@ -815,3 +815,5 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
     .variant-dialog .story-product-grid > * { flex-basis:100%; }
 }
 .variant-dialog-footer { display:flex; justify-content:center; margin-top:22px; }
+/* The dialog takes the focus itself when it opens, so no choice or button starts out outlined. */
+.restaurant .variant-dialog:focus, .restaurant .variant-dialog:focus-visible { outline:none; }
