@@ -28,13 +28,6 @@ return [
         'from' => env('TWILIO_SMS_FROM'),
     ],
 
-    // Online payment with Stripe Checkout. Off until STRIPE_ENABLED=true and both keys are set.
-    'stripe' => [
-        'enabled' => (bool) env('STRIPE_ENABLED', false),
-        'secret' => env('STRIPE_SECRET'),
-        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
-    ],
-
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

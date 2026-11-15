@@ -15,7 +15,6 @@ use App\Services\OrderService;
 use App\Services\PhoneVerificationService;
 use App\Services\PromotionService;
 use App\Services\SlotService;
-use App\Services\StripeCheckoutService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -187,7 +186,7 @@ class StoreController extends Controller
             $request->session()->put('checkout_key', (string) Str::uuid());
         }
 
-        return view('restaurant.cart', ['lines' => $lines, 'discounts' => $discounts, 'hints' => $hints, 'total' => $total, 'date' => $date, 'slots' => $date ? $slots->forDate($date, $total) : [], 'settings' => $settings, 'bookingDates' => $bookingDates, 'weekdays' => $weekdays, 'onlinePayment' => app(StripeCheckoutService::class)->enabled()]);
+        return view('restaurant.cart', ['lines' => $lines, 'discounts' => $discounts, 'hints' => $hints, 'total' => $total, 'date' => $date, 'slots' => $date ? $slots->forDate($date, $total) : [], 'settings' => $settings, 'bookingDates' => $bookingDates, 'weekdays' => $weekdays]);
     }
 
     public function updateCart(Request $request, CatalogService $catalog): RedirectResponse
@@ -250,7 +249,7 @@ class StoreController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'slot_id' => 'required|integer|exists:time_slots,id', 'phone' => 'required|string|max:30', 'idempotency_key' => 'required|uuid',
-            'customer_message' => 'nullable|string|max:1000', 'payment_method' => 'sometimes|in:onsite,online',
+            'customer_message' => 'nullable|string|max:1000',
             // Without an account, the customer says who will collect the order.
             ...($user ? [] : ['first_name' => 'required|string|max:120', 'last_name' => 'required|string|max:120']),
         ], ['first_name.required' => 'Indiquez votre prénom.', 'last_name.required' => 'Indiquez votre nom.', 'phone.required' => 'Indiquez votre numéro de téléphone.'], ['first_name' => 'prénom', 'last_name' => 'nom', 'phone' => 'téléphone']);
@@ -259,43 +258,16 @@ class StoreController extends Controller
         if (collect(array_keys($cart))->contains(fn ($key) => str_starts_with($key, 'menu:'))) {
             return back()->withErrors(['cart' => 'Les anciennes formules doivent être retirées du panier et recomposées avec le constructeur de menu.']);
         }
-        $arguments = [(int) $data['slot_id'], $data['phone'], $data['idempotency_key'], $cart, $request->session()->get('cart_displayed_total'), $data['customer_message'] ?? null, $data['payment_method'] ?? 'onsite'];
+        $arguments = [(int) $data['slot_id'], $data['phone'], $data['idempotency_key'], $cart, $request->session()->get('cart_displayed_total'), $data['customer_message'] ?? null];
         $order = $user ? $orders->place($user, ...$arguments) : $orders->placeAsGuest($data['first_name'], $data['last_name'], ...$arguments);
         $request->session()->forget(['cart', 'checkout_key']);
         if ($order->isGuest()) {
-            // Only this browser session may open the confirmation page (and resume an online payment).
+            // Only this browser session may open the confirmation page.
             $ids = array_map('intval', (array) $request->session()->get('guest_orders', []));
             $request->session()->put('guest_orders', array_slice(array_values(array_unique([...$ids, $order->id])), -10));
         }
-        if ($order->status === 'awaiting_payment') {
-            return $this->toPayment($order);
-        }
 
         return redirect()->to($this->customerPage($order))->with('success', 'Votre commande est enregistrée. Paiement sur place lors du retrait.');
-    }
-
-    /** Resumes the payment of an online order still awaiting it. */
-    public function pay(Request $request, Order $order): RedirectResponse
-    {
-        abort_unless($order->user_id !== null && $order->user_id === $request->user()?->id, 403);
-
-        return $this->resumePayment($order);
-    }
-
-    public function confirmationPay(Request $request, Order $order): RedirectResponse
-    {
-        $this->authorizeGuest($request, $order);
-
-        return $this->resumePayment($order);
-    }
-
-    private function resumePayment(Order $order): RedirectResponse
-    {
-        if ($order->status !== 'awaiting_payment' || $order->paid_at) {
-            return redirect()->to($this->customerPage($order));
-        }
-
-        return $this->toPayment($order);
     }
 
     /** A guest order is only shown to the browser session that placed it. */
@@ -307,17 +279,6 @@ class StoreController extends Controller
     private function customerPage(Order $order): string
     {
         return $order->isGuest() ? route('orders.confirmation', $order) : route('orders.show', $order);
-    }
-
-    private function toPayment(Order $order): RedirectResponse
-    {
-        try {
-            return redirect()->away(app(StripeCheckoutService::class)->paymentUrl($order));
-        } catch (\Throwable $exception) {
-            report($exception);
-
-            return redirect()->to($this->customerPage($order))->withErrors(['payment' => 'Le paiement en ligne est momentanément indisponible. Réessayez dans un instant : votre créneau reste réservé '.StripeCheckoutService::PAYMENT_WINDOW.' minutes.']);
-        }
     }
 
     public function orders(Request $request): View
@@ -342,16 +303,6 @@ class StoreController extends Controller
 
     private function orderPage(Request $request, Order $order): View
     {
-        // Back from Stripe: confirm right away instead of waiting for the webhook.
-        if ($order->status === 'awaiting_payment' && $request->query('paiement') === 'confirme' && $request->filled('session_id')) {
-            try {
-                app(StripeCheckoutService::class)->confirmReturn($order, $request->string('session_id')->toString());
-                $order->refresh();
-            } catch (\Throwable $exception) {
-                report($exception);
-            }
-        }
-
         $editing = $request->routeIs('admin.*') && $order->isActive() ? $this->editingData($request, $order) : [];
 
         return view('restaurant.order', ['order' => $order->load(['slot', 'items']), 'histories' => DB::table('order_status_histories')->where('order_id', $order->id)->orderBy('id')->get(), ...$editing]);

@@ -8,7 +8,7 @@ L’utilisateur et l’interface sont **en français** ; le code, les noms et le
 - **Laravel 13**, PHP **8.4 obligatoire** (le `composer.lock` refuse 8.3), Livewire 4, Flux, Blade, Tailwind 4, Vite (via `vite-plus`, commande `vp`).
 - Auth : **Laravel Fortify** (inscription, connexion, mot de passe oublié, 2FA TOTP, passkeys, confirmation de mot de passe).
 - Base : SQLite en développement/tests, **PostgreSQL en production**. Sessions, cache et file d’attente en base (`database`).
-- Web Push (`minishlink/web-push`), Twilio Verify (SMS, désactivé par défaut), Stripe Checkout (désactivé par défaut).
+- Web Push (`minishlink/web-push`), Twilio Verify (SMS, désactivé par défaut). **Paiement en ligne (Stripe) retiré pour le moment** : paiement sur place uniquement ; les colonnes `payment_method`/`stripe_session_id`/`paid_*` et le statut `awaiting_payment` restent pour les anciennes commandes (le code Stripe est dans l’historique git).
 - `desktop/` : application **Electron** Windows (installateur NSIS) qui parle à `/api/desktop/*` avec un jeton Bearer.
 
 ## Commandes utiles
@@ -37,7 +37,7 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 
 - `routes/web.php` : parcours client (carte, panier, commande, suivi) et `/admin/*` (middleware `auth` + `RequireAdmin`).
 - `routes/settings.php` : pages Livewire du starter kit (`/settings/profile`, `/settings/security`, `/settings/appearance`), composants dans `resources/views/pages/settings/⚡*.blade.php`.
-- `routes/api.php` : `/api/desktop/*` (application Windows, `AuthenticateDesktop`), `/api/printing/*` (agent d’impression, jeton partagé), `/api/stripe/webhook`.
+- `routes/api.php` : `/api/desktop/*` (application Windows, `AuthenticateDesktop`), `/api/printing/*` (agent d’impression, jeton partagé).
 - `app/Services` : toute la logique métier. `OrderService` (création/modification de commandes), `SlotService` (créneaux), `CatalogService` (prix, paniers), `DynamicMenuService` (formules), `PersonalDataService` (RGPD : effacement/anonymisation/purge), `RestaurantLock` (verrou global).
 - `app/Http/Controllers/Desktop/*` : API de l’application Windows ; `app/Support/DesktopPresenter.php` formate les réponses.
 - Vues client : `resources/views/restaurant/*` avec le composant `x-restaurant-layout` (`:admin="true"` pour le back-office). Les pages d’auth Fortify (`resources/views/pages/auth/*`) utilisent `layouts/auth.blade.php`, qui s’appuie aussi sur `x-restaurant-layout`.
@@ -56,7 +56,7 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 - **Toute écriture métier passe par les services et `RestaurantLock`** (capacité des créneaux en euros, horaires, catalogue). Ne jamais écrire directement dans `orders`/`time_slots` depuis un contrôleur, un import ou un nouvel endpoint.
 - Rôles : `users.role` = `client` (défaut) ou `admin`. Aucun admin créé automatiquement.
 - Commandes : statuts dans `Order::STATUSES`, transitions dans `Order::TRANSITIONS`, origine `online`/`phone`/`counter`. Pour une commande saisie par le personnel, `user_id` = l’admin et les coordonnées client sont sur la commande.
-- **Commande sans compte** (invité) : prénom, nom et téléphone obligatoires (`OrderService::placeAsGuest`), `user_id` = `null` (`Order::isGuest()`). **Pas de suivi en ligne, volontairement** : ni lien de suivi, ni bandeau d’accueil, ni lien dans le SMS ; seulement la page de confirmation `/commande-confirmee/{order}`, ouverte uniquement à la session navigateur qui a passé la commande (`guest_orders` en session, sert aussi au retour Stripe). Le téléphone d’un invité n’est pas encore vérifié : avec la vérification SMS active, il doit payer en ligne. L’historique d’une action du client invité a `user_id` = `null`.
+- **Commande sans compte** (invité) : prénom, nom et téléphone obligatoires (`OrderService::placeAsGuest`), `user_id` = `null` (`Order::isGuest()`). **Pas de suivi en ligne, volontairement** : ni lien de suivi, ni bandeau d’accueil, ni lien dans le SMS ; seulement la page de confirmation `/commande-confirmee/{order}`, ouverte uniquement à la session navigateur qui a passé la commande (`guest_orders` en session). Le téléphone d’un invité n’est pas encore vérifié : avec la vérification SMS active, il doit se connecter et vérifier son numéro. L’historique d’une action du client invité a `user_id` = `null`.
 - Fuseau métier : Europe/Paris ; dates stockées en UTC.
 - **Offres promotionnelles** (`promotions`, `PromotionService`, onglet « Offres promotionnelles » de la carte) : remise sur des articles (prix barré), « X acheté(s) = Y offert(s) / remisé(s) », remise sur la commande dès un montant. Appliquées par `CatalogService::quote()` sur les seuls plats à la carte (menus, formules et offres groupées exclus), jugées sur le **jour de retrait**. Le panier, la commande et l’application Windows doivent calculer avec la même date, sinon « Le tarif a changé ». Chaque remise hors prix barré devient une ligne `item_type = promotion` à prix négatif.
 
@@ -77,7 +77,7 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 - Textes visibles en français soigné (apostrophes typographiques ’, espaces avant « : »), messages d’erreur explicites pour le client.
 - Tests Pest dans `tests/Feature` (base SQLite en mémoire, `RefreshDatabase`). Ajouter un test pour chaque correction de bug.
 - Pint + PHPStan (larastan) doivent rester verts.
-- Ne pas versionner `.env`, clés VAPID, secrets Stripe/Twilio, jeton d’impression.
+- Ne pas versionner `.env`, clés VAPID, secrets Twilio, jeton d’impression.
 - Fichier de reprise de session historique : `CONTEXTE-CLAUDE.md` (environnement Windows/Herd de l’utilisateur). Documentation détaillée dans `docs/`.
 
 ## Environnement cloud (sessions Claude)

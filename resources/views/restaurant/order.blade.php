@@ -75,11 +75,6 @@
 <div data-live-region="order" @if($order->isFollowed() && !$guest) data-order-tracking="{{ route('orders.live') }}" data-signature="{{ \App\Models\Order::liveSignature((int) auth()->id()) }}" @endif>
 @include('restaurant.customer-message')
 <div class="section-heading"><div><p class="eyebrow">{{ $order->number }}</p><h1>{{ $guest && $order->isActive() ? 'Merci, votre commande #'.$order->id.' est enregistrée' : 'Commande #'.$order->id }}</h1></div>@unless($guest && $order->isActive())<span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span>@endunless</div>
-@if($order->status === 'awaiting_payment' && !$order->paid_at)
-<div class="notice payment-pending" role="status"><p>{{ request('paiement') === 'annule' ? 'Le paiement n’a pas été effectué.' : 'Votre commande attend son paiement en ligne.' }} Votre créneau reste réservé {{ \App\Services\StripeCheckoutService::PAYMENT_WINDOW }} minutes ; sans paiement, la commande sera annulée.</p><form method="post" action="{{ $guest ? route('orders.confirmation.pay', $order) : route('orders.pay', $order) }}">@csrf<button class="button">Payer maintenant · {{ $money($order->total) }}</button></form></div>
-@elseif($order->payment_method === 'online' && $order->paid_at && request('paiement') === 'confirme')
-<div class="notice success" role="status">Paiement reçu, merci ! Votre commande est transmise à la cuisine.</div>
-@endif
 @unless($guest)
 <section class="panel order-tracking">
     <p class="eyebrow">SUIVI EN DIRECT</p>

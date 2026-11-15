@@ -49,7 +49,7 @@ class OrderService
     /** @param array<string, int> $cart */
     private function placeOrder(?User $user, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal, ?string $customerMessage, ?string $customerName = null, string $source = 'online', string $paymentMethod = 'onsite'): Order
     {
-        if (! in_array($paymentMethod, ['onsite', 'online'], true) || ($paymentMethod === 'online' && ($source !== 'online' || ! app(StripeCheckoutService::class)->enabled()))) {
+        if ($paymentMethod !== 'onsite') {
             throw ValidationException::withMessages(['payment_method' => 'Ce mode de paiement n’est pas disponible.']);
         }
         Validator::make(['phone' => $phone, 'key' => $key], ['phone' => ['required', 'string', 'regex:/^\+?[0-9][0-9 .()\-]{7,24}$/'], 'key' => 'required|uuid'])->validate();
@@ -64,12 +64,12 @@ class OrderService
             }
             $user = $user ? User::query()->lockForUpdate()->findOrFail($user->id) : null;
             $phone = app(PhoneVerificationService::class)->normalize($phone);
-            // Paying on site needs a verified phone (when SMS verification is on); paying online does not.
-            // A guest's phone cannot be verified yet: they pay online, or sign in to pay on site.
-            if ($source === 'online' && $paymentMethod === 'onsite' && config('services.twilio.enabled') && (! $user?->phone_verified_at || $user->phone !== $phone)) {
+            // An online order needs a verified phone when SMS verification is on.
+            // A guest's phone cannot be verified yet: they sign in first.
+            if ($source === 'online' && config('services.twilio.enabled') && (! $user?->phone_verified_at || $user->phone !== $phone)) {
                 throw ValidationException::withMessages(['phone' => $user
-                    ? 'Vérifiez votre numéro de téléphone pour payer sur place, ou choisissez le paiement en ligne.'
-                    : 'Pour payer sur place, connectez-vous et vérifiez votre numéro de téléphone, ou choisissez le paiement en ligne.']);
+                    ? 'Vérifiez votre numéro de téléphone pour confirmer votre commande.'
+                    : 'Pour commander, connectez-vous et vérifiez votre numéro de téléphone.']);
             }
             $slot = TimeSlot::query()->lockForUpdate()->findOrFail($slotId);
             $pickup = CarbonImmutable::parse($slot->date->format('Y-m-d').' '.$slot->starts_at, $settings->timezone);
@@ -78,48 +78,20 @@ class OrderService
             if ($expectedTotal !== null && $expectedTotal !== $quote['total']) {
                 throw ValidationException::withMessages(['cart' => 'Le tarif a changé. Consultez votre panier avant de confirmer à nouveau.']);
             }
-            $order = Order::query()->create(['number' => 'SN-'.strtoupper((string) Str::ulid()), 'user_id' => $user?->id, 'time_slot_id' => $slot->id, 'customer_name' => $customerName ?? trim($user?->first_name.' '.$user?->name), 'source' => $source, 'phone' => $phone, 'total' => $quote['total'], 'status' => $status = $paymentMethod === 'online' ? 'awaiting_payment' : 'received', 'payment_method' => $paymentMethod, 'idempotency_key' => $key]);
+            $order = Order::query()->create(['number' => 'SN-'.strtoupper((string) Str::ulid()), 'user_id' => $user?->id, 'time_slot_id' => $slot->id, 'customer_name' => $customerName ?? trim($user?->first_name.' '.$user?->name), 'source' => $source, 'phone' => $phone, 'total' => $quote['total'], 'status' => 'received', 'payment_method' => $paymentMethod, 'idempotency_key' => $key]);
             $order->update(['customer_message' => $customerMessage === '' ? null : $customerMessage]);
             $order->items()->createMany($quote['lines']);
             if ($user && $source === 'online' && $user->phone !== $phone) {
                 $user->forceFill(['phone' => $phone, 'phone_verified_at' => null, 'pending_phone' => null])->save();
             }
-            $this->history($order, $user, null, $status);
-            if ($status === 'received') {
-                $this->notifyKitchen($order);
-            }
+            $this->history($order, $user, null, 'received');
+            $this->notifyKitchen($order);
 
             return $order;
         });
     }
 
-    /** Stripe confirmed the payment: the order reaches the kitchen board, tickets and notifications. */
-    public function confirmOnlinePayment(Order $order, int $amount): void
-    {
-        app(RestaurantLock::class)->run(function () use ($order, $amount) {
-            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
-            if ($order->payment_method !== 'online' || $order->paid_at) {
-                return;
-            }
-            if ($amount !== $order->total) {
-                logger()->error('Stripe amount differs from the order total.', ['order' => $order->number, 'amount' => $amount, 'total' => $order->total]);
-
-                return;
-            }
-            $order->update(['paid_at' => now(), 'paid_amount' => $amount]);
-            if ($order->status !== 'awaiting_payment') {
-                // Paid after the order was cancelled (late payment): kept visible so the restaurant can refund it.
-                logger()->warning('Stripe payment received for an order that no longer awaits payment.', ['order' => $order->number, 'status' => $order->status]);
-
-                return;
-            }
-            $this->history($order, $order->user, 'awaiting_payment', 'received');
-            $order->update(['status' => 'received']);
-            $this->notifyKitchen($order);
-        });
-    }
-
-    /** The online payment was abandoned, expired or refused: the order is cancelled and its slot freed. */
+    /** A former online order whose payment never came: cancelled, its slot freed. */
     public function cancelUnpaid(Order $order): void
     {
         app(RestaurantLock::class)->run(function () use ($order) {
