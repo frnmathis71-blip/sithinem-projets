@@ -15,7 +15,9 @@ beforeEach(function () {
 
 function archivedOrderWith(User $user, string $type, int $id): void
 {
-    $slot = DB::table('time_slots')->insertGetId(['date' => '2026-09-18', 'starts_at' => '12:'.random_int(10, 59).':00', 'ends_at' => '13:00:00', 'created_at' => now(), 'updated_at' => now()]);
+    // Slots are unique per date and start time: a random minute collided now and then.
+    static $minute = 10;
+    $slot = DB::table('time_slots')->insertGetId(['date' => '2026-09-18', 'starts_at' => sprintf('12:%02d:00', $minute++), 'ends_at' => '13:00:00', 'created_at' => now(), 'updated_at' => now()]);
     $order = DB::table('orders')->insertGetId(['number' => Str::random(8), 'user_id' => $user->id, 'time_slot_id' => $slot, 'customer_name' => 'Client', 'phone' => '0600000000', 'total' => 500, 'status' => 'completed', 'idempotency_key' => (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
     DB::table('order_items')->insert(['order_id' => $order, 'item_type' => $type, 'item_id' => $id, 'name' => 'Article', 'composition' => '[]', 'quantity' => 1, 'unit_price' => 500, 'created_at' => now(), 'updated_at' => now()]);
 }
