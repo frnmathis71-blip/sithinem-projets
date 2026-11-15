@@ -14,13 +14,15 @@ test('a dish keeps its type but is listed under the category chosen for display'
     $this->actingAs($this->admin)->post(route('admin.catalog.save', 'product'), ['name' => 'Mochi du chef', 'price' => '6,50', 'available' => 1, 'category_id' => $this->chef->id, 'display_category_id' => $this->desserts->id])
         ->assertSessionHasNoErrors();
     $mochi = Product::query()->where('name', 'Mochi du chef')->firstOrFail();
-    Product::create(['name' => 'Bo bun du chef', 'price' => 1400, 'category_id' => $this->chef->id]);
+    Product::create(['name' => 'Tempura du chef', 'price' => 1400, 'category_id' => $this->chef->id]);
 
     expect($mochi->categoryCode())->toBe('chef_main')->and($mochi->includesSide())->toBeTrue()->and($mochi->displayCategoryId())->toBe($this->desserts->id);
-    $this->get(route('menu', ['category' => $this->desserts->id]))->assertOk()->assertSee('Mochi du chef')->assertDontSee('Bo bun du chef');
-    $this->get(route('menu', ['category' => $this->chef->id]))->assertOk()->assertSee('Bo bun du chef')->assertDontSee('Mochi du chef');
-    $this->get(route('menu'))->assertOk()->assertSeeInOrder(['Bo bun du chef', 'Mochi du chef']);
-    $this->get(route('admin.card'))->assertOk()->assertSeeInOrder(['Plats du chef', 'Bo bun du chef', 'Desserts', 'Mochi du chef']);
+    // The page also embeds every product as JSON for its dialogs: check the listed dishes, not the raw HTML.
+    $listed = fn (array $names) => fn ($items) => $items->pluck('name')->all() === $names;
+    $this->get(route('menu', ['category' => $this->desserts->id]))->assertOk()->assertViewHas('items', $listed(['Mochi du chef']));
+    $this->get(route('menu', ['category' => $this->chef->id]))->assertOk()->assertViewHas('items', $listed(['Tempura du chef']));
+    $this->get(route('menu'))->assertOk()->assertViewHas('items', $listed(['Tempura du chef', 'Mochi du chef']));
+    $this->get(route('admin.card'))->assertOk()->assertSeeInOrder(['Plats du chef', 'Tempura du chef', 'Desserts', 'Mochi du chef']);
     $this->get(route('admin.catalog.edit', ['product', $mochi->id]))->assertOk()->assertSee('Afficher dans la catégorie');
 });
 
