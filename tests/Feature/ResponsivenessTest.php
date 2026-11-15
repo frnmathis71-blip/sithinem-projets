@@ -94,3 +94,11 @@ test('the leaked-password check gives up after a few seconds instead of thirty',
     expect((new ReflectionProperty($verifier, 'timeout'))->getValue($verifier))->toBe(AppServiceProvider::PWNED_TIMEOUT)
         ->and(AppServiceProvider::PWNED_TIMEOUT)->toBeLessThanOrEqual(5);
 });
+
+test('phones get a one-line header with a menu button, a short banner and short cookie choices', function () {
+    $html = $this->get(route('home'))->assertOk()->getContent();
+    expect($html)->toContain('data-nav-toggle aria-expanded="false" aria-controls="main-nav"')
+        ->toContain('id="main-nav"')
+        ->toContain('class="announcement-short"')
+        ->toContain('aria-label="Refuser les cookies facultatifs">Refuser<span class="cookie-extra">');
+});

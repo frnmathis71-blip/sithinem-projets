@@ -281,6 +281,7 @@ if (document.querySelector('#carte') && location.pathname !== '/') {
             const mainNav = page.querySelector('.main-nav');
             if (mainNav) document.querySelector('.main-nav')?.replaceWith(mainNav);
             bindCatalogCards(next);
+            centerActiveTab(next.querySelector('.category-links'));
             document.title = page.title;
             shownUrl = url.split('#')[0];
             if (push) history.pushState({ catalog: true }, '', shownUrl);
@@ -346,3 +347,33 @@ if (tracker) {
     timer = setInterval(check, 3000);
     document.addEventListener('visibilitychange', check);
 }
+
+// Phones: the main navigation folds behind a "Menu" button in a one-line header.
+const siteHeader = document.querySelector('[data-site-header]');
+const navToggle = siteHeader?.querySelector('[data-nav-toggle]');
+if (siteHeader && navToggle) {
+    const setOpen = open => {
+        siteHeader.classList.toggle('nav-open', open);
+        navToggle.setAttribute('aria-expanded', String(open));
+        navToggle.querySelector('[data-nav-toggle-label]').textContent = open ? 'Fermer' : 'Menu';
+    };
+    navToggle.hidden = false;
+    siteHeader.dataset.navReady = '';
+    navToggle.addEventListener('click', () => setOpen(!siteHeader.classList.contains('nav-open')));
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && siteHeader.classList.contains('nav-open')) { setOpen(false); navToggle.focus(); }
+    });
+    document.addEventListener('click', event => {
+        if (siteHeader.classList.contains('nav-open') && !siteHeader.contains(event.target)) setOpen(false);
+    });
+}
+
+// Category tabs: the active tab is scrolled into view, so the page you are on is never hidden off-screen.
+function centerActiveTab(tabs) {
+    const active = tabs?.querySelector('a.active');
+    if (active && tabs.scrollWidth > tabs.clientWidth) {
+        const tab = active.getBoundingClientRect(), bar = tabs.getBoundingClientRect();
+        tabs.scrollLeft += (tab.left + tab.width / 2) - (bar.left + bar.width / 2);
+    }
+}
+document.querySelectorAll('.category-links').forEach(centerActiveTab);
