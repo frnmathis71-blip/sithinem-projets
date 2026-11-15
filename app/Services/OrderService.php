@@ -21,6 +21,20 @@ class OrderService
         return $this->placeOrder($user, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, paymentMethod: $paymentMethod);
     }
 
+    /**
+     * An order placed on the website without an account: the customer gives their first name, last name and phone.
+     *
+     * @param  array<string, int>  $cart
+     */
+    public function placeAsGuest(string $firstName, string $lastName, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal = null, ?string $customerMessage = null, string $paymentMethod = 'onsite'): Order
+    {
+        Validator::make(['first_name' => $firstName, 'last_name' => $lastName], [
+            'first_name' => 'required|string|max:120', 'last_name' => 'required|string|max:120',
+        ], ['first_name.required' => 'Indiquez votre prénom.', 'last_name.required' => 'Indiquez votre nom.'], ['first_name' => 'prénom', 'last_name' => 'nom'])->validate();
+
+        return $this->placeOrder(null, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, trim($firstName).' '.trim($lastName), paymentMethod: $paymentMethod);
+    }
+
     /** @param array<string, int> $cart */
     public function placeForStaff(User $actor, int $slotId, string $phone, string $key, array $cart, string $customerName, string $source, int $expectedTotal, ?string $customerMessage = null): Order
     {
@@ -33,7 +47,7 @@ class OrderService
     }
 
     /** @param array<string, int> $cart */
-    private function placeOrder(User $user, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal, ?string $customerMessage, ?string $customerName = null, string $source = 'online', string $paymentMethod = 'onsite'): Order
+    private function placeOrder(?User $user, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal, ?string $customerMessage, ?string $customerName = null, string $source = 'online', string $paymentMethod = 'onsite'): Order
     {
         if (! in_array($paymentMethod, ['onsite', 'online'], true) || ($paymentMethod === 'online' && ($source !== 'online' || ! app(StripeCheckoutService::class)->enabled()))) {
             throw ValidationException::withMessages(['payment_method' => 'Ce mode de paiement n’est pas disponible.']);
@@ -44,15 +58,18 @@ class OrderService
         $customerMessage = trim($customerMessage ?? '');
 
         return app(RestaurantLock::class)->run(function (RestaurantSetting $settings) use ($user, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, $customerName, $source, $paymentMethod) {
-            $existing = Order::query()->where('user_id', $user->id)->where('idempotency_key', $key)->first();
+            $existing = Order::query()->where('user_id', $user?->id)->where('idempotency_key', $key)->first();
             if ($existing) {
                 return $existing;
             }
-            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+            $user = $user ? User::query()->lockForUpdate()->findOrFail($user->id) : null;
             $phone = app(PhoneVerificationService::class)->normalize($phone);
             // Paying on site needs a verified phone (when SMS verification is on); paying online does not.
-            if ($source === 'online' && $paymentMethod === 'onsite' && config('services.twilio.enabled') && (! $user->phone_verified_at || $user->phone !== $phone)) {
-                throw ValidationException::withMessages(['phone' => 'Vérifiez votre numéro de téléphone pour payer sur place, ou choisissez le paiement en ligne.']);
+            // A guest's phone cannot be verified yet: they pay online, or sign in to pay on site.
+            if ($source === 'online' && $paymentMethod === 'onsite' && config('services.twilio.enabled') && (! $user?->phone_verified_at || $user->phone !== $phone)) {
+                throw ValidationException::withMessages(['phone' => $user
+                    ? 'Vérifiez votre numéro de téléphone pour payer sur place, ou choisissez le paiement en ligne.'
+                    : 'Pour payer sur place, connectez-vous et vérifiez votre numéro de téléphone, ou choisissez le paiement en ligne.']);
             }
             $slot = TimeSlot::query()->lockForUpdate()->findOrFail($slotId);
             $pickup = CarbonImmutable::parse($slot->date->format('Y-m-d').' '.$slot->starts_at, $settings->timezone);
@@ -61,10 +78,10 @@ class OrderService
             if ($expectedTotal !== null && $expectedTotal !== $quote['total']) {
                 throw ValidationException::withMessages(['cart' => 'Le tarif a changé. Consultez votre panier avant de confirmer à nouveau.']);
             }
-            $order = Order::query()->create(['number' => 'SN-'.strtoupper((string) Str::ulid()), 'user_id' => $user->id, 'time_slot_id' => $slot->id, 'customer_name' => $customerName ?? trim($user->first_name.' '.$user->name), 'source' => $source, 'phone' => $phone, 'total' => $quote['total'], 'status' => $status = $paymentMethod === 'online' ? 'awaiting_payment' : 'received', 'payment_method' => $paymentMethod, 'idempotency_key' => $key]);
+            $order = Order::query()->create(['number' => 'SN-'.strtoupper((string) Str::ulid()), 'user_id' => $user?->id, 'guest_token' => $user ? null : Str::random(48), 'time_slot_id' => $slot->id, 'customer_name' => $customerName ?? trim($user?->first_name.' '.$user?->name), 'source' => $source, 'phone' => $phone, 'total' => $quote['total'], 'status' => $status = $paymentMethod === 'online' ? 'awaiting_payment' : 'received', 'payment_method' => $paymentMethod, 'idempotency_key' => $key]);
             $order->update(['customer_message' => $customerMessage === '' ? null : $customerMessage]);
             $order->items()->createMany($quote['lines']);
-            if ($source === 'online' && $user->phone !== $phone) {
+            if ($user && $source === 'online' && $user->phone !== $phone) {
                 $user->forceFill(['phone' => $phone, 'phone_verified_at' => null, 'pending_phone' => null])->save();
             }
             $this->history($order, $user, null, $status);
@@ -230,8 +247,9 @@ class OrderService
         }
     }
 
-    private function history(Order $order, User $user, ?string $from, string $to): void
+    /** $user is null for what a guest customer did (placing their order, paying it online). */
+    private function history(Order $order, ?User $user, ?string $from, string $to): void
     {
-        DB::table('order_status_histories')->insert(['order_id' => $order->id, 'user_id' => $user->id, 'from_status' => $from, 'to_status' => $to, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('order_status_histories')->insert(['order_id' => $order->id, 'user_id' => $user?->id, 'from_status' => $from, 'to_status' => $to, 'created_at' => now(), 'updated_at' => now()]);
     }
 }

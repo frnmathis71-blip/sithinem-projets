@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
@@ -46,6 +47,6 @@ test('first name and last name are saved on registration', function () {
         'password_confirmation' => 'password',
     ])->assertSessionHasNoErrors();
 
-    $user = \App\Models\User::query()->where('email', 'marie@example.com')->firstOrFail();
+    $user = User::query()->where('email', 'marie@example.com')->firstOrFail();
     expect($user->first_name)->toBe('Marie')->and($user->name)->toBe('Dupont');
 });

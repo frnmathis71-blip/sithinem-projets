@@ -14,14 +14,15 @@ class CustomerNotifier
     public function pickupChanged(Order $order, TimeSlot $previous): void
     {
         // Phone and counter orders belong to the staff account: only online customers get the email.
-        if ($order->source === 'online' && filled($order->user->email)) {
+        // Guests gave no email address: they get the text message only.
+        if ($order->source === 'online' && filled($order->user?->email)) {
             try {
                 Mail::to($order->user->email)->send(new PickupTimeChanged($order, $previous));
             } catch (\Throwable $exception) {
                 report($exception);
             }
         }
-        $this->sms($order->phone, 'Sithinem : votre commande '.$order->number.' sera prête le '.$order->slot->date->format('d/m').' à '.substr($order->slot->starts_at, 0, 5).' (au lieu de '.substr($previous->starts_at, 0, 5).'). Suivi : '.route('orders.show', $order));
+        $this->sms($order->phone, 'Sithinem : votre commande '.$order->number.' sera prête le '.$order->slot->date->format('d/m').' à '.substr($order->slot->starts_at, 0, 5).' (au lieu de '.substr($previous->starts_at, 0, 5).'). Suivi : '.$order->customerUrl());
     }
 
     public function smsEnabled(): bool
