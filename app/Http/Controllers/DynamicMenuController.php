@@ -141,6 +141,20 @@ class DynamicMenuController extends Controller
         return view('restaurant.admin.menu-rule', ['rule' => $entry]);
     }
 
+    /** Name, photo, position and deletion of a menu category, on a page of its own. */
+    public function editCategory(MenuCategoryService $menuCategories, int $category): View
+    {
+        $ordered = $menuCategories->ordered();
+        $entry = $ordered->firstWhere('id', $category) ?? abort(404);
+
+        return view('restaurant.admin.menu-category', [
+            'menuCategory' => $entry,
+            'rank' => (int) $ordered->search(fn (MenuCategory $item) => $item->is($entry)),
+            'count' => $ordered->count(),
+            'ruleCount' => MenuRule::query()->where('menu_category_id', $entry->id)->count(),
+        ]);
+    }
+
     public function saveCategory(Request $request, MenuCategoryService $menuCategories, int $category): RedirectResponse
     {
         $entry = $menuCategories->save($request, $category);

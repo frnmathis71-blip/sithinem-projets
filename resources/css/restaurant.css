@@ -995,3 +995,4 @@ body.order-alert-open { overflow:hidden; }
 .menu-category-new { display:none; }
 form:has([data-menu-category-select] option[value="new"]:checked) .menu-category-new { display:block; }
 .menu-category-new { border:1px dashed #c9cfbe; border-radius:8px; padding:16px 16px 4px; margin:0 0 17px; background:#f7f8f1; }
+.restaurant .menu-tile-preview { max-width:360px; margin:0 0 18px; pointer-events:none; }

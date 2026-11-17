@@ -11,28 +11,10 @@
         <div class="inline-form">
             <form method="post" action="{{ route('admin.menu-categories.move', $menuCategory) }}">@csrf<input type="hidden" name="direction" value="up"><button class="button small secondary" @disabled($loop->first) aria-label="Monter « {{ $menuCategory->name }} »">↑ Monter</button></form>
             <form method="post" action="{{ route('admin.menu-categories.move', $menuCategory) }}">@csrf<input type="hidden" name="direction" value="down"><button class="button small secondary" @disabled($loop->last) aria-label="Descendre « {{ $menuCategory->name }} »">↓ Descendre</button></form>
+            <a class="button small secondary" href="{{ route('admin.menu-categories.edit', $menuCategory) }}">{{ $menuCategory->image ? '✎ Modifier (nom, photo)' : '✎ Modifier · ajouter une photo' }}</a>
             <a class="button small" href="{{ route('admin.menu-rules.create', ['categorie' => $menuCategory->id]) }}">Ajouter une formule</a>
         </div>
     </div>
-    <details class="panel">
-        <summary>Modifier ou supprimer la catégorie « {{ $menuCategory->name }} »</summary>
-        <form class="filter-form" method="post" action="{{ route('admin.menu-categories.save', $menuCategory) }}" enctype="multipart/form-data">@csrf
-            <label>Nom<input name="name" value="{{ $menuCategory->name }}" required maxlength="255"></label>
-            <label>{{ $menuCategory->image ? 'Changer la photo' : 'Ajouter une photo' }} (facultative)<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
-            @include('restaurant.admin.position-select', ['positionLabel' => 'Position', 'selected' => $loop->index, 'count' => $categoryCount])
-            @if($menuCategory->image)<label class="checkbox-label"><input type="checkbox" name="remove_image" value="1"> Retirer la photo</label>@endif
-            <button class="button small secondary">Enregistrer</button>
-        </form>
-        @if($categoryRules->isEmpty())
-        <form method="post" action="{{ route('admin.menu-categories.delete', $menuCategory) }}">@csrf @method('DELETE')<button class="text-button">Supprimer la catégorie « {{ $menuCategory->name }} »</button></form>
-        @else
-        <details class="category-delete">
-            <summary>Supprimer la catégorie « {{ $menuCategory->name }} »</summary>
-            <p>Elle contient encore {{ $categoryRules->count() }} {{ $categoryRules->count() > 1 ? 'formules' : 'formule' }}. Elles ne seront pas supprimées : elles iront dans « Autres ».</p>
-            <form method="post" action="{{ route('admin.menu-categories.delete', $menuCategory) }}">@csrf @method('DELETE')<input type="hidden" name="confirmed" value="1"><button class="button small secondary">Oui, supprimer « {{ $menuCategory->name }} »</button></form>
-        </details>
-        @endif
-    </details>
     <div class="order-list">@forelse($categoryRules as $rule)@include('restaurant.admin.menu-rule-row')@empty<p class="muted">Aucune formule dans cette catégorie pour l’instant : elle n’apparaît pas encore sur le site.</p>@endforelse</div>
 </section>
 @endforeach
