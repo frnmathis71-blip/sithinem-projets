@@ -2,6 +2,7 @@
 
 use App\Models\Category;
 use App\Models\MenuRule;
+use App\Models\Offer;
 use App\Models\User;
 use App\Services\AdminOperations;
 use App\Support\CatalogTabs;
@@ -102,6 +103,8 @@ test('the offers and menus tabs can be placed anywhere among the categories', fu
     expect($tabs())->toBe(['menus', 'Dessert', 'Entrée', 'Plat', 'offers'])
         ->and(categoryNames())->toBe(['Dessert', 'Entrée', 'Plat']);
 
+    // The "Offres" tab only shows while an offer is on sale.
+    Offer::create(['name' => 'Duo', 'price' => 1500, 'available' => true, 'starts_at' => now()->subDay()]);
     $html = $this->get(route('menu'))->assertOk()->getContent();
     expect(strpos($html, '>Menus</a>'))->toBeLessThan(strpos($html, '>Dessert</a>'))
         ->and(strpos($html, '>Plat</a>'))->toBeLessThan(strpos($html, '>Offres</a>'));

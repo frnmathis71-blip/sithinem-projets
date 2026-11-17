@@ -53,7 +53,7 @@ $adminLinks = [
     <nav class="main-nav" id="main-nav" aria-label="Navigation principale">
         <a href="{{ route('home') }}" @class(['active' => request()->routeIs('home')])>Accueil</a>
         <a href="{{ route('menu') }}" @class(['active' => request()->routeIs('menu')])>La carte</a>
-        <a href="{{ route('offers') }}" @class(['active' => request()->routeIs('offers')])>Les offres</a>
+        @if(request()->routeIs('offers') || app(\App\Services\PromotionService::class)->hasCurrentOffers())<a href="{{ route('offers') }}" @class(['active' => request()->routeIs('offers')])>Les offres</a>@endif
         <a href="{{ route('contact') }}" @class(['active' => request()->routeIs('contact')])>Contact</a>
         @auth
             <a href="{{ route('orders.index') }}">Mes commandes</a>
@@ -84,7 +84,7 @@ $adminLinks = [
 @else
 <footer class="site-footer">
     <div class="footer-intro"><a class="footer-brand" href="{{ route('home') }}"><img src="{{ asset('images/sithinem-logo.png') }}" alt="Sithinem Traiteur" width="72" height="72" loading="lazy"></a><p>Les saveurs d’Asie, cuisinées avec cœur et à emporter.</p></div>
-    <nav class="footer-links" aria-label="Découvrir"><strong>Découvrir</strong><a href="{{ route('menu') }}">La carte</a><a href="{{ route('menus.index') }}">Nos menus</a><a href="{{ route('offers') }}">Les offres</a><a href="{{ route('contact') }}">Contact</a></nav>
+    <nav class="footer-links" aria-label="Découvrir"><strong>Découvrir</strong><a href="{{ route('menu') }}">La carte</a><a href="{{ route('menus.index') }}">Nos menus</a>@if(app(\App\Services\PromotionService::class)->hasCurrentOffers())<a href="{{ route('offers') }}">Les offres</a>@endif<a href="{{ route('contact') }}">Contact</a></nav>
     <div class="footer-links"><strong>Votre retrait</strong><span>Retrait sur rendez-vous</span><span>Paiement sur place lors du retrait</span></div>
     <nav class="footer-links" aria-label="Informations légales"><strong>Informations</strong><a href="{{ route('legal-notice') }}">Mentions légales</a><a href="{{ route('privacy') }}">Confidentialité / RGPD</a><a href="{{ route('terms') }}">CGU</a><a href="{{ route('cookies') }}">Gérer les cookies</a></nav>
     <div class="footer-copy"><p>© {{ date('Y') }} Sithinem · Traiteur asiatique</p><img class="halal-logo" src="{{ asset('images/halal.svg') }}" alt="Halal" width="56" height="56" loading="lazy"></div>
