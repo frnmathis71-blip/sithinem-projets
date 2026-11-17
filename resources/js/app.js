@@ -487,6 +487,7 @@ if (document.querySelector('#carte') && location.pathname !== '/') {
             const next = page.querySelector('#carte');
             if (!response.ok || !next) throw new Error();
             const chipFocused = document.activeElement?.closest('.category-links');
+            const fromTile = document.activeElement?.matches('[data-catalog-switch]');
             current.replaceWith(next);
             // Keep the header link of the page shown (La carte / Les offres) highlighted.
             const mainNav = page.querySelector('.main-nav');
@@ -497,6 +498,8 @@ if (document.querySelector('#carte') && location.pathname !== '/') {
             shownUrl = url.split('#')[0];
             if (push) history.pushState({ catalog: true }, '', shownUrl);
             if (chipFocused) next.querySelector('.category-links .active')?.focus({ preventScroll: true });
+            // A menu category tile or « Retour » was used: the focus goes to the first link of what replaced it.
+            else if (fromTile) next.querySelector('[data-catalog-switch]')?.focus({ preventScroll: true });
             // Bring the section back into view only when the visitor had scrolled past its top.
             if (next.getBoundingClientRect().top < 0) next.scrollIntoView({ block: 'start' });
         } catch {
@@ -504,7 +507,8 @@ if (document.querySelector('#carte') && location.pathname !== '/') {
         }
     };
     document.addEventListener('click', (event) => {
-        const link = event.target.closest('.category-links a');
+        // Category chips, and in the "Menus" tab the category tiles and their « Retour » button.
+        const link = event.target.closest('.category-links a, a[data-catalog-switch]');
         if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.origin !== location.origin) return;
         event.preventDefault();
         if (link.href.split('#')[0] !== shownUrl) switchCatalog(link.href, true);

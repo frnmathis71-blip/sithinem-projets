@@ -40,12 +40,12 @@ class StoreController extends Controller
         return $this->orders($request);
     }
 
-    public function catalog(Request $request, CatalogService $catalog): View
+    public function catalog(Request $request, CatalogService $catalog): View|RedirectResponse
     {
         $type = $request->routeIs('offers') ? 'offer' : $request->string('type')->toString();
         $type = in_array($type, ['product', 'menu', 'offer'], true) ? $type : 'product';
         if ($type === 'menu') {
-            return app(DynamicMenuController::class)->index();
+            return app(DynamicMenuController::class)->index($request);
         }
         $query = $catalog->model($type)::query()->where('available', true);
         if ($type === 'product') {

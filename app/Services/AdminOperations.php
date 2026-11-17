@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CatalogItem;
 use App\Models\Category;
+use App\Models\MenuCategory;
 use App\Models\MenuRule;
 use App\Models\Offer;
 use App\Models\Order;
@@ -367,14 +368,29 @@ class AdminOperations
         if (! $menus->validCategories($data['categories'])) {
             throw ValidationException::withMessages(['categories' => 'Une formule propose soit un plat classique, soit un plat du chef, jamais les deux.']);
         }
+        // Menu category: an existing one, none ("Autres"), or "new", created on the spot with the formula.
+        // Without the field (older forms), the formula keeps its category.
+        $choice = $request->has('menu_category') ? (string) $request->input('menu_category') : null;
+        $groups = app(MenuCategoryService::class);
+        if ($choice !== null && $choice !== '' && $choice !== 'new' && ! MenuCategory::query()->whereKey(ctype_digit($choice) ? (int) $choice : 0)->exists()) {
+            throw ValidationException::withMessages(['menu_category' => 'Cette catégorie de menus n’existe plus : choisissez-en une autre.']);
+        }
+        $newCategory = $choice === 'new' ? $groups->validateNew($request) : null;
 
-        return app(RestaurantLock::class)->run(function () use ($data, $menus, $rule, $restore) {
+        return app(RestaurantLock::class)->run(function () use ($data, $menus, $rule, $restore, $choice, $groups, $newCategory) {
             $entry = $rule ? ($restore ? MenuRule::withTrashed() : MenuRule::query())->findOrFail($rule) : new MenuRule;
             if ($restore && $entry->trashed()) {
                 $entry->deleted_at = null;
             }
-            $entry->fill(['name' => $data['name'], 'description' => $data['description'] ?? null, 'category_key' => $menus->categoryKey($data['categories']), 'price' => app(CatalogManagementService::class)->cents($data['price']), 'available' => $data['available'], 'visible' => $data['visible'], 'position' => $data['position'], 'version' => $entry->exists ? $entry->version + 1 : 1])->save();
-            DisplayOrder::place(MenuRule::query(), $entry, $data['position']);
+            $categoryId = match (true) {
+                $newCategory !== null => $groups->write(null, $newCategory['name'], $newCategory['image'])->id,
+                $choice === null => $entry->menu_category_id,
+                $choice === '' => null,
+                default => (int) $choice,
+            };
+            $entry->fill(['name' => $data['name'], 'description' => $data['description'] ?? null, 'category_key' => $menus->categoryKey($data['categories']), 'price' => app(CatalogManagementService::class)->cents($data['price']), 'available' => $data['available'], 'visible' => $data['visible'], 'position' => $data['position'], 'menu_category_id' => $categoryId, 'version' => $entry->exists ? $entry->version + 1 : 1])->save();
+            // The position is a rank within the formula's category.
+            DisplayOrder::place(MenuRule::query()->where('menu_category_id', $categoryId), $entry, $data['position']);
 
             return $entry;
         });

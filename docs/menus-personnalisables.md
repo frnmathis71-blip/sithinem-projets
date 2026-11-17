@@ -23,6 +23,14 @@ Product::requiresSide() identifie les plats main dont l’accompagnement est obl
 
 restricted_sides et compatible_side_ids (JSON d’identifiants entiers) définissent la compatibilité des plats classiques. Sans restriction, tous les accompagnements disponibles sont autorisés. Une restriction vide empêche de choisir ce plat dans un menu mais autorise toujours son achat seul à la carte. Les restrictions sont sans effet pour les plats du chef.
 
+### Catégories de menus
+
+La table `menu_categories` (`name` unique, `image` facultative, `position`) regroupe les formules : « Formules classiques », « Formules plat du chef »… Rien n’est fixé dans le code (`MenuCategoryService`).
+
+- **Client** : dès qu’au moins une formule visible et active a une catégorie, l’onglet Menus affiche d’abord une grande tuile par catégorie (photo, ou fond coloré avec l’initiale), puis les formules de la tuile choisie (`/menus?categorie=ID`) avec un bouton « Retour aux catégories ». Les catégories sans formule visible sont masquées. Les formules sans catégorie (toutes celles créées avant cette fonctionnalité) forment la tuile « Autres », toujours en dernier (`?categorie=autres`). Sans aucune catégorie, la liste des formules s’affiche directement, comme avant. Le changement de tuile se fait sur place, sans recharger la page.
+- **Administration** : le champ « Catégorie » du formulaire de formule liste les catégories, « Autres (sans catégorie) » et « + Nouvelle catégorie » (nom et photo facultative, créée avec la formule). La page Formules regroupe les formules par catégorie ; chaque catégorie s’y renomme, change de photo, monte/descend ou se supprime. Supprimer une catégorie qui contient encore des formules demande une confirmation : les formules ne sont pas supprimées, elles passent dans « Autres ». Le nom « Autres » est réservé.
+- La position d’une formule est un rang **dans sa catégorie**.
+
 ### Formules
 
 La table menu_rules représente les formules :
@@ -35,8 +43,9 @@ La table menu_rules représente les formules :
 | price | Prix fixe en centimes |
 | available | Activation des commandes et propositions |
 | visible | Affichage dans l’onglet Menus |
-| position | Ordre d’affichage, puis identifiant pour départager |
+| position | Rang dans sa catégorie de menus, puis identifiant pour départager |
 | version | Incrémentée à chaque modification administrative |
+| menu_category_id | Catégorie de menus (null = « Autres ») |
 
 Accompagnement n’est jamais une catégorie cochée dans l’administration : MenuRule::steps() l’insère uniquement après main. L’ordre des sélections est Entrée → Plat ou Plat du chef → Accompagnement si Plat → Dessert → Boisson, en omettant les catégories absentes.
 

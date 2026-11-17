@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\MenuCategory;
 use App\Models\MenuRule;
 use App\Models\Product;
 use App\Services\AdminOperations;
 use App\Services\CatalogService;
 use App\Services\DynamicMenuService;
+use App\Services\MenuCategoryService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,9 +17,30 @@ use Illuminate\Support\Str;
 
 class DynamicMenuController extends Controller
 {
-    public function index(): View
+    /**
+     * The "Menus" tab: one large tile per menu category, then the formulas of the chosen one (?categorie=…).
+     * When no formula has a category yet, the formulas are listed directly, as before.
+     */
+    public function index(Request $request): View|RedirectResponse
     {
-        return view('restaurant.formulas', ['rules' => MenuRule::query()->where('available', true)->where('visible', true)->orderBy('position')->orderBy('id')->get(), 'categories' => Category::query()->orderBy('position')->get()]);
+        $menuCategories = app(MenuCategoryService::class);
+        $rules = MenuRule::query()->where('available', true)->where('visible', true)->orderBy('position')->orderBy('id')->get();
+        $groups = $menuCategories->groups($rules);
+        // Tiles only make sense once the manager has sorted formulas into categories.
+        $tiles = $groups->contains(fn (array $group) => $group['category'] !== null);
+        $chosen = $request->query('categorie');
+        $group = $tiles && is_string($chosen) ? $groups->firstWhere('key', $chosen) : null;
+        if ($tiles && $chosen !== null && $group === null) {
+            // Emptied or deleted category (old link): back to the tiles.
+            return redirect()->route('menus.index');
+        }
+
+        return view('restaurant.formulas', [
+            'rules' => $group ? $group['rules'] : $rules,
+            'groups' => $tiles && ! $group ? $groups : collect(),
+            'group' => $group,
+            'categories' => Category::query()->orderBy('position')->get(),
+        ]);
     }
 
     public function show(MenuRule $rule, DynamicMenuService $menus): View
@@ -98,14 +121,47 @@ class DynamicMenuController extends Controller
         $request->session()->put('checkout_key', (string) Str::uuid());
     }
 
-    public function admin(): View
+    public function admin(MenuCategoryService $menuCategories): View
     {
-        return view('restaurant.admin.menu-rules', ['rules' => MenuRule::query()->orderBy('position')->orderBy('id')->get()]);
+        $rules = MenuRule::query()->orderBy('position')->orderBy('id')->get();
+        $byCategory = $rules->groupBy(fn (MenuRule $rule) => (int) $rule->menu_category_id);
+
+        return view('restaurant.admin.menu-rules', ['rules' => $rules, 'menuCategories' => $menuCategories->ordered(), 'byCategory' => $byCategory]);
     }
 
-    public function editRule(?int $rule = null): View
+    /** "?categorie=ID" preselects a category (link "Ajouter une formule" of a category on the formulas page). */
+    public function editRule(Request $request, ?int $rule = null): View
     {
-        return view('restaurant.admin.menu-rule', ['rule' => $rule ? MenuRule::query()->findOrFail($rule) : new MenuRule]);
+        $entry = $rule ? MenuRule::query()->findOrFail($rule) : new MenuRule;
+        if (! $entry->exists) {
+            // A new formula goes in the requested category, or else in the first one.
+            $entry->menu_category_id = MenuCategory::query()->whereKey($request->integer('categorie'))->value('id') ?? MenuCategory::query()->orderBy('position')->orderBy('id')->value('id');
+        }
+
+        return view('restaurant.admin.menu-rule', ['rule' => $entry]);
+    }
+
+    public function saveCategory(Request $request, MenuCategoryService $menuCategories, int $category): RedirectResponse
+    {
+        $entry = $menuCategories->save($request, $category);
+
+        return redirect()->to(route('admin.menu-rules').'#categorie-'.$entry->id)->with('success', 'Catégorie « '.$entry->name.' » enregistrée.');
+    }
+
+    public function moveCategory(Request $request, MenuCategoryService $menuCategories, int $category): RedirectResponse
+    {
+        $direction = $request->validate(['direction' => 'required|in:up,down'])['direction'];
+        $menuCategories->move($category, $direction === 'up' ? -1 : 1);
+
+        return redirect()->to(route('admin.menu-rules').'#categorie-'.$category)->with('success', 'Ordre des catégories mis à jour.');
+    }
+
+    public function deleteCategory(Request $request, MenuCategoryService $menuCategories, int $category): RedirectResponse
+    {
+        $name = MenuCategory::query()->findOrFail($category)->name;
+        $moved = $menuCategories->delete($category, $request->boolean('confirmed'));
+
+        return redirect()->route('admin.menu-rules')->with('success', 'Catégorie « '.$name.' » supprimée.'.($moved > 0 ? ' Ses formules sont conservées dans « Autres ».' : ''));
     }
 
     public function saveRule(Request $request, ?int $rule = null): RedirectResponse

@@ -1,6 +1,6 @@
 @php($basePrice = $rule ? $rule->price : app(\App\Services\PromotionService::class)->unitPrice($product)['price'])
 <x-restaurant-layout :title="$rule ? $rule->label() : 'Choisir mon accompagnement'">
-<div class="section-heading story-heading"><div><p class="eyebrow">VOTRE MENU, À VOTRE GOÛT</p><h1>{{ $rule ? $rule->label() : $product->displayName() }}</h1>@if($rule?->description)<p>{{ $rule->description }}</p>@endif</div><a href="{{ $rule ? route('menus.index') : route('menu') }}">← {{ $rule ? 'Les menus' : 'La carte' }}</a></div>
+<div class="section-heading story-heading"><div><p class="eyebrow">VOTRE MENU, À VOTRE GOÛT</p><h1>{{ $rule ? $rule->label() : $product->displayName() }}</h1>@if($rule?->description)<p>{{ $rule->description }}</p>@endif</div><a href="{{ $rule ? route('menus.index', ['categorie' => $rule->menu_category_id ?? \App\Models\MenuCategory::OTHERS_KEY]) : route('menu') }}">← {{ $rule ? 'Les menus' : 'La carte' }}</a></div>
 <form method="post" action="{{ route('menus.add') }}" class="formula-story" data-formula-selection data-base-price="{{ $basePrice }}" data-pair="{{ $product ? '1' : '0' }}">@csrf
 <script type="application/json" data-formula-options>@json($options)</script>
 @if($rule)<input type="hidden" name="rule_id" value="{{ $rule->id }}">@else<input type="hidden" name="selections[main]" value="{{ $product->id }}">@endif

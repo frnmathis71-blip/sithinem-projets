@@ -143,6 +143,24 @@ if (admin) {
     };
     categories.forEach(input => input.addEventListener('change', () => update(input)));
     update();
+
+    // The position is a rank within the chosen menu category: the list follows the category.
+    const categorySelect = admin.querySelector('[data-menu-category-select]');
+    const position = admin.querySelector('select[name="position"]');
+    if (categorySelect && position) {
+        const counts = JSON.parse(categorySelect.dataset.ruleCounts || '{}');
+        const initial = { category: categorySelect.value, html: position.innerHTML };
+        const rank = (index, count) => {
+            const label = (index === 0 ? '1re' : (index + 1) + 'e') + ' position';
+            if (count <= 1) return label;
+            return label + (index === 0 ? ' (en premier)' : index === count - 1 ? ' (en dernier)' : '');
+        };
+        categorySelect.addEventListener('change', () => {
+            if (categorySelect.value === initial.category) { position.innerHTML = initial.html; return; }
+            const count = (categorySelect.value === 'new' ? 0 : counts[categorySelect.value] || 0) + 1;
+            position.replaceChildren(...Array.from({ length: count }, (_, index) => new Option(rank(index, count), index, false, index === count - 1)));
+        });
+    }
 }
 
 
