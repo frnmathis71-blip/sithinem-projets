@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -17,6 +18,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property bool $visible
  * @property int $position
  * @property CarbonInterface|null $deleted_at
+ * @property int|null $menu_category_id
+ * @property-read MenuCategory|null $menuCategory
  */
 class MenuRule extends Model
 {
@@ -28,7 +31,13 @@ class MenuRule extends Model
 
     protected function casts(): array
     {
-        return ['price' => 'integer', 'available' => 'boolean', 'visible' => 'boolean', 'position' => 'integer', 'version' => 'integer'];
+        return ['price' => 'integer', 'available' => 'boolean', 'visible' => 'boolean', 'position' => 'integer', 'version' => 'integer', 'menu_category_id' => 'integer'];
+    }
+
+    /** @return BelongsTo<MenuCategory, $this> */
+    public function menuCategory(): BelongsTo
+    {
+        return $this->belongsTo(MenuCategory::class);
     }
 
     public function label(): string
