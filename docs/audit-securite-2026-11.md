@@ -5,6 +5,14 @@
 - **Périmètre** : dépôt `sithinem-projets` au commit `ca561ab` (branche `main`) : application Laravel, vues Blade/Livewire, JS client, application Windows `desktop/` (Electron).
 - **Référentiels** : OWASP Top 10 2021, OWASP ASVS 4.0.3 niveau 2, Laravel Security Checklist.
 
+## Suivi des correctifs
+
+| ID | État | Détail |
+|---|---|---|
+| V-01 | **Corrigé dans le code** (17/11/2026) | `trustHosts()` limité au domaine d’`APP_URL` et à sa forme `www.` (`bootstrap/app.php`, `AppServiceProvider::trustedHosts()`), `URL::forceRootUrl(APP_URL)` en production (`AppServiceProvider::configureUrls()`), page 400 en français, tests `tests/Feature/HostHeaderTest.php`. Reste à vérifier sur le serveur (P0, ligne 2). |
+| V-03 | **Corrigé** (17/11/2026) | Laravel 13.43.0, Symfony 8.1.11, Livewire 4.4.8, Flux 2.21.0, CommonMark 2.10.7 ; `composer audit` : aucun avis. `public/vendor/livewire` et `public/flux` republiés. |
+| Autres | À faire | Voir section E. |
+
 ## Contexte retenu
 
 | Élément | Valeur constatée dans le code |
@@ -750,9 +758,9 @@ Vérifier aussi : racine web = `public/` (sur OVH mutualisé, le dossier `www` d
 ## E. LISTE DES MODIFICATIONS À FAIRE
 
 ### P0 — immédiat (avant toute mise en ligne réelle)
-- [ ] **V-01** `bootstrap/app.php`, `app/Providers/AppServiceProvider.php` : activer `trustHosts()` sur le domaine d’`APP_URL` et `URL::forceRootUrl()` en production ; ajouter le test Pest du lien de réinitialisation. — Effort **S**
+- [x] **V-01** `bootstrap/app.php`, `app/Providers/AppServiceProvider.php` : activer `trustHosts()` sur le domaine d’`APP_URL` et `URL::forceRootUrl()` en production ; ajouter le test Pest du lien de réinitialisation. — Effort **S**
 - [ ] **V-01 / V-18** Serveur : envoyer `curl -H 'Host: evil.example' https://SITE/` et une demande « mot de passe oublié » avec Host modifié ; vérifier que le lien reçu pointe sur le vrai domaine. — **S**
-- [ ] **V-03** `composer.lock` : mettre à jour `laravel/framework` (≥ 13.40), `symfony/*` (≥ 8.1.11), `livewire/livewire` (≥ 4.4.8), `league/commonmark` ; relancer `restaurant:publish-assets` et commiter `public/vendor/livewire`, `public/flux`. — **S**
+- [x] **V-03** `composer.lock` : mettre à jour `laravel/framework` (≥ 13.40), `symfony/*` (≥ 8.1.11), `livewire/livewire` (≥ 4.4.8), `league/commonmark` ; relancer `restaurant:publish-assets` et commiter `public/vendor/livewire`, `public/flux`. — **S**
 - [ ] **V-18** Serveur : contrôler `APP_DEBUG=false`, `APP_ENV=production`, racine web = `public/`, 404 sur `/.env`, `/.git/HEAD`, `/composer.lock`, `/storage/logs/laravel.log` ; vérifier la révocation du jeton Twilio mentionné dans la documentation. — **S**
 
 ### P1 — sous 7 jours

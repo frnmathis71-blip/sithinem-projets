@@ -56,10 +56,42 @@ class AppServiceProvider extends ServiceProvider
         ]);
         // Throttling runs before authentication, so each workstation is counted by its own bearer token.
         RateLimiter::for('desktop', fn (Request $request) => Limit::perMinute(600)->by('token:'.hash('sha256', $request->bearerToken() ?? 'ip:'.$request->ip())));
-        if (app()->isProduction() || config('site.force_https')) {
-            URL::forceScheme('https');
-            config(['session.secure' => true]);
+        self::configureUrls();
+    }
+
+    /**
+     * In production, every absolute URL (password reset and verification e-mails, SMS, redirects) is built
+     * on APP_URL, never on the Host header of the request: a forged Host would otherwise end up in the
+     * reset link e-mailed to the account owner and hand the reset token to whoever controls that host.
+     */
+    public static function configureUrls(): void
+    {
+        if (! app()->isProduction() && ! config('site.force_https')) {
+            return;
         }
+        $root = (string) preg_replace('#^http://#', 'https://', rtrim((string) config('app.url'), '/'));
+        if ($root !== '') {
+            URL::forceRootUrl($root);
+        }
+        URL::forceScheme('https');
+        config(['session.secure' => true]);
+    }
+
+    /**
+     * Hosts the application answers to: the APP_URL domain and its "www." form, nothing else
+     * (Laravel skips TrustHosts in local and tests).
+     *
+     * @return list<string>
+     */
+    public static function trustedHosts(): array
+    {
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST);
+        if (! is_string($host) || $host === '') {
+            return [];
+        }
+        $host = (string) preg_replace('/^www\./i', '', $host);
+
+        return ['^(www\.)?'.preg_quote($host).'$'];
     }
 
     /**
