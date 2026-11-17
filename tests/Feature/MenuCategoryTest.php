@@ -159,3 +159,13 @@ test('menu categories are reserved to administrators', function () {
     $this->delete(route('admin.menu-categories.delete', $category), ['confirmed' => 1])->assertForbidden();
     expect($category->fresh()->name)->toBe('Formules classiques');
 });
+
+test('inactive or hidden formulas are flagged in red on the formulas page', function () {
+    MenuRule::create(['name' => 'Formule visible', 'category_key' => 'starter,main']);
+    MenuRule::create(['name' => 'Formule masquée', 'category_key' => 'starter,main', 'available' => false, 'visible' => false]);
+    $this->actingAs($this->admin)->get(route('admin.menu-rules'))->assertOk()
+        ->assertSee('<span class="badge">Active</span>', false)
+        ->assertSee('<span class="badge">Visible dans Menus</span>', false)
+        ->assertSee('<span class="badge danger">Inactive</span>', false)
+        ->assertSee('<span class="badge danger">Masquée dans Menus</span>', false);
+});
