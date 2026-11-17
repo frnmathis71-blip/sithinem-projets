@@ -56,6 +56,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::get('/menus-personnalisables/{rule}', [DynamicMenuController::class, 'editRule'])->whereNumber('rule')->name('menu-rules.edit');
     Route::post('/menus-personnalisables/{rule?}', [DynamicMenuController::class, 'saveRule'])->whereNumber('rule')->name('menu-rules.save');
     Route::delete('/menus-personnalisables/{rule}', [DynamicMenuController::class, 'archiveRule'])->whereNumber('rule')->name('menu-rules.archive');
+    Route::get('/menus-personnalisables/categories/{category}', [DynamicMenuController::class, 'editCategory'])->whereNumber('category')->name('menu-categories.edit');
     Route::post('/menus-personnalisables/categories/{category}', [DynamicMenuController::class, 'saveCategory'])->whereNumber('category')->name('menu-categories.save');
     Route::post('/menus-personnalisables/categories/{category}/deplacer', [DynamicMenuController::class, 'moveCategory'])->whereNumber('category')->name('menu-categories.move');
     Route::delete('/menus-personnalisables/categories/{category}', [DynamicMenuController::class, 'deleteCategory'])->whereNumber('category')->name('menu-categories.delete');

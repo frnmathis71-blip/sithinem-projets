@@ -137,7 +137,8 @@ test('deleting a category that still has formulas asks for a confirmation and ke
     $rule = MenuRule::create(['name' => 'Entrée + Plat', 'category_key' => 'starter,main', 'menu_category_id' => $category->id]);
     $archived = MenuRule::create(['name' => 'Archivée', 'category_key' => 'starter,main', 'menu_category_id' => $category->id]);
     $archived->delete();
-    $this->actingAs($this->admin)->get(route('admin.menu-rules'))->assertSee('Oui, supprimer « Formules classiques »');
+    $this->actingAs($this->admin)->get(route('admin.menu-categories.edit', $category))->assertOk()->assertSee('Oui, supprimer « Formules classiques »');
+    $this->get(route('admin.menu-categories.edit', $empty))->assertOk()->assertDontSee('Oui, supprimer');
 
     $this->delete(route('admin.menu-categories.delete', $category))->assertSessionHasErrors('menu_category');
     expect($category->fresh())->not->toBeNull();
@@ -168,4 +169,20 @@ test('inactive or hidden formulas are flagged in red on the formulas page', func
         ->assertSee('<span class="badge">Visible dans Menus</span>', false)
         ->assertSee('<span class="badge danger">Inactive</span>', false)
         ->assertSee('<span class="badge danger">Masquée dans Menus</span>', false);
+});
+
+test('each category has a visible button leading to its edit page, where a photo can be added', function () {
+    Storage::fake('public');
+    $category = MenuCategory::create(['name' => 'Formule : Les classiques']);
+    $this->actingAs($this->admin)->get(route('admin.menu-rules'))->assertOk()
+        ->assertSee(route('admin.menu-categories.edit', $category), false)->assertSee('Modifier · ajouter une photo');
+    $this->get(route('admin.menu-categories.edit', $category))->assertOk()
+        ->assertSee('Ajouter une photo')->assertSee('name="image"', false)->assertSee('enctype="multipart/form-data"', false);
+    $this->from(route('admin.menu-categories.edit', $category))
+        ->post(route('admin.menu-categories.save', $category), ['name' => 'Formule : Les classiques', 'position' => 0, 'image' => UploadedFile::fake()->image('tuile.jpg', 800, 600)])
+        ->assertSessionHasNoErrors()->assertRedirect(route('admin.menu-rules').'#categorie-'.$category->id);
+    expect($category->fresh()->image)->not->toBeNull();
+    $this->get(route('admin.menu-rules'))->assertSee('Modifier (nom, photo)')->assertSee(Storage::disk('public')->url($category->fresh()->image));
+    $this->get(route('admin.menu-categories.edit', $category))->assertSee('Changer la photo')->assertSee('Retirer la photo');
+    $this->get(route('admin.menu-categories.edit', 999))->assertNotFound();
 });
