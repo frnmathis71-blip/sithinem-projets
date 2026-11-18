@@ -32,6 +32,7 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 
 - `https://demo.codenyr.fr` : **OVH mutualisé, Apache, MySQL** (pas PostgreSQL). Le code doit donc rester compatible MySQL. La suite passe aussi sur MySQL 8 : `DB_CONNECTION=mysql DB_DATABASE=<base de test dédiée> … php artisan test` (ne pas supposer d’identifiants auto-incrémentés à 1 ni de guillemets `"` dans le SQL généré).
 - Apache y compresse les réponses PHP en gardant le `Content-Length` d’origine : tout fichier envoyé par PHP avec sa taille (scripts Livewire/Flux) casse en `ERR_HTTP2_PROTOCOL_ERROR`. D’où les copies statiques et la règle `no-gzip` de `public/.htaccess`.
+- **Ne jamais mettre de `.htaccess` restrictif à la racine du projet** (`Require all denied`) : Apache applique aussi les `.htaccess` des dossiers parents de la racine web, le site entier répond alors 403 (incident du 18/11/2026). La protection de `.env` passe par le réglage OVH « dossier racine » = `public/`.
 
 ## Architecture
 
