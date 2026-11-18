@@ -1,3 +1,0 @@
-# The web root must be public/. If the host serves this folder instead (OVH "dossier racine" left on the
-# project), refuse everything rather than expose .env, .git, storage/logs or composer.lock.
-Require all denied

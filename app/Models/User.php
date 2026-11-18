@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
@@ -86,14 +85,5 @@ class User extends Authenticatable implements PasskeyUser
         return Str::length($initials) > 1
             ? Str::substr($initials, 0, 1).Str::substr($initials, -1)
             : $initials;
-    }
-
-    /**
-     * A new password must lock out whoever knew the old one: the Windows workstations signed in with it
-     * lose their tokens. Other browser sessions are closed by the AuthenticateSession middleware.
-     */
-    public function revokeDesktopTokens(): void
-    {
-        DB::table('desktop_tokens')->where('user_id', $this->id)->delete();
     }
 }

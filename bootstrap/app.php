@@ -6,7 +6,6 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Illuminate\Session\Middleware\AuthenticateSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -18,8 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // After the framework's TrustProxies, so HTTPS seen by a trusted proxy counts as secure.
         $middleware->append(SecureTransport::class);
-        // AuthenticateSession signs out every other browser session once the password changes.
-        $middleware->web(append: [PreventSpam::class, AuthenticateSession::class]);
+        $middleware->web(append: [PreventSpam::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['code']);
