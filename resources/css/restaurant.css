@@ -689,6 +689,12 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
     .restaurant .hero-carousel { margin-top:15px; }
     .restaurant .hero-carousel .hero-art { margin-top:0; }
 }
+@media (max-width:800px) {
+    /* Phones: a card shaped like a square photo is far too narrow (the price broke word by word), so the card takes the full width and the photo fills it. */
+    .restaurant .hero-slide-link { width:min(100%, 460px); }
+    .restaurant .hero-slide-media img { width:100%; height:calc(var(--slide-h) - 90px); max-height:none; object-fit:cover; }
+    .restaurant .hero-slide-price, .restaurant .hero-slide-more { white-space:nowrap; }
+}
 @media (max-width:480px) {
     .restaurant .hero-slide-caption { padding:10px 14px 12px; }
     .restaurant .hero-slide-caption strong { font-size:1.1rem; }
