@@ -7,6 +7,7 @@ use App\Services\PromotionService;
 use App\Support\CategoryCodes;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -49,6 +50,12 @@ class AppServiceProvider extends ServiceProvider
                 $event->user->forceFill(['last_login_at' => now()])->saveQuietly();
             }
         });
+        // A password reset (forgotten password) also signs the Windows workstations out.
+        Event::listen(PasswordReset::class, function (PasswordReset $event) {
+            if ($event->user instanceof User) {
+                $event->user->revokeDesktopTokens();
+            }
+        });
         // Named limiters keep the Windows application's counters apart from the website's.
         RateLimiter::for('desktop-login', fn (Request $request) => [
             Limit::perMinute(10)->by('ip:'.$request->ip()),
@@ -57,6 +64,9 @@ class AppServiceProvider extends ServiceProvider
         // Throttling runs before authentication, so each workstation is counted by its own bearer token.
         RateLimiter::for('desktop', fn (Request $request) => Limit::perMinute(600)->by('token:'.hash('sha256', $request->bearerToken() ?? 'ip:'.$request->ip())));
         if (app()->isProduction() || config('site.force_https')) {
+            // Every generated link (password reset e-mails included) uses APP_URL, never the request's Host
+            // or X-Forwarded-Host header: a forged header could otherwise send a reset token to another site.
+            URL::forceRootUrl((string) preg_replace('#^http://#', 'https://', rtrim((string) config('app.url'), '/')));
             URL::forceScheme('https');
             config(['session.secure' => true]);
         }

@@ -12,7 +12,7 @@
     "publish:site": "node scripts/publish-update.cjs"
   },
   "devDependencies": {
-    "electron": "44.7.0",
+    "electron": "44.11.3",
     "electron-builder": "26.15.3"
   },
   "build": {
