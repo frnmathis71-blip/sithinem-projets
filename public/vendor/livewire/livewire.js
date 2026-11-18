@@ -339,11 +339,6 @@
       return this.get(key).forEach(callback);
     }
   };
-  function arrayPull(array, item) {
-    let index2 = array.indexOf(item);
-    if (index2 !== -1)
-      array.splice(index2, 1);
-  }
   function dispatch(target, name, detail = {}, bubbles = true) {
     target.dispatchEvent(
       new CustomEvent(name, {
@@ -1115,10 +1110,7 @@
       oldValueJSON = newJSON;
       firstTime = false;
     });
-    return () => {
-      dequeueJob(effectReference);
-      release(effectReference);
-    };
+    return () => release(effectReference);
   }
   async function transaction(callback) {
     startTransaction();
@@ -1204,11 +1196,9 @@
     if (!currentlyObserving)
       return callback();
     stopObservingMutations();
-    try {
-      return callback();
-    } finally {
-      startObservingMutations();
-    }
+    let result = callback();
+    startObservingMutations();
+    return result;
   }
   var isCollecting = false;
   var deferredMutations = [];
@@ -1650,14 +1640,14 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     if (el._x_virtualDirectives) {
       let vAttributes = Object.entries(el._x_virtualDirectives).map(([name, value]) => ({ name, value }));
       let staticAttributes = attributesOnly(vAttributes);
-      vAttributes = vAttributes.map((attribute2) => {
-        if (staticAttributes.find((attr) => attr.name === attribute2.name)) {
+      vAttributes = vAttributes.map((attribute) => {
+        if (staticAttributes.find((attr) => attr.name === attribute.name)) {
           return {
-            name: `x-bind:${attribute2.name}`,
-            value: `"${attribute2.value}"`
+            name: `x-bind:${attribute.name}`,
+            value: `"${attribute.value}"`
           };
         }
-        return attribute2;
+        return attribute;
       });
       attributes = attributes.concat(vAttributes);
     }
@@ -2688,7 +2678,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       innerHash = JSON.stringify(innerGet());
     });
     return () => {
-      dequeueJob(reference);
       release(reference);
     };
   }
@@ -2752,14 +2741,14 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       cleanupRunners.pop()();
     let attributes = Object.entries(obj).map(([name, value]) => ({ name, value }));
     let staticAttributes = attributesOnly(attributes);
-    attributes = attributes.map((attribute2) => {
-      if (staticAttributes.find((attr) => attr.name === attribute2.name)) {
+    attributes = attributes.map((attribute) => {
+      if (staticAttributes.find((attr) => attr.name === attribute.name)) {
         return {
-          name: `x-bind:${attribute2.name}`,
-          value: `"${attribute2.value}"`
+          name: `x-bind:${attribute.name}`,
+          value: `"${attribute.value}"`
         };
       }
-      return attribute2;
+      return attribute;
     });
     directives(el, attributes, original).map((handle) => {
       cleanupRunners.push(handle.runCleanups);
@@ -2803,7 +2792,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     get transaction() {
       return transaction;
     },
-    version: "3.17.5",
+    version: "3.17.2",
     flushAndStopDeferringMutations,
     dontAutoEvaluateFunctions,
     disableEffectScheduling,
@@ -3354,7 +3343,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   var ARRAY_ITERATE_KEY = /* @__PURE__ */ Symbol(
     true ? "Array iterate" : ""
   );
-  function track(target, type2, key) {
+  function track(target, type, key) {
     if (shouldTrack && activeSub) {
       let depsMap = targetMap.get(target);
       if (!depsMap) {
@@ -3369,7 +3358,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       if (true) {
         dep.track({
           target,
-          type: type2,
+          type,
           key
         });
       } else {
@@ -3377,7 +3366,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       }
     }
   }
-  function trigger(target, type2, key, newValue, oldValue, oldTarget) {
+  function trigger(target, type, key, newValue, oldValue, oldTarget) {
     const depsMap = targetMap.get(target);
     if (!depsMap) {
       globalVersion++;
@@ -3388,7 +3377,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
         if (true) {
           dep.trigger({
             target,
-            type: type2,
+            type,
             key,
             newValue,
             oldValue,
@@ -3400,7 +3389,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       }
     };
     startBatch();
-    if (type2 === "clear") {
+    if (type === "clear") {
       depsMap.forEach(run);
     } else {
       const targetIsArray = isArray2(target);
@@ -3419,7 +3408,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
         if (isArrayIndex) {
           run(depsMap.get(ARRAY_ITERATE_KEY));
         }
-        switch (type2) {
+        switch (type) {
           case "add":
             if (!targetIsArray) {
               run(depsMap.get(ITERATE_KEY));
@@ -3846,16 +3835,16 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       );
     };
   }
-  function createReadonlyMethod(type2) {
+  function createReadonlyMethod(type) {
     return function(...args) {
       if (true) {
         const key = args[0] ? `on key "${args[0]}" ` : ``;
         warn2(
-          `${capitalize(type2)} operation ${key}failed: target is readonly.`,
+          `${capitalize(type)} operation ${key}failed: target is readonly.`,
           toRaw(this)
         );
       }
-      return type2 === "delete" ? false : type2 === "clear" ? void 0 : this;
+      return type === "delete" ? false : type === "clear" ? void 0 : this;
     };
   }
   function createInstrumentations(readonly2, shallow) {
@@ -4022,9 +4011,9 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function checkIdentityKeys(target, has, key) {
     const rawKey = toRaw(key);
     if (rawKey !== key && has.call(target, rawKey)) {
-      const type2 = toRawType(target);
+      const type = toRawType(target);
       warn2(
-        `Reactive ${type2} contains both the raw and reactive versions of the same object${type2 === `Map` ? ` as keys` : ``}, which can lead to inconsistencies. Avoid differentiating between the raw and reactive versions of an object and only use the reactive version if possible.`
+        `Reactive ${type} contains both the raw and reactive versions of the same object${type === `Map` ? ` as keys` : ``}, which can lead to inconsistencies. Avoid differentiating between the raw and reactive versions of an object and only use the reactive version if possible.`
       );
     }
   }
@@ -4418,35 +4407,9 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function isClickEvent(event) {
     return ["contextmenu", "click", "mouse"].some((i) => event.includes(i));
   }
-  var nonKeyModifiers = [
-    "window",
-    "document",
-    "prevent",
-    "stop",
-    "once",
-    "capture",
-    "self",
-    "away",
-    "outside",
-    "passive",
-    "dot",
-    "camel",
-    "preserve-scroll",
-    "blur",
-    "change",
-    "lazy",
-    "number",
-    "boolean",
-    "trim",
-    "fill",
-    "unintrusive",
-    "parent"
-  ];
   function isListeningForASpecificKeyThatHasntBeenPressed(e, modifiers) {
-    let keyModifiers = modifiers.filter((modifier, index2) => {
-      if (modifier === "false" && modifiers[index2 - 1] === "passive")
-        return false;
-      return !nonKeyModifiers.includes(modifier);
+    let keyModifiers = modifiers.filter((i) => {
+      return !["window", "document", "prevent", "stop", "once", "capture", "self", "away", "outside", "passive", "preserve-scroll", "blur", "change", "lazy"].includes(i);
     });
     if (keyModifiers.includes("debounce")) {
       let debounceIndex = keyModifiers.indexOf("debounce");
@@ -4715,11 +4678,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function isGetterSetter(value) {
     return value !== null && typeof value === "object" && typeof value.get === "function" && typeof value.set === "function";
   }
-  directive("cloak", (el) => {
-    if (isCloning)
-      return el.removeAttribute(prefix("cloak"));
-    queueMicrotask(() => mutateDom(() => el.removeAttribute(prefix("cloak"))));
-  });
+  directive("cloak", (el) => queueMicrotask(() => mutateDom(() => el.removeAttribute(prefix("cloak")))));
   addInitSelector(() => `[${prefix("init")}]`);
   directive("init", skipDuringClone((el, { expression }, { evaluate: evaluate22 }) => {
     if (typeof expression === "string") {
@@ -4823,9 +4782,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     }
     initInterceptors(reactiveData, cleanup);
     let undo = addScopeToNode(el, reactiveData);
-    skipDuringClone(() => {
-      reactiveData["init"] && evaluate(el, reactiveData["init"]);
-    })();
+    reactiveData["init"] && evaluate(el, reactiveData["init"]);
     cleanup(() => {
       reactiveData["destroy"] && evaluate(el, reactiveData["destroy"]);
       undo();
@@ -5020,7 +4977,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function parseForExpression(expression) {
     let forIteratorRE = /,([^,\}\]]*)(?:,([^,\}\]]*))?$/;
     let stripParensRE = /^\s*\(|\)\s*$/g;
-    let forAliasRE = /([\s\S]*?)\b(?:in|of)\b([\s\S]*)/;
+    let forAliasRE = /([\s\S]*?)\s+(?:in|of)\s+([\s\S]*)/;
     let inMatch = expression.match(forAliasRE);
     if (!inMatch)
       return;
@@ -5539,19 +5496,19 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     addInterceptor(component, callback) {
       this.messageInterceptorCallbacksByComponent.add(component, callback);
       return () => {
-        arrayPull(this.messageInterceptorCallbacksByComponent.get(component), callback);
+        this.messageInterceptorCallbacksByComponent.delete(component, callback);
       };
     }
     addMessageInterceptor(callback) {
       this.messageInterceptorCallbacks.push(callback);
       return () => {
-        arrayPull(this.messageInterceptorCallbacks, callback);
+        this.messageInterceptorCallbacks.splice(this.messageInterceptorCallbacks.indexOf(callback), 1);
       };
     }
     addRequestInterceptor(callback) {
       this.requestInterceptorCallbacks.push(callback);
       return () => {
-        arrayPull(this.requestInterceptorCallbacks, callback);
+        this.requestInterceptorCallbacks.splice(this.requestInterceptorCallbacks.indexOf(callback), 1);
       };
     }
     getMessageInterceptors(message) {
@@ -5564,7 +5521,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       });
     }
     getRequestInterceptors(request) {
-      return Array.from(this.requestInterceptorCallbacks).map((callback) => {
+      return this.requestInterceptorCallbacks.map((callback) => {
         return new RequestInterceptor(request, callback);
       });
     }
@@ -5964,8 +5921,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       this.promise = new Promise((resolve, reject) => {
         this.promiseResolution = { resolve, reject };
       });
-      this.promise.catch(() => {
-      });
+      this.promise._livewireAction = this;
     }
     cancel() {
       if (this.cancelled)
@@ -6182,7 +6138,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function interceptAction(callback) {
     actionInterceptors.push(callback);
     return () => {
-      arrayPull(actionInterceptors, callback);
+      actionInterceptors.splice(actionInterceptors.indexOf(callback), 1);
     };
   }
   function interceptMessage(callback) {
@@ -6194,7 +6150,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function interceptPartition(callback) {
     partitionInterceptors.push(callback);
     return () => {
-      arrayPull(partitionInterceptors, callback);
+      partitionInterceptors.splice(partitionInterceptors.indexOf(callback), 1);
     };
   }
   function interceptComponentAction(component, actionNameOrCallback, maybeCallback) {
@@ -6248,7 +6204,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     if (component.__isWireProxy)
       component = component.__instance;
     let action = constructAction(component, method, params, metadata);
-    Array.from(actionInterceptors).forEach((callback) => {
+    actionInterceptors.forEach((callback) => {
       callback({
         action,
         onSend: (cb) => action.onSendCallbacks.push(cb),
@@ -6296,7 +6252,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function sendMessages() {
     let requests = /* @__PURE__ */ new Set();
     messageBus.eachPendingMessage((message) => {
-      Array.from(partitionInterceptors).forEach((callback) => {
+      partitionInterceptors.forEach((callback) => {
         callback({
           message,
           compileRequest: (messages2) => {
@@ -7168,7 +7124,12 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       return;
     let contextualExpression = contextualizeExpression(expression, el, !isEvaluatingReactiveExpression());
     try {
-      return module_default.evaluateRaw(el, contextualExpression, options);
+      let result = module_default.evaluateRaw(el, contextualExpression, options);
+      if (result instanceof Promise && result._livewireAction) {
+        result.catch(() => {
+        });
+      }
+      return result;
     } catch (error2) {
       reportExpressionError(error2, expression, el);
     }
@@ -7259,9 +7220,9 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       get(target, property) {
         if (property === "__instance")
           return component;
-        if (Object.hasOwn(aliases, property)) {
+        if (property in aliases) {
           return getProperty(component, aliases[property]);
-        } else if (Object.hasOwn(properties, property)) {
+        } else if (property in properties) {
           return getProperty(component, property);
         } else if (property in state) {
           return state[property];
@@ -7353,7 +7314,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       }
     });
   });
-  wireProperty("$set", (component) => (property, value, live = true) => {
+  wireProperty("$set", (component) => async (property, value, live = true) => {
     dataSet(component.reactive, property, value);
     if (live) {
       component.queueUpdate(property, value);
@@ -7399,8 +7360,8 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     return interceptComponentRequest(component, actionNameOrCallback, maybeCallback);
   });
   wireProperty("$errors", (component) => getErrorsObject(component));
-  wireProperty("$call", (component) => (method, ...params) => {
-    return component.$wire[method](...params);
+  wireProperty("$call", (component) => async (method, ...params) => {
+    return await component.$wire[method](...params);
   });
   wireProperty("$island", (component) => (name, options = {}) => {
     setNextActionMetadata({ island: { name, mode: "morph", ...options } });
@@ -7548,13 +7509,13 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     mergeQueuedUpdates(diff2) {
       Object.entries(this.queuedUpdates).forEach(([updateKey, updateValue]) => {
         Object.entries(diff2).forEach(([diffKey, diffValue]) => {
-          if (diffKey === updateKey || diffKey.startsWith(updateKey + ".")) {
+          if (diffKey.startsWith(updateKey)) {
             delete diff2[diffKey];
           }
         });
         diff2[updateKey] = updateValue;
       });
-      this.queuedUpdates = {};
+      this.queuedUpdates = [];
       return diff2;
     }
     getUpdates() {
@@ -7696,7 +7657,10 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     addCleanup(cleanup) {
       this.cleanups.push(cleanup);
       return () => {
-        arrayPull(this.cleanups, cleanup);
+        let index2 = this.cleanups.indexOf(cleanup);
+        if (index2 === -1)
+          return;
+        this.cleanups.splice(index2, 1);
       };
     }
     cleanup() {
@@ -7712,7 +7676,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     if (!hasReachedBoundary)
       hasReachedBoundary = () => false;
     let current = el;
-    while (current && !hasReachedBoundary({ el: current })) {
+    while (current) {
       let sibling = current.previousSibling;
       let foundEndMarker = [];
       while (sibling) {
@@ -7732,6 +7696,9 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
         sibling = sibling.previousSibling;
       }
       current = current.parentElement;
+      if (current && hasReachedBoundary({ el: current })) {
+        break;
+      }
     }
     return null;
   }
@@ -10824,12 +10791,12 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     _onTapStart: function _onTapStart(evt) {
       if (!evt.cancelable)
         return;
-      var _this = this, el = this.el, options = this.options, preventOnFilter = options.preventOnFilter, type2 = evt.type, touch = evt.touches && evt.touches[0] || evt.pointerType && evt.pointerType === "touch" && evt, target = (touch || evt).target, originalTarget = evt.target.shadowRoot && (evt.path && evt.path[0] || evt.composedPath && evt.composedPath()[0]) || target, filter = options.filter;
+      var _this = this, el = this.el, options = this.options, preventOnFilter = options.preventOnFilter, type = evt.type, touch = evt.touches && evt.touches[0] || evt.pointerType && evt.pointerType === "touch" && evt, target = (touch || evt).target, originalTarget = evt.target.shadowRoot && (evt.path && evt.path[0] || evt.composedPath && evt.composedPath()[0]) || target, filter = options.filter;
       _saveInputCheckedState(el);
       if (dragEl) {
         return;
       }
-      if (/mousedown|pointerdown/.test(type2) && evt.button !== 0 || options.disabled) {
+      if (/mousedown|pointerdown/.test(type) && evt.button !== 0 || options.disabled) {
         return;
       }
       if (originalTarget.isContentEditable) {
@@ -12214,10 +12181,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
         evaluator(() => {
         }, { scope: { "$width": width, "$height": height } });
       };
-      if (modifiers.includes("viewport")) {
-        onViewportResize(evaluate3, cleanup);
-        return;
-      }
       let off2 = modifiers.includes("document") ? onDocumentResize(evaluate3) : onElResize(el, evaluate3);
       cleanup(() => off2());
     }));
@@ -12229,17 +12192,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     });
     observer2.observe(el);
     return () => observer2.disconnect();
-  }
-  function onViewportResize(callback, cleanup) {
-    let viewport = window.visualViewport;
-    if (!viewport) {
-      cleanup(onElResize(document.documentElement, callback));
-      return;
-    }
-    let evaluate3 = () => callback(viewport.width, viewport.height);
-    viewport.addEventListener("resize", evaluate3);
-    cleanup(() => viewport.removeEventListener("resize", evaluate3));
-    evaluate3();
   }
   var documentResizeObserver;
   var documentResizeObserverCallbacks = /* @__PURE__ */ new Set();
@@ -13610,7 +13562,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   };
   var snapshotCache = {
     currentKey: null,
-    currentDocumentId: Math.random(),
     currentUrl: null,
     keys: [],
     lookup: {},
@@ -13657,7 +13608,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     let html = document.documentElement.outerHTML;
     snapshotCache.replace(key, new Snapshot(url, html));
   }
-  function whenTheBackOrForwardButtonIsClicked(registerFallback, handleHtml, handleFragment) {
+  function whenTheBackOrForwardButtonIsClicked(registerFallback, handleHtml) {
     let fallback2;
     registerFallback((i) => fallback2 = i);
     window.addEventListener("popstate", (e) => {
@@ -13670,23 +13621,14 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
         return;
       if (!alpine.snapshotIdx)
         return;
-      if (alpine.documentId && alpine.documentId === snapshotCache.currentDocumentId) {
-        let snapshot = snapshotCache.has(alpine.snapshotIdx) && snapshotCache.retrieve(alpine.snapshotIdx);
-        handleFragment(new URL(window.location.href), snapshot?.html, snapshotCache.currentUrl, snapshotCache.currentKey);
-        snapshotCache.currentKey = alpine.snapshotIdx;
-        snapshotCache.currentUrl = new URL(window.location.href);
-        return;
-      }
       if (snapshotCache.has(alpine.snapshotIdx)) {
         let snapshot = snapshotCache.retrieve(alpine.snapshotIdx);
         handleHtml(snapshot.html, snapshot.url, snapshotCache.currentUrl, snapshotCache.currentKey);
         snapshotCache.currentKey = alpine.snapshotIdx;
         snapshotCache.currentUrl = snapshot.url;
-        snapshotCache.currentDocumentId = alpine.documentId ?? Math.random();
       } else {
         snapshotCache.currentKey = null;
         snapshotCache.currentUrl = null;
-        snapshotCache.currentDocumentId = alpine.documentId ?? Math.random();
         fallback2(alpine.url);
       }
     });
@@ -13694,15 +13636,13 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function updateUrlAndStoreLatestHtmlForFutureBackButtons(html, destination) {
     pushUrl(destination, html);
   }
-  function pushUrl(url, html, { sameDocument = false } = {}) {
-    updateUrl("pushState", url, html, { sameDocument });
+  function pushUrl(url, html) {
+    updateUrl("pushState", url, html);
   }
   function replaceUrl(url, html) {
     updateUrl("replaceState", url, html);
   }
-  function updateUrl(method, url, html, { sameDocument = false } = {}) {
-    if (method === "pushState" && !sameDocument)
-      snapshotCache.currentDocumentId = Math.random();
+  function updateUrl(method, url, html) {
     let key = url.toString() + "-" + Math.random();
     method === "pushState" ? snapshotCache.push(key, new Snapshot(url, html)) : snapshotCache.replace(key = snapshotCache.currentKey ?? key, new Snapshot(url, html));
     coordinator_default.addErrorHandler("navigate", (error2) => {
@@ -13712,7 +13652,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
         );
       }
     });
-    coordinator_default[method](url, { snapshotIdx: key, url: url.toString(), documentId: snapshotCache.currentDocumentId });
+    coordinator_default[method](url, { snapshotIdx: key, url: url.toString() });
     snapshotCache.currentKey = key;
     snapshotCache.currentUrl = url;
   }
@@ -13762,19 +13702,17 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       callback((whenReleased) => whenReleased());
     });
   }
-  function whenThisLinkIsHoveredOrFocusedFor(el, ms = 60, callback) {
-    for (let [enterEvent, leaveEvent] of [["mouseenter", "mouseleave"], ["focus", "blur"]]) {
-      el.addEventListener(enterEvent, (e) => {
-        let timeout = setTimeout(() => {
-          callback(e);
-        }, ms);
-        let handler4 = () => {
-          clearTimeout(timeout);
-          el.removeEventListener(leaveEvent, handler4);
-        };
-        el.addEventListener(leaveEvent, handler4);
-      });
-    }
+  function whenThisLinkIsHoveredFor(el, ms = 60, callback) {
+    el.addEventListener("mouseenter", (e) => {
+      let timeout = setTimeout(() => {
+        callback(e);
+      }, ms);
+      let handler4 = () => {
+        clearTimeout(timeout);
+        el.removeEventListener("mouseleave", handler4);
+      };
+      el.addEventListener("mouseleave", handler4);
+    });
   }
   function extractDestinationFromLink(linkEl) {
     return createUrlObjectFromString2(linkEl.getAttribute("href"));
@@ -13784,9 +13722,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   }
   function isSameOrigin(destination) {
     return !!destination && destination.origin === window.location.origin;
-  }
-  function isSamePageFragment(destination) {
-    return isSameOrigin(destination) && destination.pathname === window.location.pathname && destination.search === window.location.search && destination.href.includes("#");
   }
   function visitNatively(destination) {
     window.location.href = destination.href;
@@ -13896,23 +13831,18 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     document.body.setAttribute("data-scroll-x", document.body.scrollLeft);
     document.body.setAttribute("data-scroll-y", document.body.scrollTop);
     document.querySelectorAll(["[x-navigate\\:scroll]", "[wire\\:navigate\\:scroll]"]).forEach((el) => {
-      if (!el.hasAttribute("data-scroll-id"))
-        el.setAttribute("data-scroll-id", Math.random());
       el.setAttribute("data-scroll-x", el.scrollLeft);
       el.setAttribute("data-scroll-y", el.scrollTop);
     });
   }
-  function restoreScrollPositionOrScrollToTop({ scrollToFragment = false, snapshotHtml = null } = {}) {
-    let savedElements = snapshotHtml ? new DOMParser().parseFromString(snapshotHtml, "text/html").querySelectorAll("[data-scroll-id]") : [];
-    let savedScroll = new Map(Array.from(savedElements, (el) => [el.getAttribute("data-scroll-id"), el]));
+  function restoreScrollPositionOrScrollToTop() {
     let scroll = (el) => {
-      let source = savedScroll.get(el.getAttribute("data-scroll-id")) || el;
-      if (!source.hasAttribute("data-scroll-x")) {
+      if (!el.hasAttribute("data-scroll-x")) {
         window.scrollTo({ top: 0, left: 0, behavior: "instant" });
       } else {
         el.scrollTo({
-          top: Number(source.getAttribute("data-scroll-y")),
-          left: Number(source.getAttribute("data-scroll-x")),
+          top: Number(el.getAttribute("data-scroll-y")),
+          left: Number(el.getAttribute("data-scroll-x")),
           behavior: "instant"
         });
         el.removeAttribute("data-scroll-x");
@@ -13921,29 +13851,10 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     };
     queueMicrotask(() => {
       queueMicrotask(() => {
-        let shouldScrollToFragment = !document.body.hasAttribute("data-scroll-x");
         scroll(document.body);
         document.querySelectorAll(["[x-navigate\\:scroll]", "[wire\\:navigate\\:scroll]"]).forEach(scroll);
-        if (scrollToFragment && !window.location.hash) {
-          window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-        } else if (shouldScrollToFragment || scrollToFragment) {
-          getFragmentTarget()?.scrollIntoView({ behavior: "instant" });
-        }
       });
     });
-  }
-  function getFragmentTarget() {
-    let fragment = window.location.hash.substring(1);
-    if (!fragment)
-      return;
-    let target = document.getElementById(fragment);
-    if (target)
-      return target;
-    try {
-      fragment = decodeURIComponent(fragment);
-    } catch (e) {
-    }
-    return document.getElementById(fragment) || Array.from(document.getElementsByName(fragment)).find((el) => el.tagName === "A");
   }
 
   // js/plugins/navigate/persist.js
@@ -14015,10 +13926,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
 
     #nprogress {
       pointer-events: none;
-
-      /* NProgress fades out by setting opacity here, which creates a stacking context... */
-      position: relative;
-      z-index: 1031;
     }
 
     #nprogress .bar {
@@ -14139,203 +14046,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   }
   function isPopoverSupported() {
     return typeof document.createElement("div").showPopover === "function";
-  }
-
-  // js/directives/wire-transition.js
-  var defaultName = "match-element";
-  var assignedTransitionNames = /* @__PURE__ */ new WeakSet();
-  globalDirective("transition", ({ el, directive: directive3, cleanup }) => {
-  });
-  function setTransitionNames(root, options = {}) {
-    let attribute2 = options.attribute ?? "wire:transition";
-    let hasUsedDefaultName = false;
-    elementsForAttribute(root, attribute2, options.includeRoot).forEach((el) => {
-      if (el.style.viewTransitionName)
-        return;
-      let name = el.getAttribute(attribute2);
-      if (!name && options.defaultName) {
-        if (hasUsedDefaultName) {
-          console.warn(`Livewire: Only one unnamed [${attribute2}] element can be transitioned per page. Give additional elements unique names.`);
-          return;
-        }
-        name = options.defaultName;
-        hasUsedDefaultName = true;
-      }
-      if (!name && options.type)
-        return;
-      el.style.viewTransitionName = name || defaultName;
-      assignedTransitionNames.add(el);
-    });
-  }
-  function clearTransitionNames(root, options = {}) {
-    let attribute2 = options.attribute ?? "wire:transition";
-    elementsForAttribute(root, attribute2, options.includeRoot).forEach((el) => {
-      if (!assignedTransitionNames.has(el))
-        return;
-      el.style.viewTransitionName = "";
-      assignedTransitionNames.delete(el);
-    });
-  }
-  function selectorForAttribute(attribute2) {
-    return `[${attribute2.replace(/[:.]/g, "\\$&")}]`;
-  }
-  function elementsForAttribute(root, attribute2, includeRoot = false) {
-    let selector = selectorForAttribute(attribute2);
-    let elements = Array.from(root.querySelectorAll(selector));
-    if (includeRoot && root.matches?.(selector))
-      elements.unshift(root);
-    return elements;
-  }
-  function startViewTransition(update, options = {}) {
-    let transitionConfig = { update };
-    if (options.type)
-      transitionConfig.types = [options.type];
-    try {
-      return document.startViewTransition(transitionConfig);
-    } catch (e) {
-      return document.startViewTransition(update);
-    }
-  }
-  function skipTransitionWhenTopLayerOpens(transition2) {
-    transition2.ready.catch(() => {
-    });
-    let onBeforeToggle = (event) => {
-      if (event.newState === "open" && event.target.matches?.("dialog, [popover]")) {
-        transition2.skipTransition();
-      }
-    };
-    document.addEventListener("beforetoggle", onBeforeToggle, true);
-    let observer2 = new MutationObserver(() => {
-      if (document.querySelector("dialog:modal")) {
-        transition2.skipTransition();
-        observer2.disconnect();
-      }
-    });
-    observer2.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["open"],
-      subtree: true
-    });
-    transition2.finished.finally(() => {
-      observer2.disconnect();
-      document.removeEventListener("beforetoggle", onBeforeToggle, true);
-    }).catch(() => {
-    });
-  }
-  async function transitionDomMutation(fromEl, toEl, callback, options = {}) {
-    if (options.skip)
-      return callback();
-    if (!fromEl.querySelector("[wire\\:transition]") && !toEl.querySelector("[wire\\:transition]"))
-      return callback();
-    if (typeof document.startViewTransition !== "function") {
-      return callback();
-    }
-    if (document.querySelector("dialog:modal"))
-      return callback();
-    for (let popover of document.querySelectorAll(":popover-open")) {
-      for (let el of popover.querySelectorAll("*")) {
-        if (el.checkVisibility())
-          return callback();
-      }
-    }
-    setTransitionNames(fromEl, options);
-    let style = document.createElement("style");
-    style.textContent = `
-        @media (prefers-reduced-motion: reduce) {
-            ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
-                animation: none !important;
-            }
-        }
-
-        ::view-transition-old(root) {
-            animation: none !important;
-            opacity: 0 !important;
-        }
-
-        ::view-transition-new(root) {
-            animation: none !important;
-            opacity: 1 !important;
-        }
-    `;
-    document.head.appendChild(style);
-    let update = () => {
-      callback();
-      setTransitionNames(fromEl, options);
-    };
-    let cleanup = () => {
-      style.remove();
-      clearTransitionNames(fromEl);
-    };
-    let transition2 = startViewTransition(update, { type: options.type });
-    skipTransitionWhenTopLayerOpens(transition2);
-    transition2.finished.finally(cleanup).catch(() => {
-    });
-    await transition2.updateCallbackDone;
-  }
-
-  // js/plugins/navigate/transition.js
-  var type = "navigate";
-  var attribute = "wire:transition.navigate";
-  var navigateTransitionSelector = "[wire\\:transition\\.navigate]";
-  var defaultName2 = "livewire-navigate";
-  function transitionPageSwap(html, update) {
-    let newDocument = new DOMParser().parseFromString(html, "text/html");
-    let currentDocumentTransitions = findNavigateTransitions(document);
-    let newDocumentTransitions = findNavigateTransitions(newDocument);
-    if (!currentDocumentTransitions.length && !newDocumentTransitions.length)
-      return update();
-    if (typeof document.startViewTransition !== "function")
-      return update();
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return update();
-    if (document.querySelector("dialog:modal, :popover-open"))
-      return update();
-    let useRootTransition = document.documentElement.matches(navigateTransitionSelector) || newDocument.documentElement.matches(navigateTransitionSelector);
-    let style = useRootTransition ? null : disableRootTransition();
-    setNavigateTransitionNames(document.body);
-    let updateAndNameNewPage = () => {
-      update();
-      setNavigateTransitionNames(document.body);
-    };
-    let viewTransition = startViewTransition(updateAndNameNewPage, { type });
-    skipTransitionWhenTopLayerOpens(viewTransition);
-    viewTransition.finished.finally(() => {
-      style?.remove();
-      clearTransitionNames(document.body, { attribute, includeRoot: true });
-    }).catch(() => {
-    });
-  }
-  function findNavigateTransitions(subject) {
-    let root = subject.documentElement;
-    let elements = Array.from(root.querySelectorAll(navigateTransitionSelector));
-    if (root.matches(navigateTransitionSelector))
-      elements.unshift(root);
-    return elements;
-  }
-  function setNavigateTransitionNames(root) {
-    setTransitionNames(root, {
-      type,
-      attribute,
-      defaultName: defaultName2,
-      includeRoot: true
-    });
-  }
-  function disableRootTransition() {
-    let style = document.createElement("style");
-    style.setAttribute("data-livewire-navigate-transition", "");
-    style.textContent = `
-        ::view-transition-old(root) {
-            animation: none !important;
-            opacity: 0 !important;
-        }
-
-        ::view-transition-new(root) {
-            animation: none !important;
-            opacity: 1 !important;
-        }
-    `;
-    document.head.appendChild(style);
-    return style;
   }
 
   // js/plugins/navigate/page.js
@@ -14642,9 +14352,9 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     Alpine3.directive("navigate", (el, { modifiers }) => {
       let shouldPrefetchOnHover = modifiers.includes("hover");
       let preserveScroll = modifiers.includes("preserve-scroll");
-      shouldPrefetchOnHover && whenThisLinkIsHoveredOrFocusedFor(el, 60, () => {
+      shouldPrefetchOnHover && whenThisLinkIsHoveredFor(el, 60, () => {
         let destination = extractDestinationFromLink(el);
-        if (linkShouldBeHandledNatively(el, destination) || isSamePageFragment(destination))
+        if (linkShouldBeHandledNatively(el, destination))
           return;
         prefetchHtml(destination, (html, finalDestination) => {
           storeThePrefetchedHtmlForWhenALinkIsClicked(html, destination, finalDestination);
@@ -14654,12 +14364,11 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       });
       whenThisLinkIsPressed(el, (whenItIsReleased) => {
         let destination = extractDestinationFromLink(el);
-        if (!isSamePageFragment(destination))
-          prefetchHtml(destination, (html, finalDestination) => {
-            storeThePrefetchedHtmlForWhenALinkIsClicked(html, destination, finalDestination);
-          }, () => {
-            showProgressBar && finishAndHideProgressBar();
-          });
+        prefetchHtml(destination, (html, finalDestination) => {
+          storeThePrefetchedHtmlForWhenALinkIsClicked(html, destination, finalDestination);
+        }, () => {
+          showProgressBar && finishAndHideProgressBar();
+        });
         whenItIsReleased(() => {
           let prevented = fireEventForOtherLibrariesToHookInto("alpine:navigate", {
             url: destination,
@@ -14674,18 +14383,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     });
     function navigateTo(destination, { preserveScroll = false, shouldPushToHistoryState = true }) {
       let navigation = startNavigation();
-      if (shouldPushToHistoryState && isSamePageFragment(destination)) {
-        navigation.ready();
-        storeScrollInformationInHtmlBeforeNavigatingAway();
-        updateCurrentPageHtmlInHistoryStateForLaterBackButtonClicks();
-        if (destination.href !== window.location.href) {
-          pushUrl(destination, document.documentElement.outerHTML, { sameDocument: true });
-        }
-        restoreScrollPositionOrScrollToTop({ scrollToFragment: !preserveScroll });
-        fireEventForOtherLibrariesToHookInto("alpine:navigated");
-        navigation.finish();
-        return;
-      }
       showProgressBar && showAndStartProgressBar();
       fetchHtmlOrUsePrefetchedHtml(destination, (html, finalDestination) => {
         if (!isSameOrigin(finalDestination)) {
@@ -14702,32 +14399,30 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
         cleanupAlpineElementsOnThePageThatArentInsideAPersistedElement();
         shouldPushToHistoryState && updateCurrentPageHtmlInHistoryStateForLaterBackButtonClicks();
         preventAlpineFromPickingUpDomChanges(Alpine3, (andAfterAllThis) => {
-          transitionPageSwap(html, () => {
-            enablePersist && storePersistantElementsForLater((persistedEl) => {
-              packUpPersistedTeleports(persistedEl);
-              packUpPersistedPopovers(persistedEl);
+          enablePersist && storePersistantElementsForLater((persistedEl) => {
+            packUpPersistedTeleports(persistedEl);
+            packUpPersistedPopovers(persistedEl);
+          });
+          if (shouldPushToHistoryState) {
+            updateUrlAndStoreLatestHtmlForFutureBackButtons(html, finalDestination);
+          } else {
+            replaceUrl(finalDestination, html);
+          }
+          swapCurrentPageWithNewHtml(html, (afterNewScriptsAreDoneLoading) => {
+            removeAnyLeftOverStaleTeleportTargets(document.body);
+            enablePersist && putPersistantElementsBack((persistedEl, newStub) => {
+              unPackPersistedTeleports(persistedEl);
+              unPackPersistedPopovers(persistedEl);
             });
-            if (shouldPushToHistoryState) {
-              updateUrlAndStoreLatestHtmlForFutureBackButtons(html, finalDestination);
-            } else {
-              replaceUrl(finalDestination, html);
-            }
-            swapCurrentPageWithNewHtml(html, (afterNewScriptsAreDoneLoading) => {
-              removeAnyLeftOverStaleTeleportTargets(document.body);
-              enablePersist && putPersistantElementsBack((persistedEl, newStub) => {
-                unPackPersistedTeleports(persistedEl);
-                unPackPersistedPopovers(persistedEl);
-              });
-              !preserveScroll && restoreScrollPositionOrScrollToTop();
-              swapCallbacks.forEach((callback) => callback());
-              afterNewScriptsAreDoneLoading(() => {
-                andAfterAllThis(() => {
-                  nowInitializeAlpineOnTheNewPage(Alpine3);
-                  autofocusElementsWithTheAutofocusAttribute();
-                  fireEventForOtherLibrariesToHookInto("alpine:navigated");
-                  navigation.finish();
-                  showProgressBar && finishAndHideProgressBar();
-                });
+            !preserveScroll && restoreScrollPositionOrScrollToTop();
+            swapCallbacks.forEach((callback) => callback());
+            afterNewScriptsAreDoneLoading(() => {
+              andAfterAllThis(() => {
+                nowInitializeAlpineOnTheNewPage(Alpine3);
+                autofocusElementsWithTheAutofocusAttribute();
+                fireEventForOtherLibrariesToHookInto("alpine:navigated");
+                navigation.finish();
+                showProgressBar && finishAndHideProgressBar();
               });
             });
           });
@@ -14775,42 +14470,27 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
         cleanupAlpineElementsOnThePageThatArentInsideAPersistedElement();
         updateCurrentPageHtmlInSnapshotCacheForLaterBackButtonClicks(currentPageKey, currentPageUrl);
         preventAlpineFromPickingUpDomChanges(Alpine3, (andAfterAllThis) => {
-          transitionPageSwap(html, () => {
-            enablePersist && storePersistantElementsForLater((persistedEl) => {
-              packUpPersistedTeleports(persistedEl);
-              packUpPersistedPopovers(persistedEl);
+          enablePersist && storePersistantElementsForLater((persistedEl) => {
+            packUpPersistedTeleports(persistedEl);
+            packUpPersistedPopovers(persistedEl);
+          });
+          swapCurrentPageWithNewHtml(html, () => {
+            removeAnyLeftOverStaleProgressBars();
+            removeAnyLeftOverStaleTeleportTargets(document.body);
+            enablePersist && putPersistantElementsBack((persistedEl, newStub) => {
+              unPackPersistedTeleports(persistedEl);
+              unPackPersistedPopovers(persistedEl);
             });
-            swapCurrentPageWithNewHtml(html, () => {
-              removeAnyLeftOverStaleProgressBars();
-              removeAnyLeftOverStaleTeleportTargets(document.body);
-              enablePersist && putPersistantElementsBack((persistedEl, newStub) => {
-                unPackPersistedTeleports(persistedEl);
-                unPackPersistedPopovers(persistedEl);
-              });
-              restoreScrollPositionOrScrollToTop();
-              swapCallbacks.forEach((callback) => callback());
-              andAfterAllThis(() => {
-                nowInitializeAlpineOnTheNewPage(Alpine3);
-                autofocusElementsWithTheAutofocusAttribute();
-                fireEventForOtherLibrariesToHookInto("alpine:navigated");
-                navigation.finish();
-              });
+            restoreScrollPositionOrScrollToTop();
+            swapCallbacks.forEach((callback) => callback());
+            andAfterAllThis(() => {
+              nowInitializeAlpineOnTheNewPage(Alpine3);
+              autofocusElementsWithTheAutofocusAttribute();
+              fireEventForOtherLibrariesToHookInto("alpine:navigated");
+              navigation.finish();
             });
           });
         });
-      },
-      (destination, snapshotHtml, currentPageUrl, currentPageKey) => {
-        let prevented = fireEventForOtherLibrariesToHookInto("alpine:navigate", {
-          url: destination,
-          history: true,
-          cached: true
-        });
-        if (prevented)
-          return;
-        storeScrollInformationInHtmlBeforeNavigatingAway();
-        updateCurrentPageHtmlInSnapshotCacheForLaterBackButtonClicks(currentPageKey, currentPageUrl);
-        restoreScrollPositionOrScrollToTop({ snapshotHtml });
-        fireEventForOtherLibrariesToHookInto("alpine:navigated");
       }
     );
     setTimeout(() => {
@@ -15633,17 +15313,17 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     module_default.plugin(module_default10);
     module_default.addRootSelector(() => "[wire\\:id]");
     module_default.onAttributesAdded((el, attributes) => {
-      if (!Array.from(attributes).some((attribute2) => matchesForLivewireDirective(attribute2.name)))
+      if (!Array.from(attributes).some((attribute) => matchesForLivewireDirective(attribute.name)))
         return;
       if (!el._x_marker)
         return;
       let component = findComponentByEl(el, false);
       if (!component)
         return;
-      attributes.forEach((attribute2) => {
-        if (!matchesForLivewireDirective(attribute2.name))
+      attributes.forEach((attribute) => {
+        if (!matchesForLivewireDirective(attribute.name))
           return;
-        let directive3 = extractDirective(el, attribute2.name);
+        let directive3 = extractDirective(el, attribute.name);
         trigger2("directive.init", { el, component, directive: directive3, cleanup: (callback) => {
           module_default.onAttributeRemoved(el, directive3.raw, callback);
         } });
@@ -15652,7 +15332,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     module_default.interceptInit(
       module_default.skipDuringClone(
         (el) => {
-          if (!Array.from(el.attributes).some((attribute2) => matchesForLivewireDirective(attribute2.name)))
+          if (!Array.from(el.attributes).some((attribute) => matchesForLivewireDirective(attribute.name)))
             return;
           if (el.hasAttribute("wire:id") && !el.__livewire && !hasComponent(el.getAttribute("wire:id"))) {
             let component2 = initComponent(el);
@@ -15679,7 +15359,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
           }
         },
         (el) => {
-          if (!Array.from(el.attributes).some((attribute2) => matchesForLivewireDirective(attribute2.name)))
+          if (!Array.from(el.attributes).some((attribute) => matchesForLivewireDirective(attribute.name)))
             return;
           let directives2 = Array.from(el.getAttributeNames()).filter((name) => matchesForLivewireDirective(name)).map((name) => extractDirective(el, name));
           directives2.forEach((directive3) => {
@@ -15874,6 +15554,114 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     }
   }
 
+  // js/directives/wire-transition.js
+  var defaultName = "match-element";
+  globalDirective("transition", ({ el, directive: directive3, cleanup }) => {
+  });
+  function setTransitionNames(root, options = {}) {
+    root.querySelectorAll("[wire\\:transition]").forEach((el) => {
+      if (el.style.viewTransitionName)
+        return;
+      let name = el.getAttribute("wire:transition");
+      if (!name && options.type)
+        return;
+      el.style.viewTransitionName = name || defaultName;
+    });
+  }
+  function clearTransitionNames(root) {
+    root.querySelectorAll("[wire\\:transition]").forEach((el) => {
+      el.style.viewTransitionName = "";
+    });
+  }
+  async function transitionDomMutation(fromEl, toEl, callback, options = {}) {
+    if (options.skip)
+      return callback();
+    if (!fromEl.querySelector("[wire\\:transition]") && !toEl.querySelector("[wire\\:transition]"))
+      return callback();
+    if (typeof document.startViewTransition !== "function") {
+      return callback();
+    }
+    if (document.querySelector("dialog:modal"))
+      return callback();
+    for (let popover of document.querySelectorAll(":popover-open")) {
+      for (let el of popover.querySelectorAll("*")) {
+        if (el.checkVisibility())
+          return callback();
+      }
+    }
+    setTransitionNames(fromEl, options);
+    let style = document.createElement("style");
+    style.textContent = `
+        @media (prefers-reduced-motion: reduce) {
+            ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+                animation: none !important;
+            }
+        }
+
+        ::view-transition-old(root) {
+            animation: none !important;
+            opacity: 0 !important;
+        }
+
+        ::view-transition-new(root) {
+            animation: none !important;
+            opacity: 1 !important;
+        }
+    `;
+    document.head.appendChild(style);
+    let update = () => {
+      callback();
+      setTransitionNames(fromEl, options);
+    };
+    let transitionConfig = { update };
+    if (options.type) {
+      transitionConfig.types = [options.type];
+    }
+    let cleanup = () => {
+      style.remove();
+      clearTransitionNames(fromEl);
+    };
+    let skipOnTopLayer = (transition2) => {
+      transition2.ready.catch(() => {
+      });
+      let onBeforeToggle = (event) => {
+        if (event.newState === "open" && event.target.matches?.("dialog, [popover]")) {
+          transition2.skipTransition();
+        }
+      };
+      document.addEventListener("beforetoggle", onBeforeToggle, true);
+      let observer2 = new MutationObserver(() => {
+        if (document.querySelector("dialog:modal")) {
+          transition2.skipTransition();
+          observer2.disconnect();
+        }
+      });
+      observer2.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["open"],
+        subtree: true
+      });
+      transition2.finished.finally(() => {
+        observer2.disconnect();
+        document.removeEventListener("beforetoggle", onBeforeToggle, true);
+      }).catch(() => {
+      });
+    };
+    try {
+      let transition2 = document.startViewTransition(transitionConfig);
+      skipOnTopLayer(transition2);
+      transition2.finished.finally(cleanup).catch(() => {
+      });
+      await transition2.updateCallbackDone;
+    } catch (e) {
+      let transition2 = document.startViewTransition(update);
+      skipOnTopLayer(transition2);
+      transition2.finished.finally(cleanup).catch(() => {
+      });
+      await transition2.updateCallbackDone;
+    }
+  }
+
   // js/morph.js
   async function morph2(component, el, html) {
     let wrapperTag = getTagName(el.parentElement);
@@ -16063,8 +15851,8 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   });
   interceptMessage(({ message, onSuccess, onStream }) => {
     onStream(async ({ json }) => {
-      let { type: type2, islandFragment } = json;
-      if (type2 !== "island")
+      let { type, islandFragment } = json;
+      if (type !== "island")
         return;
       await renderIsland(message.component, islandFragment);
     });
@@ -16082,17 +15870,16 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   });
   function closestIsland(el) {
     return closestFragment(el, {
-      isMatch: ({ type: type2 }) => {
-        return type2 === "island";
-      },
-      hasReachedBoundary: ({ el: el2 }) => el2.hasAttribute("wire:id")
+      isMatch: ({ type }) => {
+        return type === "island";
+      }
     });
   }
   async function renderIsland(component, islandHtml) {
     let metadata = extractFragmentMetadataFromHtml(islandHtml);
     let fragment = findFragment(component.el, {
-      isMatch: ({ type: type2, token }) => {
-        return type2 === metadata.type && token === metadata.token;
+      isMatch: ({ type, token }) => {
+        return type === metadata.type && token === metadata.token;
       }
     });
     if (!fragment)
@@ -16414,12 +16201,12 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   // js/features/supportStreaming.js
   interceptMessage(({ message, onStream }) => {
     onStream(({ json }) => {
-      let { id, type: type2, name, el, ref, content, mode } = json;
-      if (type2 === "island")
+      let { id, type, name, el, ref, content, mode } = json;
+      if (type === "island")
         return;
       let component = findComponent(id);
       let targetEl = null;
-      if (type2 === "directive") {
+      if (type === "directive") {
         const replaceEl = component.el.querySelector(`[wire\\:stream\\.replace="${name}"]`);
         if (replaceEl) {
           targetEl = replaceEl;
@@ -16427,9 +16214,9 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
         } else {
           targetEl = component.el.querySelector(`[wire\\:stream="${name}"]`);
         }
-      } else if (type2 === "ref") {
+      } else if (type === "ref") {
         targetEl = findRefEl(component, ref);
-      } else if (type2 === "element") {
+      } else if (type === "element") {
         targetEl = component.el.querySelector(el);
       }
       if (!targetEl)
@@ -16724,22 +16511,22 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
         return;
       } else if (el.attributes[i].name.startsWith("wire:sort")) {
         let directive3 = extractDirective(el, el.attributes[i].name);
-        let attribute2 = directive3.rawName.replace("wire:", "x-");
+        let attribute = directive3.rawName.replace("wire:", "x-");
         if (directive3.modifiers.includes("async")) {
-          attribute2 = attribute2.replace(".async", "");
+          attribute = attribute.replace(".async", "");
         }
         if (directive3.modifiers.includes("renderless")) {
-          attribute2 = attribute2.replace(".renderless", "");
+          attribute = attribute.replace(".renderless", "");
         }
         if (directive3.modifiers.includes("prepend")) {
-          attribute2 = attribute2.replace(".prepend", "");
+          attribute = attribute.replace(".prepend", "");
         }
         if (directive3.modifiers.includes("append")) {
-          attribute2 = attribute2.replace(".append", "");
+          attribute = attribute.replace(".append", "");
         }
         let expression = directive3.expression;
         module_default.bind(el, {
-          [attribute2]() {
+          [attribute]() {
             setNextActionOrigin({ el, directive: directive3 });
             let sortableChildren = Array.from(el.children).filter(
               (child) => child.hasAttribute("x-sort:item") || child.hasAttribute("wire:sort:item")
@@ -16816,24 +16603,24 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       return;
     if (customDirectiveHasBeenRegistered(directive3.value))
       return;
-    let attribute2 = directive3.rawName.replace("wire:", "x-on:");
+    let attribute = directive3.rawName.replace("wire:", "x-on:");
     if (directive3.value === "submit" && !directive3.modifiers.includes("prevent")) {
-      attribute2 = attribute2 + ".prevent";
+      attribute = attribute + ".prevent";
     }
     if (directive3.modifiers.includes("async")) {
-      attribute2 = attribute2.replace(".async", "");
+      attribute = attribute.replace(".async", "");
     }
     if (directive3.modifiers.includes("renderless")) {
-      attribute2 = attribute2.replace(".renderless", "");
+      attribute = attribute.replace(".renderless", "");
     }
     if (directive3.modifiers.includes("prepend")) {
-      attribute2 = attribute2.replace(".prepend", "");
+      attribute = attribute.replace(".prepend", "");
     }
     if (directive3.modifiers.includes("append")) {
-      attribute2 = attribute2.replace(".append", "");
+      attribute = attribute.replace(".append", "");
     }
     let cleanupBinding = module_default.bind(el, {
-      [attribute2](e) {
+      [attribute](e) {
         directive3.eventContext = e;
         directive3.wire = component.$wire;
         let execute = () => {
@@ -16930,9 +16717,9 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
             el.classList.toggle(className, wasPresent);
           });
         } else if (directive3.modifiers.includes("attr")) {
-          let attribute2 = directive3.expression;
-          let value = el.getAttribute(attribute2);
-          restoreLoadingState = value === null ? () => el.removeAttribute(attribute2) : () => el.setAttribute(attribute2, value);
+          let attribute = directive3.expression;
+          let value = el.getAttribute(attribute);
+          restoreLoadingState = value === null ? () => el.removeAttribute(attribute) : () => el.setAttribute(attribute, value);
         }
         delay3(() => toggleBooleanStateDirective(el, directive3, true));
       }
