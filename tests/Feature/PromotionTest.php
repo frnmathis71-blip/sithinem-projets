@@ -2,6 +2,7 @@
 
 use App\Models\Category;
 use App\Models\MenuRule;
+use App\Models\Offer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Promotion;
@@ -212,4 +213,25 @@ test('customers cannot manage promotional offers', function () {
     $this->actingAs(User::factory()->create())->get(route('admin.promotions.create'))->assertForbidden();
     $this->post(route('admin.promotions.save'), ['name' => 'X', 'type' => 'order', 'value_type' => 'percent', 'value' => '50', 'active' => 1])->assertForbidden();
     expect(Promotion::count())->toBe(0);
+});
+
+test('the offers tab and links are hidden while there is no offer to show', function () {
+    $tab = '>Offres</a>';
+    $link = '>Les offres</a>';
+    $this->get('/menu')->assertOk()->assertDontSee($tab, false)->assertDontSee($link, false);
+
+    promo(['name' => 'Fin de saison', 'ends_on' => '2026-09-17']);
+    $this->get('/menu')->assertDontSee($tab, false);
+
+    $promotion = promo(['name' => '10 % sur tout']);
+    $this->get('/menu')->assertSee($tab, false)->assertSee($link, false);
+
+    $promotion->update(['active' => false]);
+    $this->get('/menu')->assertDontSee($tab, false);
+
+    $offer = Offer::create(['name' => 'Duo', 'price' => 1500, 'available' => true, 'starts_at' => now()->addDay()]);
+    $this->get('/menu')->assertDontSee($tab, false);
+
+    $offer->update(['starts_at' => now()->subDay()]);
+    $this->get('/menu')->assertSee($tab, false)->assertSee($link, false);
 });

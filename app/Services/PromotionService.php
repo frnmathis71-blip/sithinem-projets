@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Category;
+use App\Models\Offer;
 use App\Models\Product;
 use App\Models\Promotion;
 use Carbon\CarbonImmutable;
@@ -28,6 +29,8 @@ class PromotionService
     /** @var array<int, string>|null */
     private ?array $categoryNames = null;
 
+    private ?bool $hasCurrentOffers = null;
+
     /** @return Collection<int, Promotion> */
     public function all(): Collection
     {
@@ -38,9 +41,21 @@ class PromotionService
     {
         $this->promotions = null;
         $this->categoryNames = null;
+        $this->hasCurrentOffers = null;
     }
 
     /** The calendar day of the pickup in the restaurant's time zone, today when not chosen yet. */
+    /**
+     * Whether the "Offres" page has something to show (a grouped offer on sale or a current promotion):
+     * otherwise its tab and links are hidden. Read once per request.
+     */
+    public function hasCurrentOffers(): bool
+    {
+        return $this->hasCurrentOffers ??= $this->all()->contains(fn (Promotion $promotion) => $promotion->current($this->day()))
+            || Offer::query()->where('available', true)->where('starts_at', '<=', now())
+                ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()))->exists();
+    }
+
     public function day(?CarbonInterface $pickup = null): CarbonImmutable
     {
         return CarbonImmutable::instance($pickup ?? CarbonImmutable::now())->timezone('Europe/Paris')->startOfDay();
