@@ -94,6 +94,10 @@ new #[Title('Security settings')] class extends Component {
         Auth::user()->update([
             'password' => $validated['password'],
         ]);
+        // Other browser sessions are signed out by AuthenticateSession; the Windows workstations here.
+        Auth::user()->revokeDesktopTokens();
+        // Keep this session signed in: it now carries the new password's fingerprint.
+        session()->put('password_hash_'.Auth::getDefaultDriver(), Auth::guard('web')->hashPasswordForCookie(Auth::user()->getAuthPassword()));
 
         $this->reset('current_password', 'password', 'password_confirmation');
 

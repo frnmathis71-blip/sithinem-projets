@@ -13,7 +13,8 @@ class MakeRestaurantAdmin extends Command
 
     public function handle(): int
     {
-        $user = User::query()->where('email', User::normalizeEmail((string) $this->argument('email')))->first();
+        $email = $this->argument('email');
+        $user = User::query()->where('email', User::normalizeEmail(is_string($email) ? $email : ''))->first();
         if (! $user) {
             $this->error('Créez d’abord un compte depuis la page d’inscription.');
 
