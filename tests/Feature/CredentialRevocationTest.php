@@ -81,6 +81,12 @@ test('password reset links use APP_URL, not a forged Host header', function () {
     (new AppServiceProvider(app()))->boot();
     $user = User::factory()->create();
 
+    // With HTTPS enforced, a foreign host never reaches the application: it is sent to APP_URL.
+    $this->withServerVariables(['HTTPS' => 'on', 'HTTP_HOST' => 'attaquant.example'])
+        ->post('https://attaquant.example/forgot-password', ['email' => $user->email])->assertStatus(308)->assertRedirect('https://sithinem.test/forgot-password');
+    Notification::assertNothingSent();
+
+    config(['site.force_https' => false]);
     $this->withServerVariables(['HTTPS' => 'on', 'HTTP_HOST' => 'attaquant.example'])
         ->post('https://attaquant.example/forgot-password', ['email' => $user->email]);
 

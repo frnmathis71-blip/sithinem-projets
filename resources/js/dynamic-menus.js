@@ -7,7 +7,11 @@ const selection = document.querySelector('[data-formula-selection]');
 if (selection) {
     const options = JSON.parse(selection.querySelector('[data-formula-options]').textContent);
     const choices = [...selection.querySelectorAll('[data-formula-choice]')];
-    const screens = [...selection.querySelectorAll('[data-formula-step]')];
+    const allScreens = [...selection.querySelectorAll('[data-formula-step]')];
+    // A dish without any compatible side (its starch already in the bowl) skips the side screen.
+    const chosenMain = () => options.find(p => p.id === Number(selected('main')?.value));
+    let screens = allScreens;
+    const activeScreens = () => allScreens.filter(screen => screen.dataset.formulaStep !== 'side' || !chosenMain() || chosenMain().side_ids.length > 0);
     const surface = selection.querySelector('[data-story-surface]');
     const previous = selection.querySelector('[data-story-previous]');
     const next = selection.querySelector('[data-story-next]');
@@ -23,17 +27,20 @@ if (selection) {
         if (reducedMotion.matches) stepAnimation?.cancel();
     });
     const update = () => {
+        screens = activeScreens();
+        index = Math.min(index, screens.length - 1);
         if (screens.some(screen => screen.dataset.formulaStep === 'main')) {
-            const main = options.find(p => p.id === Number(selected('main')?.value));
+            const main = chosenMain();
             choices.filter(choice => choice.dataset.formulaChoice === 'side').forEach(choice => {
                 choice.disabled = !main?.side_ids.includes(Number(choice.value));
                 choice.closest('[data-product-card]').hidden = true;
                 if (choice.disabled) choice.checked = false;
             });
         }
-        screens.forEach((screen, step) => {
-            screen.hidden = step !== index;
-            screen.querySelectorAll('input[type="radio"]').forEach(input => { input.required = step === index && !input.disabled; });
+        allScreens.forEach(screen => {
+            const shown = screen === screens[index];
+            screen.hidden = !shown;
+            screen.querySelectorAll('input[type="radio"]').forEach(input => { input.required = shown && !input.disabled; });
             screen.querySelector('[data-story-empty]').hidden = [...screen.querySelectorAll('input[type="radio"]')].some(input => !input.disabled);
         });
         selection.querySelectorAll('[data-product-group]').forEach(group => {

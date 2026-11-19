@@ -57,7 +57,7 @@ class DynamicMenuService
     {
         $data = $this->decode($key);
         $selections = $data['selections'];
-        if ($quantity < 1 || $quantity > 50 || $selections === [] || (isset($selections['main']) !== isset($selections['side'])) || (isset($selections['main']) && isset($selections['chef_main']))) {
+        if ($quantity < 1 || $quantity > 50 || $selections === [] || (isset($selections['side']) && ! isset($selections['main'])) || (isset($selections['main']) && isset($selections['chef_main']))) {
             $this->invalid();
         }
         $catalog = app(CatalogService::class);
@@ -76,7 +76,8 @@ class DynamicMenuService
             $sum += $product->price;
             $composition[] = ['name' => $product->displayName(), 'quantity' => 1, 'product_id' => $product->id, 'category' => $code, 'price' => $product->price, 'includes_side' => $product->includesSide()];
         }
-        if (isset($products['main']) && (! isset($products['side']) || ! $products['main']->acceptsSide($products['side']))) {
+        // A dish without any compatible side available (its starch already in the bowl, sides sold out) joins a formula alone.
+        if (isset($products['main']) && (isset($products['side']) ? ! $products['main']->acceptsSide($products['side']) : ($data['rule_id'] === null || $this->sides($products['main']) !== []))) {
             $this->invalid();
         }
         $rule = null;
@@ -146,6 +147,10 @@ class DynamicMenuService
                     if ($product && app(CatalogService::class)->productAvailable($product)) {
                         if ($product->categoryCode() === 'main') {
                             $mains[$key] = $product;
+                            if ($this->sides($product) === []) {
+                                // No side to pair it with: the dish alone fills the "plat" of a formula.
+                                $candidates['main'][] = ['key' => $key, 'keys' => [$key], 'selections' => ['main' => $product->id], 'price' => $promotions->unitPrice($product)['price']];
+                            }
                         }
                         if ($product->categoryCode() === 'side') {
                             $sides[$key] = $product;
@@ -199,7 +204,8 @@ class DynamicMenuService
                     $selections = array_merge(...array_column($selected, 'selections'));
                     $key = $this->key($selections, $rule->id);
                     $proposal = ['signature' => $signature, 'keys' => $keys, 'key' => $key, 'before' => $sum, 'after' => $rule->price, 'saving' => $sum - $rule->price, 'line' => $this->quote($key, 1)];
-                    if ($best === null || $proposal['saving'] > $best['saving']) {
+                    // Same saving: the formula that groups the most articles wins (Entrée + Plat + Dessert over Entrée + Plat).
+                    if ($best === null || $proposal['saving'] > $best['saving'] || ($proposal['saving'] === $best['saving'] && count($keys) > count($best['keys']))) {
                         $best = $proposal;
                     }
                     break;

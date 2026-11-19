@@ -448,7 +448,9 @@ test('amount capacity admits many small orders but rejects a large order before 
 test('cart and live availability consider its actual amount', function () {
     $this->slot->update(['amount_capacity_override' => 1299]);
     $this->actingAs($this->client)->withSession(['cart' => $this->cart]);
-    $this->get(route('cart', ['date' => '2026-09-18']))->assertOk()->assertSee('Capacité insuffisante pour votre panier');
+    // A slot that cannot take the cart is not offered at all; the others still are.
+    $this->get(route('cart', ['date' => '2026-09-18']))->assertOk()->assertDontSee('Capacité insuffisante pour votre panier')
+        ->assertDontSee('data-slot="'.$this->slot->id.'"', false)->assertSee('data-slot="'.$this->slots[1]['id'].'"', false);
     $response = $this->getJson(route('slots', ['date' => '2026-09-18', 'total' => 1]))->assertOk();
     expect($response->json('slots.0.selectable'))->toBeFalse();
     $this->post(route('orders.store'), ['slot_id' => $this->slot->id, 'phone' => '0612345678', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasErrors('slot_id');
@@ -477,4 +479,11 @@ test('customers can order and edit their phone without SMS when verification is 
     $this->post(route('phone.send'), ['phone' => '0612345678'])->assertNotFound();
     $this->post(route('phone.check'), ['code' => '123456'])->assertNotFound();
     Http::assertNothingSent();
+});
+
+test('the cart shows only bookable slots and says when none is left that day', function () {
+    TimeSlot::query()->whereDate('date', '2026-09-18')->update(['manually_closed' => true]);
+    $this->actingAs($this->client)->withSession(['cart' => $this->cart])
+        ->get(route('cart', ['date' => '2026-09-18']))->assertOk()->assertDontSee('class="slot-option', false)
+        ->assertSee('Plus aucun créneau disponible à cette date. Choisissez un autre jour.');
 });

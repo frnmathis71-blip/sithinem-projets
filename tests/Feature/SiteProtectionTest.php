@@ -35,6 +35,15 @@ test('http is redirected to the canonical HTTPS origin while secure requests rec
     $this->get('https://sithinem.test/cgu')->assertOk()->assertHeader('Strict-Transport-Security', 'max-age=31536000')->assertHeader('X-Content-Type-Options', 'nosniff');
 });
 
+test('another domain of the site is redirected to the canonical one, so its forms and scripts are not blocked', function () {
+    config(['site.force_https' => true, 'app.url' => 'https://www.sithinem.test']);
+    $this->get('https://sithinem.test/?type=product')->assertStatus(308)->assertRedirect('https://www.sithinem.test/?type=product');
+    $this->post('https://sithinem.test/panier', ['type' => 'product', 'id' => 1, 'quantity' => 1])->assertStatus(308)->assertRedirect('https://www.sithinem.test/panier');
+    $this->get('https://www.sithinem.test/cgu')->assertOk();
+    // The Windows application keeps its bearer token: no redirect on the API.
+    $this->getJson('https://sithinem.test/api/desktop/session')->assertStatus(401);
+});
+
 test('production enforces HTTPS even when the explicit flag is false', function () {
     app()->instance('env', 'production');
     config(['app.url' => 'https://sithinem.test']);

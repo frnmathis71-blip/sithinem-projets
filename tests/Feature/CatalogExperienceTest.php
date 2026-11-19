@@ -77,8 +77,10 @@ test('separately added main and compatible side convert exactly one unit of each
     $this->withSession(['cart' => $cart])->post(route('menus.proposal'), ['signature' => $proposal['signature'], 'revision' => DynamicMenuController::revision($cart), 'action' => 'accept'])->assertSessionHasNoErrors();
     expect(session('cart')['product:'.$products['main']->id])->toBe(1);
     expect(app(CatalogService::class)->quote(session('cart'))['total'])->toBe(3500);
+    // No compatible side left: the dish alone fills the formula with the dessert.
     $products['main']->update(['restricted_sides' => true, 'compatible_side_ids' => []]);
-    expect($service->suggestion($cart))->toBeNull();
+    $proposal = $service->suggestion($cart);
+    expect($proposal['keys'])->toBe(['product:'.$products['main']->id, 'product:'.$products['dessert']->id])->and($proposal['saving'])->toBe(100);
 });
 
 test('home ranks ordered units across variants and menus with chef fallback and excludes cancelled orders desserts and drinks', function () {

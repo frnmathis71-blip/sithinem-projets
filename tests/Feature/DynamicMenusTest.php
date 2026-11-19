@@ -125,3 +125,34 @@ test('checkout snapshots compositions and detects changed totals under the reser
         CarbonImmutable::setTestNow();
     }
 });
+
+test('a main course without any compatible side joins a formula alone and is proposed from the cart', function () {
+    $this->products['side']->update(['available' => false]);
+    $main = $this->products['main'];
+    // The formula page no longer locks the dish ("Accompagnement indisponible").
+    $this->get(route('menus.show', $this->rule))->assertOk()->assertDontSee('disabled aria-label="main"', false);
+    $alone = $this->menus->key(['main' => $main->id, 'dessert' => $this->products['dessert']->id], $this->rule->id);
+    expect($this->menus->quote($alone, 1)['unit_price'])->toBe(2000);
+    $this->post(route('menus.add'), ['rule_id' => $this->rule->id, 'selections' => ['main' => $main->id, 'dessert' => $this->products['dessert']->id]])->assertSessionHasNoErrors()->assertRedirect(route('cart'));
+    // Ordered à la carte, the same dishes are proposed as the formula.
+    $proposal = $this->menus->suggestion(['product:'.$main->id => 1, 'product:'.$this->products['dessert']->id => 1]);
+    expect($proposal['line']['item_id'])->toBe($this->rule->id)->and($proposal['saving'])->toBe(100);
+    // While a side can be chosen, it stays required.
+    $this->products['side']->update(['available' => true]);
+    expect(fn () => $this->menus->quote($alone, 1))->toThrow(ValidationException::class);
+    expect(fn () => $this->menus->quote($this->menus->key(['main' => $main->id]), 1))->toThrow(ValidationException::class);
+});
+
+test('with the same saving the formula grouping the most articles is proposed', function () {
+    MenuRule::query()->delete();
+    $chef = $this->products['chef_main'];
+    $starterChef = MenuRule::create(['category_key' => 'starter,chef_main', 'price' => 2100]);
+    $complete = MenuRule::create(['category_key' => 'starter,chef_main,dessert', 'price' => 2700]);
+    $cart = ['product:'.$this->products['starter']->id => 1, 'product:'.$chef->id => 1, 'product:'.$this->products['dessert']->id => 1];
+    // 8 + 17 = 25 → 21 and 8 + 17 + 6 = 31 → 27: 4 € saved either way.
+    $proposal = $this->menus->suggestion($cart);
+    expect($proposal['line']['item_id'])->toBe($complete->id)->and($proposal['keys'])->toHaveCount(3)->and($proposal['saving'])->toBe(400);
+    // A formula that really saves more still wins.
+    $starterChef->update(['price' => 2000]);
+    expect($this->menus->suggestion($cart)['line']['item_id'])->toBe($starterChef->id);
+});

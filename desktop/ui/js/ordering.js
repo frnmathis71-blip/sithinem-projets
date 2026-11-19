@@ -131,7 +131,10 @@ registerView('take-order', {
       const body = h('div', { class: 'chooser' });
       const confirm = h('button', { class: 'button primary', type: 'button' });
       function render() {
-        const missing = formula.steps.filter((step) => !selections[step]);
+        const chosenMain = catalog.options.find((option) => option.id === selections.main);
+        // A dish without any compatible side (its starch already in the bowl) joins the formula alone.
+        const noSide = chosenMain && !chosenMain.side_ids.length;
+        const missing = formula.steps.filter((step) => !selections[step] && !(step === 'side' && noSide));
         confirm.disabled = missing.length > 0;
         confirm.textContent = missing.length ? 'Choisissez : ' + missing.map((step) => labels[step].toLowerCase()).join(', ') : 'Ajouter · ' + money(formula.price * quantity);
         fill(body, formula.description ? h('p', { class: 'muted', text: formula.description }) : null,
@@ -139,6 +142,7 @@ registerView('take-order', {
             const main = catalog.options.find((option) => option.id === selections.main);
             const choices = catalog.options.filter((option) => option.code === step && (step !== 'side' || (main && main.side_ids.includes(option.id))));
             return h('fieldset', {}, h('legend', { text: labels[step] }), step === 'side' && !main ? h('p', { class: 'muted', text: 'Choisissez d’abord le plat.' })
+              : step === 'side' && noSide ? h('p', { class: 'muted', text: 'Aucun accompagnement à choisir avec ce plat.' })
               : choices.length ? h('div', { class: 'choices' }, choices.map((option) => h('button', { type: 'button', class: 'choice' + (selections[step] === option.id ? ' selected' : ''), onclick: () => { selections[step] = option.id; if (step === 'main') delete selections.side; render(); } }, h('span', { text: option.name }))))
                 : h('p', { class: 'notice error', text: 'Aucun produit disponible pour cette étape.' }));
           }),
