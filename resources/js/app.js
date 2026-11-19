@@ -19,16 +19,32 @@ if (slotGrid) {
                 if (!dates.some(day => day.date === selected)) dateSelect.value = '';
                 dateSelect.disabled = dates.length === 0;
             }
-            let selectionLost = false;
-            for (const label of slotGrid.querySelectorAll('[data-slot]')) {
-                const slot = slots.find(slot => String(slot.id) === label.dataset.slot);
-                const input = label.querySelector('input');
-                const selectable = slot?.selectable ?? false;
-                if (input.checked && !selectable) { input.checked = false; selectionLost = true; }
-                input.disabled = !selectable;
-                label.classList.toggle('unavailable', !selectable);
-                label.querySelector('[data-slot-label]').textContent = slot ? (slot.reason ?? 'Disponible') : 'Indisponible';
+            // Only bookable slots are shown: the grid is rebuilt, keeping the customer's choice while it stays available.
+            const chosen = slotGrid.querySelector('input[name="slot_id"]:checked')?.value;
+            const open = slots.filter(slot => slot.selectable);
+            const selectionLost = Boolean(chosen) && !open.some(slot => String(slot.id) === chosen);
+            const legend = slotGrid.querySelector('legend');
+            slotGrid.replaceChildren(...(legend ? [legend] : []), ...open.map(slot => {
+                const label = document.createElement('label');
+                label.className = 'slot-option';
+                label.dataset.slot = slot.id;
+                const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'slot_id', value: slot.id, required: true, checked: String(slot.id) === chosen });
+                const time = document.createElement('strong');
+                time.textContent = slot.start;
+                const state = document.createElement('span');
+                state.dataset.slotLabel = '';
+                state.textContent = slot.reason ?? 'Disponible';
+                label.append(input, time, state);
+                return label;
+            }));
+            if (!open.length) {
+                const empty = document.createElement('p');
+                empty.className = 'notice';
+                empty.textContent = slots.length ? 'Plus aucun créneau disponible à cette date. Choisissez un autre jour.' : 'Le restaurant est fermé à cette date. Choisissez un autre jour.';
+                slotGrid.append(empty);
             }
+            const submit = slotGrid.closest('form')?.querySelector('button.button.full');
+            if (submit && !open.length) submit.disabled = true;
             document.querySelector('[data-slot-update]').textContent = selectionLost ? 'Ce créneau vient de devenir indisponible. Choisissez un autre horaire.' : 'Disponibilité mise à jour. Vérification finale à la validation.';
         } catch {
             document.querySelector('[data-slot-update]').textContent = 'Actualisation indisponible. La disponibilité sera vérifiée à la validation.';

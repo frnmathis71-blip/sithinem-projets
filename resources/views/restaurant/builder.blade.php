@@ -18,7 +18,7 @@
 @php($option = $variants->first())
 <div data-product-group="{{ $groupId }}" class="story-group">
 @foreach($variants as $variant)
-<span data-product-card hidden><input type="radio" name="selections[{{ $code }}]" value="{{ $variant['id'] }}" data-formula-choice="{{ $code }}" aria-label="{{ $variant['name'] }}" @checked((string) old('selections.'.$code) === (string) $variant['id']) @disabled($code === 'main' && !$variant['side_ids'])></span>
+<span data-product-card hidden><input type="radio" name="selections[{{ $code }}]" value="{{ $variant['id'] }}" data-formula-choice="{{ $code }}" aria-label="{{ $variant['name'] }}" @checked((string) old('selections.'.$code) === (string) $variant['id'])></span>
 @endforeach
 {{-- The card is not one big button: the description inside has its own "plus / moins" button. A tap elsewhere on the card chooses the dish. --}}
 <div class="story-product" data-story-card><div class="story-card-body">
