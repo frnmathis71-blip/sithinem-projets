@@ -657,7 +657,7 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 }
 
 /* Home carousel: the slides share one grid cell and turn in 3D; only transform and opacity move. */
-.restaurant .hero-carousel { --arch:20px; --slide-h:455px; position:relative; min-width:0; }
+.restaurant .hero-carousel { --arch:20px; --slide-h:455px; --photo-h:calc(var(--slide-h) - 110px); position:relative; min-width:0; }
 @media (min-width:1600px) { .restaurant .hero-carousel { --slide-h:490px; } }
 @media (max-width:1100px) { .restaurant .hero-carousel { --slide-h:400px; } }
 @media (max-width:800px) { .restaurant .hero-carousel { --slide-h:350px; } }
@@ -669,12 +669,13 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 .restaurant .hero-slide.from-left { transform:translateX(-30%) rotateY(60deg) scale(.9); }
 .restaurant .hero-slide.no-transition { transition:none; }
 .restaurant .hero-carousel .hero-art { height:var(--slide-h); border-radius:var(--arch); }
-/* Photo slides: the card takes the shape of the photo, centred in the slide, so nothing is cropped or padded. */
+/* Photo slides: every card has the same 3:2 size, whatever the photo's shape (a square photo made a narrow card); the photo is cropped to fill it. */
 .restaurant .hero-slide:has(.hero-slide-link) { display:flex; align-items:center; justify-content:center; }
-.restaurant .hero-slide-link { display:flex; flex-direction:column; width:max-content; max-width:100%; overflow:hidden; border-radius:var(--arch); background:var(--surface); box-shadow:var(--shadow-md); color:var(--ink); text-decoration:none; }
+.restaurant .hero-slide-link { display:flex; flex-direction:column; width:min(100%, calc(var(--photo-h) * 1.5)); max-width:100%; overflow:hidden; border-radius:var(--arch); background:var(--surface); box-shadow:var(--shadow-md); color:var(--ink); text-decoration:none; }
 .restaurant .hero-slide-link:hover { color:var(--ink); }
 .restaurant .hero-slide-media { display:block; }
-.restaurant .hero-slide-media img { display:block; width:auto; height:auto; max-width:100%; max-height:calc(var(--slide-h) - 110px); }
+.restaurant .hero-slide-media img { display:block; width:100%; height:auto; aspect-ratio:3 / 2; object-fit:cover; }
+.restaurant .hero-slide-media img.is-placeholder { object-fit:contain; }
 .restaurant .hero-slide-caption { display:grid; width:0; min-width:100%; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:2px 12px; padding:14px 20px 16px; border-top:1px solid var(--line); background:var(--surface); }
 .restaurant .hero-slide-caption .eyebrow { grid-column:1 / -1; margin:0; color:var(--orange); }
 .restaurant .hero-slide-caption strong { grid-column:1 / -1; font-size:1.3rem; line-height:1.25; letter-spacing:-.03em; }
