@@ -66,6 +66,7 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 ## Authentification — points d’attention
 
 - Les e-mails sont **toujours stockés en minuscules** (mutateur `User::email()`, helper `User::normalizeEmail()`). Fortify met en minuscules ce qui est saisi à la connexion / réinitialisation : toute recherche `where('email', …)` hors Fortify doit passer par `User::normalizeEmail()`.
+- **Double authentification obligatoire pour les admins** : `RequireAdmin` renvoie un admin sans 2FA confirmée vers `/settings/security#double-authentification` (403 en JSON). Réglage `site.admin_two_factor` (`ADMIN_REQUIRE_TWO_FACTOR`, vrai par défaut, faux dans `phpunit.xml` : les tests qui en dépendent l’activent eux-mêmes).
 - Changer d’adresse e-mail (`settings/profile`) exige le mot de passe actuel et prévient l’ancienne adresse (`App\Mail\EmailAddressChanged`).
 - La vérification par SMS n’accepte que les numéros français, métropole et outre-mer (`PhoneVerificationService::SMS_COUNTRY_CODES`), contre la fraude aux SMS surtaxés.
 - Une commande d’invité déjà passée avec une clé d’idempotence n’est rendue qu’à la session qui l’a passée (`StoreController::place`).

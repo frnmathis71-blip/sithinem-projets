@@ -10,3 +10,29 @@ updates:
       github-actions:
         patterns:
           - "*"
+
+  # PHP and JavaScript dependencies. After a Livewire/Flux update, commit the refreshed public/vendor/livewire and
+  # public/flux copies; after a JavaScript tooling update, rebuild public/build (see CLAUDE.md).
+  - package-ecosystem: "composer"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 5
+    open-pull-requests-limit: 5
+    groups:
+      composer:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 5
+    open-pull-requests-limit: 5
+    groups:
+      npm:
+        patterns:
+          - "*"

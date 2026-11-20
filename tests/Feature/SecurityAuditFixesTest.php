@@ -118,3 +118,56 @@ test('a discount still earned after removing an item is kept', function () {
     app(OrderService::class)->removeItem($order, $admin, $order->items()->where('item_id', $soda->id)->where('item_type', 'product')->sole()->id);
     expect($order->fresh()->total)->toBe(4000 - 500)->and($order->items()->where('item_type', 'promotion')->count())->toBe(1);
 });
+
+function adminWithTwoFactor(bool $enabled): User
+{
+    $admin = User::factory()->create(['role' => 'admin']);
+    if ($enabled) {
+        $admin->forceFill(['two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'), 'two_factor_recovery_codes' => encrypt(json_encode(['code-1'])), 'two_factor_confirmed_at' => now()])->save();
+    }
+
+    return $admin;
+}
+
+test('the back-office requires a confirmed two-factor authentication', function () {
+    config(['site.admin_two_factor' => true]);
+    $admin = adminWithTwoFactor(false);
+
+    $this->actingAs($admin)->get('/admin')->assertRedirect(route('security.edit').'#double-authentification');
+    $this->actingAs($admin)->get('/admin/paiements')->assertRedirect(route('security.edit').'#double-authentification');
+    $this->actingAs($admin)->getJson(route('admin.feed'))->assertForbidden();
+
+    // Set up but not confirmed yet: still closed.
+    $admin->forceFill(['two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP')])->save();
+    $this->actingAs($admin)->get('/admin')->assertRedirect();
+
+    $this->actingAs(adminWithTwoFactor(true))->get('/admin')->assertOk();
+    // Customers are still simply refused.
+    $this->actingAs(User::factory()->create())->get('/admin')->assertForbidden();
+});
+
+test('an administrator without two-factor authentication is told why on the security page', function () {
+    config(['site.admin_two_factor' => true]);
+    $this->actingAs(adminWithTwoFactor(false))->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('security.edit'))->assertOk()->assertSee('Double authentification obligatoire pour l’administration');
+    $this->actingAs(adminWithTwoFactor(true))->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('security.edit'))->assertOk()->assertDontSee('Double authentification obligatoire pour l’administration');
+});
+
+test('granting the admin role reminds that two-factor authentication is required', function () {
+    config(['site.admin_two_factor' => true]);
+    User::factory()->create(['email' => 'gerant@example.com']);
+    $this->artisan('restaurant:admin', ['email' => 'gerant@example.com'])
+        ->expectsOutputToContain('double authentification')->assertSuccessful();
+});
+
+test('adding an item judges the order discount again', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    Promotion::create(['name' => '5 € dès 30 €', 'type' => 'order', 'value_type' => 'amount', 'value' => 500, 'min_total' => 3000]);
+    $this->withSession(['cart' => ['product:'.$this->product->id => 2]])->post(route('orders.store'), ($this->guest)())->assertSessionHasNoErrors();
+    $order = Order::query()->sole();
+    expect($order->total)->toBe(2000);
+
+    app(OrderService::class)->addItem($order, $admin, 'product:'.$this->product->id, 1);
+    expect($order->fresh()->total)->toBe(3000 - 500)->and($order->items()->where('item_type', 'promotion')->count())->toBe(1);
+});

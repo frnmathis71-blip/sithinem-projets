@@ -159,7 +159,10 @@ class OrderService
             }
             $same = $order->items()->where('item_type', $line['item_type'])->where('item_id', $line['item_id'])->where('unit_price', $line['unit_price'])->first();
             $same ? $same->increment('quantity', $quantity) : $order->items()->create($line);
+            $this->reprice($order, $pickup);
             $this->edited($order, $actor);
+            // A discount reached thanks to the new item can bring the total below what was already paid online.
+            app(PaymentService::class)->refundOverpayment($order->refresh(), 'edit:'.DB::table('order_status_histories')->where('order_id', $order->id)->max('id'), $actor);
         });
     }
 
@@ -221,8 +224,8 @@ class OrderService
     }
 
     /**
-     * Recomputes the offers that depend on the whole order (minimum amount, "X bought = Y free") on what is left,
-     * as when it was placed (same pickup day). The lines keep their frozen prices: only the offer lines change.
+     * Recomputes the offers that depend on the whole order (minimum amount, "X bought = Y free") after an item was
+     * added or removed, as when the order was placed (same pickup day). The lines keep their frozen prices: only the offer lines change.
      */
     private function reprice(Order $order, CarbonImmutable $pickup): void
     {

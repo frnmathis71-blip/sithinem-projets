@@ -228,9 +228,14 @@ new #[Title('Security settings')] class extends Component {
 
         {{-- @chisel-2fa --}}
         @if ($canManageTwoFactor)
-            <section class="mt-12">
+            <section class="mt-12" id="double-authentification">
                 <flux:heading>{{ __('Two-factor authentication') }}</flux:heading>
                 <flux:subheading>{{ __('Manage your two-factor authentication settings') }}</flux:subheading>
+
+                @if (auth()->user()->role === 'admin' && config('site.admin_two_factor') && ! $twoFactorEnabled)
+                    <flux:callout class="mt-4" variant="warning" icon="shield-exclamation" heading="Double authentification obligatoire pour l’administration"
+                        text="Pour protéger les commandes et les données de vos clients, l’administration ne s’ouvre qu’une fois la double authentification activée. Activez-la ci-dessous avec une application comme Google Authenticator, Microsoft Authenticator ou 1Password." />
+                @endif
 
                 <div class="flex flex-col w-full mx-auto space-y-6 text-sm" wire:cloak>
                     @if ($twoFactorEnabled)
@@ -239,10 +244,15 @@ new #[Title('Security settings')] class extends Component {
                                 {{ __('You will be prompted for a secure, random pin during login, which you can retrieve from the TOTP-supported application on your phone.') }}
                             </flux:text>
 
+                            @if (auth()->user()->role === 'admin' && config('site.admin_two_factor'))
+                                <flux:text variant="subtle">Sans double authentification, vous n’aurez plus accès à l’administration.</flux:text>
+                            @endif
+
                             <div class="flex justify-start">
                                 <flux:button
                                     variant="danger"
                                     wire:click="disable"
+                                    wire:confirm="Désactiver la double authentification ?"
                                 >
                                     {{ __('Disable 2FA') }}
                                 </flux:button>
