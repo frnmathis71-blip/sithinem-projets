@@ -40,10 +40,9 @@
 <h3>Catégories de la formule</h3><p>Un produit par catégorie. Choisissez un plat classique <em>ou</em> un plat du chef ; les formules sans plat sont aussi possibles.</p><fieldset><legend class="sr-only">Catégories incluses</legend><div class="menu-category-grid">@foreach(\App\Services\DynamicMenuService::CATEGORIES as $code)<label class="menu-category"><input type="checkbox" name="categories[]" value="{{ $code }}" @checked(in_array($code, old('categories', $rule->exists ? $rule->categories() : [])))> {{ \App\Models\Category::LABELS[$code] }}</label>@endforeach</div></fieldset>
 <p class="notice" data-formula-side-note aria-live="polite">Plat classique : accompagnement ajouté automatiquement. Plat du chef : garniture déjà incluse, aucun choix séparé.</p></div>
 <div data-formula-steps @if($mode !== 'steps') hidden @endif>
-<p>Le client passe les étapes dans l’ordre. Les produits des catégories « Réservées aux menus » ne sont vendus que de cette façon. Le prix du menu s’ajoute aux suppléments éventuels des produits choisis. Un produit indisponible disparaît des choix ; si une étape obligatoire n’a plus de choix, le menu devient indisponible.</p>
+<p>Le client passe les étapes dans l’ordre. Un accompagnement placé après un plat suit automatiquement les accompagnements autorisés pour ce plat.</p>
 <div data-step-rows>@foreach($stepRows as $index => $step)@include('restaurant.admin.menu-step-fields', ['index' => $index, 'step' => $step])@endforeach</div>
 <button type="button" class="button secondary small" data-add-step>Ajouter une étape +</button>
-<p class="muted">Exemple du menu enfant : 1. Plat enfant (obligatoire, 1 choix) · 2. Accompagnement enfant, selon le plat de l’étape 1 · 3. Dessert enfant · 4. Boisson enfant.</p>
 <template data-step-template>@include('restaurant.admin.menu-step-fields', ['index' => '__INDEX__', 'step' => []])</template>
 </div>
 <button class="button full">{{ $archived ? 'Enregistrer et restaurer la formule' : 'Enregistrer la formule' }}</button></section>
