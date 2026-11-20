@@ -414,6 +414,25 @@ class AdminOperations
             throw ValidationException::withMessages(['menu_category' => 'Cette catégorie de menus n’existe plus : choisissez-en une autre.']);
         }
         $newCategory = $choice === 'new' ? $groups->validateNew($request) : null;
+        // A menu category with its own product categories ("Menu enfant" → Plat enfant, Accompagnement enfant…)
+        // only takes formulas made of steps drawing from them.
+        $group = match (true) {
+            $choice === null => $existing?->menu_category_id,
+            $choice === '' || $choice === 'new' => null,
+            default => (int) $choice,
+        };
+        $ownCategories = $group ? Category::query()->where('menu_only', true)->where('menu_category_id', $group)->pluck('name', 'id')->all() : [];
+        if ($ownCategories !== []) {
+            $groupName = (string) MenuCategory::query()->whereKey($group)->value('name');
+            if (! $withSteps) {
+                throw ValidationException::withMessages(['mode' => 'Les formules de « '.$groupName.' » se composent par étapes, avec ses catégories : '.implode(', ', $ownCategories).'.']);
+            }
+            foreach ($steps as $rank => $step) {
+                if (! isset($ownCategories[$step['category_id']])) {
+                    throw ValidationException::withMessages(['steps' => 'Étape '.($rank + 1).' : dans « '.$groupName.' », choisissez une de ses catégories ('.implode(', ', $ownCategories).').']);
+                }
+            }
+        }
 
         return app(RestaurantLock::class)->run(function () use ($data, $menus, $rule, $restore, $choice, $groups, $newCategory, $withSteps, $keepSteps, $steps) {
             $entry = $rule ? ($restore ? MenuRule::withTrashed() : MenuRule::query())->findOrFail($rule) : new MenuRule;

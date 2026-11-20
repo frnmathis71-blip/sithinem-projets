@@ -30,6 +30,16 @@ class MenuCategory extends Model
         return ['position' => 'integer'];
     }
 
+    /**
+     * Categories reserved for menus whose products make up the formulas of this menu category ("Plat enfant"…).
+     *
+     * @return HasMany<Category, $this>
+     */
+    public function productCategories(): HasMany
+    {
+        return $this->hasMany(Category::class)->where('menu_only', true)->orderBy('position')->orderBy('id');
+    }
+
     /** @return HasMany<MenuRule, $this> */
     public function rules(): HasMany
     {
