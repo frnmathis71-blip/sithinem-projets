@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $version
  * @property string|null $name
  * @property string|null $description
+ * @property string|null $image
  * @property bool $visible
  * @property int $position
  * @property CarbonInterface|null $deleted_at

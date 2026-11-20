@@ -416,7 +416,7 @@ class AdminOperations
                 'steps.*.required' => 'exclude_with:steps.*.choice|required|boolean', 'steps.*.min_choices' => 'exclude_with:steps.*.choice|required|integer|min:1|max:10', 'steps.*.max_choices' => 'required|integer|min:1|max:10',
                 'steps.*.depends_on' => 'nullable|integer|min:1|max:10', 'steps.*.included' => 'sometimes|boolean'];
         }
-        $rules += ['type_included' => 'sometimes|array', 'type_included.*' => 'boolean'];
+        $rules += ['type_included' => 'sometimes|array', 'type_included.*' => 'boolean', 'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:20480', 'remove_image' => 'sometimes|boolean'];
         $data = $request->validate($rules, ['steps.required' => 'Ajoutez au moins une étape au menu.', 'steps.*.category_id.required' => 'Choisissez la catégorie de chaque étape.']);
         if (! $withSteps && ! $menus->validCategories($data['categories'])) {
             throw ValidationException::withMessages(['categories' => 'Une formule propose soit un plat classique, soit un plat du chef, jamais les deux.']);
@@ -461,8 +461,10 @@ class AdminOperations
             throw ValidationException::withMessages(['menu_category' => 'Cette catégorie de menus n’existe plus : choisissez-en une autre.']);
         }
         $newCategory = $choice === 'new' ? $groups->validateNew($request) : null;
+        // Optional photo of the formula (its tile in the Menus tab): a new one, removed, or kept.
+        $image = $request->hasFile('image') ? app(CatalogImageService::class)->store($request->file('image')) : ($request->boolean('remove_image') ? false : null);
 
-        return app(RestaurantLock::class)->run(function () use ($data, $menus, $rule, $restore, $choice, $groups, $newCategory, $withSteps, $keepSteps, $steps, $menuType) {
+        return app(RestaurantLock::class)->run(function () use ($data, $menus, $rule, $restore, $choice, $groups, $newCategory, $withSteps, $keepSteps, $steps, $menuType, $image) {
             $entry = $rule ? ($restore ? MenuRule::withTrashed() : MenuRule::query())->findOrFail($rule) : new MenuRule;
             if ($restore && $entry->trashed()) {
                 $entry->deleted_at = null;
@@ -473,6 +475,9 @@ class AdminOperations
                 $choice === '' => null,
                 default => (int) $choice,
             };
+            if ($image !== null) {
+                $entry->image = $image === false ? null : $image;
+            }
             $entry->fill(['name' => $data['name'], 'description' => $data['description'] ?? null, 'uses_steps' => $withSteps, 'menu_type_id' => $menuType?->id, 'category_key' => $withSteps ? '' : $menus->categoryKey($data['categories'] ?? []), 'price' => app(CatalogManagementService::class)->cents($data['price']), 'available' => $data['available'], 'visible' => $data['visible'], 'position' => $data['position'], 'menu_category_id' => $categoryId, 'version' => $entry->exists ? $entry->version + 1 : 1])->save();
             // The position is a rank within the formula's category.
             DisplayOrder::place(MenuRule::query()->where('menu_category_id', $categoryId), $entry, $data['position']);

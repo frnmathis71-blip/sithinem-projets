@@ -13,6 +13,8 @@ use App\Services\DynamicMenuService;
 use App\Services\OrderService;
 use App\Services\SlotService;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -324,4 +326,23 @@ test('custom steps are set with a category, what the customer does and how many 
         ->and($steps->pluck('required')->all())->toBe([true, true, false, true])
         ->and($steps->pluck('max_choices')->all())->toBe([1, 1, 2, 1])
         ->and($steps->pluck('min_choices')->all())->toBe([1, 1, 1, 1]);
+});
+
+test('a formula can have a photo, shown on its tile in the Menus tab', function () {
+    Storage::fake('public');
+    $group = MenuCategory::create(['name' => 'Formules classiques', 'position' => 0]);
+    MenuRule::create(['name' => 'Entrée + Plat', 'category_key' => 'starter,main', 'menu_category_id' => $group->id]);
+    $base = ['name' => 'Menu enfant', 'price' => '7,50', 'available' => 1, 'visible' => 1, 'position' => 0, 'menu_category' => '', 'mode' => 'type:'.MenuType::query()->where('name', 'Menu enfant')->value('id')];
+    $this->actingAs($this->admin)->get(route('admin.menu-rules.edit', $this->menu))->assertOk()->assertSee('Photo de la formule (facultative)');
+    $this->post(route('admin.menu-rules.save', $this->menu), [...$base, 'image' => UploadedFile::fake()->image('panda.jpg', 800, 600)])->assertSessionHasNoErrors();
+    $image = $this->menu->fresh()->image;
+    expect($image)->not->toBeNull();
+    Storage::disk('public')->assertExists($image);
+    $this->get(route('menus.index'))->assertOk()->assertSee(Storage::disk('public')->url($image), false);
+
+    // Saving without a new photo keeps it; "Retirer la photo" removes it.
+    $this->post(route('admin.menu-rules.save', $this->menu), $base)->assertSessionHasNoErrors();
+    expect($this->menu->fresh()->image)->toBe($image);
+    $this->post(route('admin.menu-rules.save', $this->menu), [...$base, 'remove_image' => 1])->assertSessionHasNoErrors();
+    expect($this->menu->fresh()->image)->toBeNull();
 });
