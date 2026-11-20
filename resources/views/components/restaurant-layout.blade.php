@@ -29,6 +29,7 @@ $adminLinks = [
     ['route' => 'admin.slots', 'label' => 'Créneaux & capacité', 'active' => ['admin.slots*'], 'icon' => 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z'],
     ['route' => 'admin.calendar', 'label' => 'Calendrier', 'active' => ['admin.calendar'], 'icon' => 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'],
     ['route' => 'admin.statistics', 'label' => 'Statistiques', 'active' => ['admin.statistics'], 'icon' => 'M5 20V11M10 20V5M15 20v-8M20 20v-4'],
+    ['route' => 'admin.payments', 'label' => 'Encaissement', 'active' => ['admin.payments*'], 'icon' => 'M3 6h18v12H3zM3 10h18M7 15h4'],
     ['route' => 'admin.contact', 'label' => 'Contact', 'active' => ['admin.contact*'], 'icon' => 'M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z'],
 ];
 @endphp
@@ -47,7 +48,8 @@ $adminLinks = [
     </div>
 </aside>
 @else
-<div class="announcement"><span class="announcement-long">CUISINÉ AVEC CŒUR · À EMPORTER UNIQUEMENT · PAIEMENT AU RETRAIT</span><span class="announcement-short" aria-hidden="true">À EMPORTER · PAIEMENT AU RETRAIT</span></div>
+@php($onlinePayment = app(\App\Services\PaymentService::class)->onlineAvailable())
+<div class="announcement"><span class="announcement-long">CUISINÉ AVEC CŒUR · À EMPORTER UNIQUEMENT · {{ $onlinePayment ? 'PAIEMENT EN LIGNE OU AU RETRAIT' : 'PAIEMENT AU RETRAIT' }}</span><span class="announcement-short" aria-hidden="true">À EMPORTER · {{ $onlinePayment ? 'PAIEMENT EN LIGNE OU AU RETRAIT' : 'PAIEMENT AU RETRAIT' }}</span></div>
 <header class="site-header" data-site-header>
     <a href="{{ route('home') }}" class="brand" aria-label="Sithinem, accueil"><img class="brand-logo" src="{{ asset('images/sithinem-logo.png') }}" alt="Sithinem Traiteur" width="96" height="96"></a>
     <nav class="main-nav" id="main-nav" aria-label="Navigation principale">
@@ -72,6 +74,7 @@ $adminLinks = [
 <main id="content" @class(['page-shell', 'admin-shell' => $admin])>
     @if(config('restaurant.demo'))<p class="muted">Carte de démonstration · Produits et tarifs d’exemple.</p>@endif
     @if(session('success'))<div class="notice success" role="status">{{ session('success') }}</div>@endif
+    @if(session('error'))<div class="notice error" role="alert">{{ session('error') }}</div>@endif
     @if($errors->any())<div class="notice error" role="alert"><strong>Vérifiez ces informations :</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     @if(!$admin && request()->routeIs('home', 'menu', 'menus.*', 'offers', 'cart', 'checkout'))@include('restaurant.menu-proposal')@endif
     {{ $slot }}
@@ -85,7 +88,7 @@ $adminLinks = [
 <footer class="site-footer">
     <div class="footer-intro"><a class="footer-brand" href="{{ route('home') }}"><img src="{{ asset('images/sithinem-logo.png') }}" alt="Sithinem Traiteur" width="72" height="72" loading="lazy"></a><p>Les saveurs d’Asie, cuisinées avec cœur et à emporter.</p></div>
     <nav class="footer-links" aria-label="Découvrir"><strong>Découvrir</strong><a href="{{ route('menu') }}">La carte</a><a href="{{ route('menus.index') }}">Nos menus</a>@if(app(\App\Services\PromotionService::class)->hasCurrentOffers())<a href="{{ route('offers') }}">Les offres</a>@endif<a href="{{ route('allergens') }}">Allergènes</a><a href="{{ route('contact') }}">Contact</a></nav>
-    <div class="footer-links"><strong>Votre retrait</strong><span>Retrait sur rendez-vous</span><span>Paiement sur place lors du retrait</span></div>
+    <div class="footer-links"><strong>Votre retrait</strong><span>Retrait sur rendez-vous</span><span>{{ ($onlinePayment ?? false) ? 'Paiement en ligne ou sur place' : 'Paiement sur place lors du retrait' }}</span></div>
     <nav class="footer-links" aria-label="Informations légales"><strong>Informations</strong><a href="{{ route('legal-notice') }}">Mentions légales</a><a href="{{ route('privacy') }}">Confidentialité / RGPD</a><a href="{{ route('terms') }}">CGU</a><a href="{{ route('cookies') }}">Gérer les cookies</a></nav>
     <div class="footer-copy"><p>© {{ date('Y') }} Sithinem · Traiteur asiatique</p><img class="halal-logo" src="{{ asset('images/halal.svg') }}" alt="Halal" width="56" height="56" loading="lazy"></div>
 </footer>

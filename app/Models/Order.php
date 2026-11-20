@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Cache;
  * @property string $payment_method
  * @property int|null $paid_amount
  * @property string|null $stripe_session_id
+ * @property CarbonImmutable|null $phone_verified_at
  * @property CarbonImmutable $created_at
  * @property-read TimeSlot $slot
  * @property-read User|null $user
@@ -29,7 +30,7 @@ use Illuminate\Support\Facades\Cache;
 class Order extends Model
 {
     /**
-     * Online payment is currently disabled: "awaiting_payment" only remains for orders placed while it was on.
+     * An order paid online waits in "awaiting_payment" (its slot reserved, unseen by the kitchen) until SumUp confirms it.
      * Then the restaurant moves it along: received, accepted ("preparing", the value older orders already use), ready, completed.
      */
     public const STATUSES = ['awaiting_payment' => 'Paiement en attente', 'received' => 'Reçue', 'preparing' => 'Acceptée', 'ready' => 'Prête', 'completed' => 'Terminée', 'cancelled' => 'Annulée'];
@@ -47,7 +48,8 @@ class Order extends Model
 
     /**
      * Where the restaurant may move an order from each status: one step forward at a time, never back to "received";
-     * a ready or completed order can step back once to correct a mistake, a cancelled one comes back accepted.
+     * a ready or completed order can step back once to correct a mistake. A cancelled order stays cancelled
+     * (one paid online has been refunded).
      */
     public const TRANSITIONS = [
         'awaiting_payment' => ['cancelled'],
@@ -55,7 +57,7 @@ class Order extends Model
         'preparing' => ['ready', 'cancelled'],
         'ready' => ['completed', 'preparing', 'cancelled'],
         'completed' => ['ready'],
-        'cancelled' => ['preparing'],
+        'cancelled' => [],
     ];
 
     public function isActive(): bool
@@ -88,7 +90,7 @@ class Order extends Model
     public const PAYMENT_METHODS = ['onsite' => 'Sur place au retrait', 'online' => 'En ligne'];
 
     /** Older status names, current ones, and the changes the restaurant made to an order. */
-    public const HISTORY_LABELS = ['new' => 'Nouvelle', 'confirmed' => 'Confirmée', 'collected' => 'Retirée', ...self::STATUSES, 'rescheduled' => 'Heure de retrait modifiée', 'edited' => 'Articles modifiés par le restaurant'];
+    public const HISTORY_LABELS = ['new' => 'Nouvelle', 'confirmed' => 'Confirmée', 'collected' => 'Retirée', ...self::STATUSES, 'rescheduled' => 'Heure de retrait modifiée', 'edited' => 'Articles modifiés par le restaurant', 'paid_online' => 'Paiement en ligne reçu', 'refunded' => 'Client remboursé'];
 
     public function accent(): string
     {
@@ -107,7 +109,7 @@ class Order extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['total' => 'integer', 'paid_amount' => 'integer', 'paid_at' => 'immutable_datetime'];
+        return ['total' => 'integer', 'paid_amount' => 'integer', 'paid_at' => 'immutable_datetime', 'phone_verified_at' => 'immutable_datetime'];
     }
 
     /** @return BelongsTo<TimeSlot, $this> */
@@ -120,6 +122,12 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    /** @return HasMany<Payment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
     }
 
     /** @return BelongsTo<User, $this> */

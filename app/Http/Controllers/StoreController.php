@@ -12,6 +12,7 @@ use App\Services\CatalogService;
 use App\Services\DynamicMenuService;
 use App\Services\FeaturedProductService;
 use App\Services\OrderService;
+use App\Services\PaymentService;
 use App\Services\PhoneVerificationService;
 use App\Services\PromotionService;
 use App\Services\SlotService;
@@ -185,7 +186,10 @@ class StoreController extends Controller
             $request->session()->put('checkout_key', (string) Str::uuid());
         }
 
-        return view('restaurant.cart', ['lines' => $lines, 'discounts' => $discounts, 'hints' => $hints, 'total' => $total, 'date' => $date, 'slots' => $date ? $slots->forDate($date, $total) : [], 'settings' => $settings, 'bookingDates' => $bookingDates, 'weekdays' => $weekdays]);
+        $user = $request->user();
+        $paymentMethods = app(PaymentService::class)->allowedPaymentMethods($user, $user?->phone, $user ? null : app(PaymentService::class)->guestPhoneVerifiedAt($request->session(), null));
+
+        return view('restaurant.cart', ['lines' => $lines, 'discounts' => $discounts, 'hints' => $hints, 'total' => $total, 'date' => $date, 'slots' => $date ? $slots->forDate($date, $total) : [], 'settings' => $settings, 'bookingDates' => $bookingDates, 'weekdays' => $weekdays, 'paymentMethods' => $paymentMethods]);
     }
 
     public function updateCart(Request $request, CatalogService $catalog): RedirectResponse
@@ -248,7 +252,7 @@ class StoreController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'slot_id' => 'required|integer|exists:time_slots,id', 'phone' => 'required|string|max:30', 'idempotency_key' => 'required|uuid',
-            'customer_message' => 'nullable|string|max:1000',
+            'customer_message' => 'nullable|string|max:1000', 'payment_method' => 'sometimes|string|in:onsite,online',
             // Without an account, the customer says who will collect the order.
             ...($user ? [] : ['first_name' => 'required|string|max:120', 'last_name' => 'required|string|max:120']),
         ], ['first_name.required' => 'Indiquez votre prénom.', 'last_name.required' => 'Indiquez votre nom.', 'phone.required' => 'Indiquez votre numéro de téléphone.'], ['first_name' => 'prénom', 'last_name' => 'nom', 'phone' => 'téléphone']);
@@ -257,8 +261,13 @@ class StoreController extends Controller
         if (collect(array_keys($cart))->contains(fn ($key) => str_starts_with($key, 'menu:'))) {
             return back()->withErrors(['cart' => 'Les anciennes formules doivent être retirées du panier et recomposées avec le constructeur de menu.']);
         }
-        $arguments = [(int) $data['slot_id'], $data['phone'], $data['idempotency_key'], $cart, $request->session()->get('cart_displayed_total'), $data['customer_message'] ?? null];
-        $order = $user ? $orders->place($user, ...$arguments) : $orders->placeAsGuest($data['first_name'], $data['last_name'], ...$arguments);
+        $payments = app(PaymentService::class);
+        $guestVerifiedAt = $user ? null : $payments->guestPhoneVerifiedAt($request->session(), $data['phone']);
+        // Without an explicit choice: on site when allowed, otherwise online (the cart always sends the choice).
+        $allowed = $payments->allowedPaymentMethods($user, $data['phone'], $guestVerifiedAt);
+        $method = $data['payment_method'] ?? (! $allowed['onsite']['allowed'] && $allowed['online']['allowed'] ? 'online' : 'onsite');
+        $arguments = [(int) $data['slot_id'], $data['phone'], $data['idempotency_key'], $cart, $request->session()->get('cart_displayed_total'), $data['customer_message'] ?? null, $method];
+        $order = $user ? $orders->place($user, ...$arguments) : $orders->placeAsGuest($data['first_name'], $data['last_name'], ...[...$arguments, $guestVerifiedAt]);
         $request->session()->forget(['cart', 'checkout_key']);
         if ($order->isGuest()) {
             // Only this browser session may open the confirmation page.
@@ -266,7 +275,15 @@ class StoreController extends Controller
             $request->session()->put('guest_orders', array_slice(array_values(array_unique([...$ids, $order->id])), -10));
         }
 
-        return redirect()->to($this->customerPage($order))->with('success', 'Votre commande est enregistrée. Paiement sur place lors du retrait.');
+        if ($order->status === 'awaiting_payment') {
+            try {
+                return redirect()->away($payments->checkoutUrl($order));
+            } catch (ValidationException $exception) {
+                return redirect()->to($this->customerPage($order))->withErrors($exception->errors());
+            }
+        }
+
+        return redirect()->to($this->customerPage($order))->with('success', $order->payment_method === 'online' ? 'Paiement reçu, merci ! Votre commande est transmise au restaurant.' : 'Votre commande est enregistrée. Paiement sur place lors du retrait.');
     }
 
     /** A guest order is only shown to the browser session that placed it. */

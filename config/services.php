@@ -23,6 +23,14 @@ return [
     ],
 
     // Text messages to customers (pickup time changed). Off until SMS_ENABLED=true with a Twilio sender number.
+    // Online card payment through SumUp's hosted checkout. Credentials stay here, never in the database or the browser;
+    // the payment settings page (admin) chooses the mode. The public key (sup_pk_…) is not needed by the hosted checkout.
+    'sumup' => [
+        'base_url' => env('SUMUP_BASE_URL', 'https://api.sumup.com'),
+        'live' => ['api_key' => env('SUMUP_API_KEY'), 'merchant_code' => env('SUMUP_MERCHANT_CODE')],
+        'test' => ['api_key' => env('SUMUP_TEST_API_KEY'), 'merchant_code' => env('SUMUP_TEST_MERCHANT_CODE')],
+    ],
+
     'sms' => [
         'enabled' => (bool) env('SMS_ENABLED', false),
         'from' => env('TWILIO_SMS_FROM'),

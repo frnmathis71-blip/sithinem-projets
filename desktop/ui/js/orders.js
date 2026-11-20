@@ -28,7 +28,7 @@ async function openOrder(id, onChange) {
     actions.push(h('button', { class: 'button', type: 'button', onclick: (event) => printTicket(order, event.currentTarget) }, icon('printer'), 'Imprimer le ticket'));
     fill(body, 
       h('div', { class: 'order-head' }, h('div', {}, h('p', { class: 'eyebrow', text: order.number }), h('h3', { class: 'customer', text: order.customer_name })),
-        h('div', { class: 'pills' }, pill(order.status_label, statusKind(order.status)), pill(order.paid ? 'Payée' : 'Paiement sur place', order.paid ? 'ok' : ''), pill(order.source_label))),
+        h('div', { class: 'pills' }, pill(order.status_label, statusKind(order.status)), pill(order.payment_label || (order.paid ? 'Payée' : 'Paiement sur place'), order.paid && !order.due_on_site ? 'ok' : ''), pill(order.source_label))),
       h('dl', { class: 'facts' },
         h('div', {}, h('dt', { text: 'Retrait' }), h('dd', { text: frenchDate(order.slot.date) + ' à ' + order.slot.start })),
         h('div', {}, h('dt', { text: 'Téléphone' }), h('dd', { class: 'num', text: order.phone }))),
@@ -37,8 +37,7 @@ async function openOrder(id, onChange) {
       h('div', { class: 'actions' }, actions),
       order.history ? h('section', {}, h('h4', { text: 'Suivi' }), h('ol', { class: 'timeline' }, order.history.map((step) => h('li', {}, h('strong', { text: step.label }), h('span', { text: step.at }))))) : null,
       h('div', { class: 'danger-zone' },
-        ['received', 'preparing', 'ready'].includes(order.status) ? h('button', { class: 'link danger', type: 'button', onclick: async (event) => { if (await confirmBox('Annuler la commande #' + order.id + ' de ' + order.customer_name + ' ? Le montant du créneau sera libéré.', 'Annuler la commande', true)) action(event.target, 'PATCH', '/orders/' + order.id + '/status', { json: { status: 'cancelled' } }, 'Commande annulée.'); } }, 'Annuler la commande') : null,
-        order.status === 'cancelled' ? h('button', { class: 'link', type: 'button', onclick: (event) => action(event.target, 'PATCH', '/orders/' + order.id + '/status', { json: { status: 'preparing' } }, 'Commande rétablie.') }, 'Rétablir la commande') : null,
+        ['received', 'preparing', 'ready'].includes(order.status) ? h('button', { class: 'link danger', type: 'button', onclick: async (event) => { if (await confirmBox('Annuler la commande #' + order.id + ' de ' + order.customer_name + ' ? Le montant du créneau sera libéré.' + (order.refund_on_cancel ? ' Le client sera remboursé de ' + (order.refund_on_cancel / 100).toFixed(2).replace('.', ',') + ' € sur sa carte.' : '') + ' Une commande annulée ne peut pas être rétablie.', 'Annuler la commande', true)) action(event.target, 'PATCH', '/orders/' + order.id + '/status', { json: { status: 'cancelled' } }, 'Commande annulée.'); } }, 'Annuler la commande') : null,
         h('button', { class: 'link', type: 'button', onclick: async (event) => { const ticket = await busy(event.target, () => api('GET', '/orders/' + order.id + '/ticket')); if (ticket) body.append(h('pre', { class: 'ticket', text: ticket.text })); } }, 'Aperçu du ticket')));
   }
   try { render((await api('GET', '/orders/' + id)).order); }

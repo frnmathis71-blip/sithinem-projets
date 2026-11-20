@@ -6,8 +6,12 @@ use App\Http\Controllers\Desktop\OrderController as DesktopOrderController;
 use App\Http\Controllers\Desktop\ScheduleController;
 use App\Http\Controllers\Desktop\SessionController;
 use App\Http\Controllers\OrderPrintController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Middleware\AuthenticateDesktop;
 use Illuminate\Support\Facades\Route;
+
+// SumUp webhook ("return_url" of each checkout): POST /api/payments/sumup.
+Route::post('/payments/sumup', [PaymentController::class, 'webhook'])->middleware('throttle:120,1')->name('payments.sumup.webhook');
 
 Route::prefix('printing')->middleware('throttle:120,1')->group(function () {
     Route::post('/claim', [OrderPrintController::class, 'claim']);

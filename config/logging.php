@@ -58,6 +58,15 @@ return [
             'ignore_exceptions' => false,
         ],
 
+        // SumUp calls (method, path, HTTP status, checkout id): never the API key nor card data.
+        'sumup' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/sumup.log'),
+            'level' => 'info',
+            'days' => 30,
+            'replace_placeholders' => true,
+        ],
+
         'single' => [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),

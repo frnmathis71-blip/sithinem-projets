@@ -4,10 +4,12 @@ namespace App\Services;
 
 use App\Jobs\SendOrderPush;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\RestaurantSetting;
 use App\Models\TimeSlot;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -26,13 +28,13 @@ class OrderService
      *
      * @param  array<string, int>  $cart
      */
-    public function placeAsGuest(string $firstName, string $lastName, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal = null, ?string $customerMessage = null, string $paymentMethod = 'onsite'): Order
+    public function placeAsGuest(string $firstName, string $lastName, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal = null, ?string $customerMessage = null, string $paymentMethod = 'onsite', ?CarbonInterface $phoneVerifiedAt = null): Order
     {
         Validator::make(['first_name' => $firstName, 'last_name' => $lastName], [
             'first_name' => 'required|string|max:120', 'last_name' => 'required|string|max:120',
         ], ['first_name.required' => 'Indiquez votre prénom.', 'last_name.required' => 'Indiquez votre nom.'], ['first_name' => 'prénom', 'last_name' => 'nom'])->validate();
 
-        return $this->placeOrder(null, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, trim($firstName).' '.trim($lastName), paymentMethod: $paymentMethod);
+        return $this->placeOrder(null, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, trim($firstName).' '.trim($lastName), paymentMethod: $paymentMethod, guestPhoneVerifiedAt: $phoneVerifiedAt);
     }
 
     /** @param array<string, int> $cart */
@@ -47,9 +49,10 @@ class OrderService
     }
 
     /** @param array<string, int> $cart */
-    private function placeOrder(?User $user, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal, ?string $customerMessage, ?string $customerName = null, string $source = 'online', string $paymentMethod = 'onsite'): Order
+    private function placeOrder(?User $user, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal, ?string $customerMessage, ?string $customerName = null, string $source = 'online', string $paymentMethod = 'onsite', ?CarbonInterface $guestPhoneVerifiedAt = null): Order
     {
-        if ($paymentMethod !== 'onsite') {
+        // Orders taken by the staff are always paid on site.
+        if (! in_array($paymentMethod, ['onsite', 'online'], true) || ($source !== 'online' && $paymentMethod !== 'onsite')) {
             throw ValidationException::withMessages(['payment_method' => 'Ce mode de paiement n’est pas disponible.']);
         }
         Validator::make(['phone' => $phone, 'key' => $key], ['phone' => ['required', 'string', 'regex:/^\+?[0-9][0-9 .()\-]{7,24}$/'], 'key' => 'required|uuid'])->validate();
@@ -57,20 +60,18 @@ class OrderService
         Validator::make(['customer_message' => $customerMessage], ['customer_message' => 'nullable|string|max:1000'])->validate();
         $customerMessage = trim($customerMessage ?? '');
 
-        return app(RestaurantLock::class)->run(function (RestaurantSetting $settings) use ($user, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, $customerName, $source, $paymentMethod) {
+        return app(RestaurantLock::class)->run(function (RestaurantSetting $settings) use ($user, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, $customerName, $source, $paymentMethod, $guestPhoneVerifiedAt) {
             $existing = Order::query()->where('user_id', $user?->id)->where('idempotency_key', $key)->first();
             if ($existing) {
                 return $existing;
             }
             $user = $user ? User::query()->lockForUpdate()->findOrFail($user->id) : null;
             $phone = app(PhoneVerificationService::class)->normalize($phone);
-            // An online order needs a verified phone when SMS verification is on.
-            // A guest's phone cannot be verified yet: they sign in first.
-            if ($source === 'online' && config('services.twilio.enabled') && (! $user?->phone_verified_at || $user->phone !== $phone)) {
-                throw ValidationException::withMessages(['phone' => $user
-                    ? 'Vérifiez votre numéro de téléphone pour confirmer votre commande.'
-                    : 'Pour commander, connectez-vous et vérifiez votre numéro de téléphone.']);
+            // Who may pay how (card: anyone; on site: a verified phone) is decided by PaymentService only.
+            if ($source === 'online') {
+                app(PaymentService::class)->assertAllowed($paymentMethod, $user, $phone, $guestPhoneVerifiedAt);
             }
+            $online = $paymentMethod === 'online';
             $slot = TimeSlot::query()->lockForUpdate()->findOrFail($slotId);
             $pickup = CarbonImmutable::parse($slot->date->format('Y-m-d').' '.$slot->starts_at, $settings->timezone);
             $quote = app(CatalogService::class)->quote($cart, $pickup);
@@ -78,20 +79,45 @@ class OrderService
             if ($expectedTotal !== null && $expectedTotal !== $quote['total']) {
                 throw ValidationException::withMessages(['cart' => 'Le tarif a changé. Consultez votre panier avant de confirmer à nouveau.']);
             }
-            $order = Order::query()->create(['number' => 'SN-'.strtoupper((string) Str::ulid()), 'user_id' => $user?->id, 'time_slot_id' => $slot->id, 'customer_name' => $customerName ?? trim($user?->first_name.' '.$user?->name), 'source' => $source, 'phone' => $phone, 'total' => $quote['total'], 'status' => 'received', 'payment_method' => $paymentMethod, 'idempotency_key' => $key]);
-            $order->update(['customer_message' => $customerMessage === '' ? null : $customerMessage]);
+            $order = Order::query()->create(['number' => 'SN-'.strtoupper((string) Str::ulid()), 'user_id' => $user?->id, 'time_slot_id' => $slot->id, 'customer_name' => $customerName ?? trim($user?->first_name.' '.$user?->name), 'source' => $source, 'phone' => $phone, 'total' => $quote['total'], 'status' => $online ? 'awaiting_payment' : 'received', 'payment_method' => $paymentMethod, 'idempotency_key' => $key]);
+            $order->update(['customer_message' => $customerMessage === '' ? null : $customerMessage, 'phone_verified_at' => $user ? null : $guestPhoneVerifiedAt]);
             $order->items()->createMany($quote['lines']);
             if ($user && $source === 'online' && $user->phone !== $phone) {
                 $user->forceFill(['phone' => $phone, 'phone_verified_at' => null, 'pending_phone' => null])->save();
             }
-            $this->history($order, $user, null, 'received');
-            $this->notifyKitchen($order);
+            // Paid online: the kitchen only hears about it once SumUp confirms the payment.
+            $this->history($order, $user, null, $online ? 'awaiting_payment' : 'received');
+            if (! $online) {
+                $this->notifyKitchen($order);
+            }
 
             return $order;
         });
     }
 
-    /** A former online order whose payment never came: cancelled, its slot freed. */
+    /**
+     * Called by PaymentService inside RestaurantLock once SumUp says the checkout is paid.
+     * "confirmed": the order reaches the kitchen; "late": it was already cancelled (to refund); "already": nothing to do.
+     */
+    public function confirmOnlinePayment(Order $order, Payment $payment): string
+    {
+        $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+        if ($order->paid_at) {
+            return 'already';
+        }
+        $order->update(['paid_at' => now(), 'paid_amount' => $payment->amount]);
+        if ($order->status !== 'awaiting_payment') {
+            return 'late';
+        }
+        $this->history($order, null, 'awaiting_payment', 'paid_online');
+        $this->history($order, null, 'awaiting_payment', 'received');
+        $order->update(['status' => 'received']);
+        $this->notifyKitchen($order);
+
+        return 'confirmed';
+    }
+
+    /** An online order whose payment never came in time: cancelled, its slot freed. */
     public function cancelUnpaid(Order $order): void
     {
         app(RestaurantLock::class)->run(function () use ($order) {
@@ -148,6 +174,8 @@ class OrderService
             }
             $item->delete();
             $this->edited($order, $actor);
+            // Paid online beyond the new total: the difference goes back to the customer.
+            app(PaymentService::class)->refundOverpayment($order->refresh(), 'edit:'.DB::table('order_status_histories')->where('order_id', $order->id)->max('id'), $actor);
         });
     }
 
@@ -195,7 +223,7 @@ class OrderService
     public function changeStatus(Order $order, User $actor, string $status): void
     {
         abort_unless($actor->role === 'admin', 403);
-        app(RestaurantLock::class)->run(function (RestaurantSetting $settings) use ($order, $actor, $status) {
+        app(RestaurantLock::class)->run(function () use ($order, $actor, $status) {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
             if ($status === $order->status) {
                 return;
@@ -203,11 +231,16 @@ class OrderService
             if (! in_array($status, Order::TRANSITIONS[$order->status] ?? [], true)) {
                 throw ValidationException::withMessages(['status' => 'Ce changement de statut n’est pas autorisé.']);
             }
-            if ($order->status === 'cancelled') {
-                $this->assertAvailable(TimeSlot::query()->lockForUpdate()->findOrFail($order->time_slot_id), $settings, $order->total);
-            }
+            $previous = $order->status;
             $this->history($order, $actor, $order->status, $status);
             $order->update(['status' => $status]);
+            if ($status === 'cancelled') {
+                // Everything paid online is refunded; a checkout still open is closed after the commit.
+                app(PaymentService::class)->refundCancelledOrder($order, $actor);
+                if ($previous === 'awaiting_payment') {
+                    DB::afterCommit(fn () => app(PaymentService::class)->closeCheckouts($order));
+                }
+            }
         });
     }
 

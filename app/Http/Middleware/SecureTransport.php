@@ -29,7 +29,8 @@ class SecureTransport
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         // Scripts stay unrestricted for Livewire and Alpine; the policy closes plugins, base hijacking, framing and foreign form targets.
-        $response->headers->set('Content-Security-Policy', "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'".($enforced ? '; upgrade-insecure-requests' : ''));
+        // SumUp: the order form redirects to its hosted payment page, which browsers check against form-action.
+        $response->headers->set('Content-Security-Policy', "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self' https://checkout.sumup.com https://*.sumup.com".($enforced ? '; upgrade-insecure-requests' : ''));
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
         // Do not advertise the exact PHP version to scanners.
         header_remove('X-Powered-By');
