@@ -18,6 +18,7 @@
         li { margin: 8px 0; break-inside: avoid; }
         li ul { padding-left: 10px; margin: 4px 0; }
         li li { margin: 3px 0; }
+        .payment { font-size: 14px; border: 1px solid #000; padding: 4px; margin-top: 8px; }
         .comment { border-top: 1px dashed #000; padding-top: 8px; white-space: pre-wrap; }
         @page { margin: 0; }
         @media print {
@@ -46,6 +47,7 @@
                 <p>{{ $order->slot->date->format('d/m/Y') }} · Retrait {{ substr($order->slot->starts_at, 0, 5) }}</p>
                 <p>{{ $order->customer_name }}</p>
                 <strong>{{ \App\Models\Order::STATUSES[$order->status] }}</strong>
+                @foreach(app(\App\Services\PaymentService::class)->summary($order)['lines'] as $line)<p class="payment"><strong>{{ mb_strtoupper($line) }}</strong></p>@endforeach
             </header>
             <ul>
                 @foreach($order->items as $item)

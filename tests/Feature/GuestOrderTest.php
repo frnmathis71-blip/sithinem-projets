@@ -73,19 +73,18 @@ test('an account order keeps its tracking and has no guest confirmation page', f
     $this->get(route('orders.confirmation', $order))->assertNotFound();
 });
 
-test('a guest cannot order while SMS verification is on', function () {
+test('without online payment, a guest cannot order while SMS verification is on', function () {
     config(['services.twilio.enabled' => true]);
     $this->withSession(['cart' => $this->cart])->get(route('cart'))->assertOk()->assertDontSee('name="first_name"', false)->assertSee('Me connecter');
-    $this->post(route('orders.store'), ($this->order)())->assertSessionHasErrors('phone');
+    $this->post(route('orders.store'), ($this->order)())->assertSessionHasErrors('payment_method');
     expect(Order::query()->count())->toBe(0);
 });
 
-test('online payment is not offered and is refused', function () {
+test('online payment switched off is shown as unavailable and refused', function () {
     $this->withSession(['cart' => $this->cart])->get(route('cart'))->assertOk()
-        ->assertDontSee('name="payment_method"', false)->assertDontSee('Stripe')->assertSee('Paiement sur place lors du retrait.');
-    $this->post(route('orders.store'), ($this->order)(['payment_method' => 'online']));
-    $order = Order::query()->firstOrFail();
-    expect($order->payment_method)->toBe('onsite')->and($order->status)->toBe('received');
+        ->assertSee('value="online"', false)->assertSee('Le paiement en ligne est momentanément indisponible.')->assertSee('Paiement sur place lors du retrait.');
+    $this->post(route('orders.store'), ($this->order)(['payment_method' => 'online']))->assertSessionHasErrors('payment_method');
+    expect(Order::query()->count())->toBe(0);
     $this->post('/api/stripe/webhook')->assertNotFound();
 });
 

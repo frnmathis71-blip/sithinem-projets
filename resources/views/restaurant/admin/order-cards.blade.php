@@ -1,6 +1,6 @@
 @forelse($orders as $order)
 <a class="panel rush-order {{ $order->status }}" style="--order-accent: {{ $order->accent() }}" data-order="{{ $order->id }}" href="{{ route('admin.orders.show', $order) }}">
-<div class="rush-order-top"><strong class="pickup-clock">{{ substr($order->slot->starts_at, 0, 5) }}</strong><span class="rush-order-badges"><span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span>@if($order->paid_at)<span class="badge paid">Encaissée</span>@endif</span></div>
+<div class="rush-order-top"><strong class="pickup-clock">{{ substr($order->slot->starts_at, 0, 5) }}</strong><span class="rush-order-badges"><span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span>@if($order->paid_at)<span class="badge paid">{{ $order->payment_method === 'online' ? 'Payée en ligne' : 'Encaissée' }}</span>@endif</span></div>
 <h2><span class="order-number">#{{ $order->id }}</span> {{ $order->customer_name }}</h2>
 <span class="order-source">{{ ['phone' => 'Téléphone', 'counter' => 'Comptoir'][$order->source] ?? 'Site internet' }}</span>
 @include('restaurant.customer-message')

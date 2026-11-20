@@ -23,7 +23,7 @@
     <div class="cart-row promo-row"><div><h3>{{ $discount['name'] }}</h3>@foreach($discount['composition'] as $part)<small>{{ $part['quantity'] }} × {{ $part['name'] }}{{ !$loop->last ? ' · ' : '' }}</small>@endforeach</div><strong>{{ number_format($discount['unit_price'] / 100, 2, ',', ' ') }} €</strong></div>
 @endforeach
 @foreach($hints as $hint)<p class="notice promo-hint">{{ $hint }}</p>@endforeach
-<div class="total-row"><span>Total</span><strong>{{ number_format($total / 100, 2, ',', ' ') }} €</strong></div><p class="payment-note">Paiement sur place lors du retrait.</p></section>
+<div class="total-row"><span>Total</span><strong>{{ number_format($total / 100, 2, ',', ' ') }} €</strong></div><p class="payment-note">{{ !$staffOrder && $paymentMethods['online']['allowed'] ? 'Paiement en ligne ou sur place lors du retrait.' : 'Paiement sur place lors du retrait.' }}</p></section>
 <section class="panel"><p class="eyebrow">{{ $staffOrder ? 'CLIENT ET RETRAIT' : 'VOTRE RENDEZ-VOUS' }}</p><h2>{{ $staffOrder ? 'Retrait du client' : 'Choisir mon retrait' }}</h2><p class="muted">Créneaux de 20 minutes.</p>
 @if($weekdays === [])<div class="notice error" role="alert">Les articles de votre panier ne sont pas proposés le même jour de la semaine. Retirez-en un pour choisir une date de retrait.</div>@elseif($weekdays !== null)<p class="notice">Votre panier contient des articles proposés uniquement certains jours : seules les dates compatibles sont affichées.</p>@endif
 <form method="get" action="{{ route($staffOrder ? 'admin.orders.create' : 'cart') }}" class="date-form"><label for="pickup-date">Date de retrait</label><div class="inline-form"><select id="pickup-date" name="date" required @disabled(!$bookingDates)>@forelse($bookingDates as $day)<option value="{{ $day['date'] }}" @selected($date === $day['date'])>{{ $day['label'] }}</option>@empty<option>Aucune date ouverte</option>@endforelse</select><button class="button secondary small">Afficher</button></div></form>
@@ -43,9 +43,10 @@
 </fieldset><p class="muted" data-slot-update aria-live="polite">La disponibilité est vérifiée à la validation.</p>
 @php($customer = auth()->user())
 @php($smsCheck = (bool) config('services.twilio.enabled'))
-{{-- Without an account, paying on site is only possible while SMS verification is off; paying online always is. --}}
-@php($guestCanOrder = !$customer && !$smsCheck)
-@if(!$staffOrder && !$customer && $guestCanOrder)
+{{-- How the customer may pay comes from PaymentService::allowedPaymentMethods: card for anyone, on site with a verified phone. --}}
+@php($methods = $staffOrder ? [] : $paymentMethods)
+@php($canPay = $staffOrder || collect($methods)->contains('allowed', true))
+@if(!$staffOrder && !$customer && $canPay)
 <fieldset class="staff-client guest-client"><legend>Vos coordonnées</legend>
 <p class="muted">Commandez sans compte, ou <a href="{{ route('login') }}">connectez-vous</a> pour retrouver vos commandes.</p>
 <div class="two-fields"><div><label for="first-name">Prénom</label><input id="first-name" name="first_name" maxlength="120" required autocomplete="given-name" value="{{ old('first_name') }}"></div>
@@ -53,25 +54,36 @@
 <label for="phone">Téléphone pour le retrait</label><input id="phone" type="tel" name="phone" autocomplete="tel" maxlength="30" required value="{{ old('phone') }}" placeholder="06 12 34 56 78">
 </fieldset>
 @endif
-@if($staffOrder || $customer || $guestCanOrder)
+@if($staffOrder || $customer || $canPay)
 <label for="customer-message">{{ $staffOrder ? 'Consignes du client (facultatif)' : 'Message pour le restaurant (facultatif)' }}</label>
 <textarea id="customer-message" name="customer_message" rows="4" maxlength="1000" aria-describedby="customer-message-help" placeholder="Ex. : sans oignons dans le plat de poulet. Précisez le plat concerné et toute allergie.">{{ old('customer_message') }}</textarea>
 <p id="customer-message-help" class="muted">Allergies, ingrédient à retirer ou autre précision · 1 000 caractères maximum · <a href="{{ route('allergens') }}" target="_blank" rel="noopener">Voir le tableau des allergènes</a></p>
-{{-- An online order needs a verified phone when SMS verification is on. --}}
-@php($verified = !$smsCheck || $customer?->phone_verified_at)
 @if($staffOrder || !$customer)
 @elseif($smsCheck && $customer->phone_verified_at)
 <p>Téléphone vérifié : {{ $customer->phone }} · <a href="{{ route('phone.show') }}">Modifier</a></p>
 <input type="hidden" name="phone" value="{{ $customer->phone }}">
-@elseif(!$smsCheck)
-<label for="phone">Téléphone pour le retrait</label><input id="phone" type="tel" name="phone" autocomplete="tel" maxlength="30" required value="{{ old('phone', $customer->phone) }}" placeholder="06 12 34 56 78">
 @else
-<p>Vérifiez votre téléphone par SMS pour confirmer votre première commande. Votre panier sera conservé.</p><a class="button full" href="{{ route('phone.show') }}">Vérifier mon téléphone</a>
+<label for="phone">Téléphone pour le retrait</label><input id="phone" type="tel" name="phone" autocomplete="tel" maxlength="30" required value="{{ old('phone', $customer->phone) }}" placeholder="06 12 34 56 78">
 @endif
-@if($staffOrder || $verified)
-<p class="payment-note">Paiement sur place lors du retrait.</p><button class="button full" @disabled(!collect($slots)->contains('selectable', true) || collect($lines)->contains('available', false))>{{ $staffOrder ? 'Enregistrer la commande' : 'Confirmer ma commande' }} · {{ number_format($total / 100, 2, ',', ' ') }} €</button>
+@if($staffOrder)
+<p class="payment-note">Paiement sur place lors du retrait.</p>
+@elseif($canPay)
+@php($method = old('payment_method', $methods['onsite']['allowed'] ? 'onsite' : 'online'))
+<fieldset class="payment-choice"><legend>Paiement</legend>
+@foreach(['online', 'onsite'] as $key)
+@php($option = $methods[$key])
+<label @class(['payment-option', 'unavailable' => !$option['allowed']])><input type="radio" name="payment_method" value="{{ $key }}" @checked($option['allowed'] && $method === $key) @disabled(!$option['allowed']) required><span><strong>{{ $option['label'] }}</strong><small>{{ $option['allowed'] ? $option['description'] : $option['reason'] }}@if(!$option['allowed'] && $key === 'onsite' && $customer && $smsCheck) <a href="{{ route('phone.show') }}">Vérifier mon numéro</a>@endif</small></span></label>
+@endforeach
+</fieldset>
 @endif
-@else<p>Connectez-vous pour confirmer votre commande. Votre panier sera conservé.</p><a href="{{ route('login') }}" class="button full">Me connecter</a><a href="{{ route('register') }}" class="text-button">Créer un compte</a>@endif
+@if($canPay)
+<button class="button full" @disabled(!collect($slots)->contains('selectable', true) || collect($lines)->contains('available', false))>{{ $staffOrder ? 'Enregistrer la commande' : 'Confirmer ma commande' }} · {{ number_format($total / 100, 2, ',', ' ') }} €</button>
+@if(!$staffOrder && $methods['online']['allowed'])<p class="muted">Avec le paiement en ligne, vous êtes redirigé vers la page sécurisée de SumUp ; la commande est transmise au restaurant dès le paiement confirmé.</p>@endif
+@else
+<div class="notice" role="status">@foreach($methods as $option)<p>{{ $option['label'] }} : {{ $option['reason'] }}</p>@endforeach</div>
+@if($smsCheck)<a class="button full" href="{{ route('phone.show') }}">Vérifier mon téléphone</a><p class="muted">Votre panier sera conservé.</p>@endif
+@endif
+@else<p>{{ $paymentMethods['onsite']['reason'] ?? 'Connectez-vous pour confirmer votre commande.' }} Votre panier sera conservé.</p><a href="{{ route('login') }}" class="button full">Me connecter</a><a href="{{ route('register') }}" class="text-button">Créer un compte</a>@endif
 </form></section></div>
 @endif
 </x-restaurant-layout>

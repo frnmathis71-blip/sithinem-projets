@@ -174,7 +174,7 @@ test('booking date list follows weekly hours and exceptions and rejects closed d
 test('no open dates never falls back to a closed selectable date', function () {
     DB::table('opening_hours')->update(['is_open' => false]);
     expect(app(SlotService::class)->bookingDates(RestaurantSetting::find(1)))->toBe([]);
-    $this->withSession(['cart' => $this->cart])->get('/panier')->assertOk()->assertSee('Aucune date ouverte')->assertDontSee('type="radio"', false);
+    $this->withSession(['cart' => $this->cart])->get('/panier')->assertOk()->assertSee('Aucune date ouverte')->assertDontSee('name="slot_id"', false);
 });
 
 test('default opening creates fifteen twenty minute slots ending at closing', function () {
@@ -424,8 +424,9 @@ test('orders move one step at a time, never back to received, and the website ha
     app(OrderService::class)->changeStatus($order, $this->admin, 'ready');
     $this->get(route('admin.orders.show', $order))->assertSee('Terminer · retirée');
     app(OrderService::class)->changeStatus($order, $this->admin, 'cancelled');
-    app(OrderService::class)->changeStatus($order, $this->admin, 'preparing');
-    expect($order->fresh()->status)->toBe('preparing');
+    // A cancelled order stays cancelled.
+    expect(fn () => app(OrderService::class)->changeStatus($order, $this->admin, 'preparing'))->toThrow(ValidationException::class);
+    expect($order->fresh()->status)->toBe('cancelled');
 });
 
 test('amount capacity admits many small orders but rejects a large order before the ceiling is reached', function () {

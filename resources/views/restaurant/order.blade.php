@@ -1,5 +1,6 @@
 @php($admin = request()->routeIs('admin.*'))
-@php($paymentNote = $order->payment_method === 'online' ? ($order->paid_at ? 'Payée en ligne.' : ($order->status === 'awaiting_payment' ? 'Paiement en ligne en attente.' : 'Paiement en ligne non abouti.')) : ($order->paid_at ? 'Paiement sur place enregistré.' : 'Paiement sur place lors du retrait.'))
+@php($payment = app(\App\Services\PaymentService::class)->summary($order))
+@php($paymentNote = implode(' · ', $payment['lines']).'.')
 @php($money = fn (int $cents) => number_format($cents / 100, 2, ',', ' ').' €')
 @php($editable = $admin && $order->isActive())
 <x-restaurant-layout :title="'Commande #'.$order->id" :admin="$admin">
@@ -7,12 +8,16 @@
 <a class="back-link" href="{{ route('admin.orders', ['date' => $order->slot->date->format('Y-m-d')]) }}">← Commandes du {{ $order->slot->date->format('d/m/Y') }}</a>
 <div class="admin-page-head">
     <div><p class="eyebrow">{{ $order->number }}</p><h1>Commande #{{ $order->id }}</h1>
-        <p class="order-pills"><span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span><span @class(['badge', 'paid' => $order->paid_at])>{{ $order->paid_at ? ($order->payment_method === 'online' ? 'Payée en ligne' : 'Payée') : ($order->status === 'awaiting_payment' ? 'Paiement en ligne en cours' : 'Paiement sur place') }}</span><span class="badge">{{ ['phone' => 'Téléphone', 'counter' => 'Comptoir'][$order->source] ?? 'Site internet' }}</span></p></div>
+        <p class="order-pills"><span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span><span @class(['badge', 'paid' => $payment['settled'] && $order->paid_at])>{{ $payment['label'] }}</span><span class="badge">{{ ['phone' => 'Téléphone', 'counter' => 'Comptoir'][$order->source] ?? 'Site internet' }}</span></p></div>
 </div>
 @include('restaurant.customer-message')
-@if($order->paid_amount !== null && $order->paid_amount !== $order->total)
-<div class="notice error" role="status">Commande modifiée après paiement : le client a payé {{ $money($order->paid_amount) }} pour un total de {{ $money($order->total) }}. {{ $order->total > $order->paid_amount ? 'Reste à encaisser : '.$money($order->total - $order->paid_amount) : 'À rembourser : '.$money($order->paid_amount - $order->total) }}.</div>
+@if($order->paid_at && $order->status !== 'cancelled' && ($payment['due_on_site'] > 0 || $payment['to_refund'] > 0))
+<div class="notice error" role="status">Commande modifiée après paiement : le client a payé {{ $money((int) $order->paid_amount) }} pour un total de {{ $money($order->total) }}. {{ $payment['due_on_site'] > 0 ? 'Reste à encaisser sur place : '.$money($payment['due_on_site']) : 'À rembourser : '.$money($payment['to_refund']) }}.</div>
 @endif
+@php($failedRefunds = \App\Models\PaymentRefund::query()->whereIn('payment_id', $order->payments->pluck('id'))->where('status', 'failed')->get())
+@foreach($failedRefunds as $refund)
+<div class="notice error" role="alert"><p>Le remboursement de {{ $money($refund->amount) }} ({{ $refund->reason }}) a échoué : {{ $refund->error }}</p><form method="post" action="{{ route('admin.refunds.retry', $refund) }}">@csrf<button class="button small">Réessayer le remboursement</button></form></div>
+@endforeach
 <div class="order-detail-grid">
     <div class="order-main">
         <section class="panel"><h2>Articles</h2>
@@ -61,10 +66,15 @@
             @php($moves = array_values(array_diff(\App\Models\Order::TRANSITIONS[$order->status] ?? [], ['cancelled'])))
             @php($steps = array_keys(\App\Models\Order::TRACKING))
             @php($next = $steps[(int) array_search($order->status, $steps, true) + 1] ?? null)
-            @if($moves)<div class="status-actions">@foreach($moves as $move)<form method="post" action="{{ route('admin.orders.status', $order) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="{{ $move }}"><button @class(['button', 'full', 'secondary' => $move !== $next])>{{ ['preparing' => ['cancelled' => 'Rétablir la commande', 'ready' => 'Revenir à « Acceptée »'][$order->status] ?? 'Accepter la commande', 'ready' => $order->status === 'completed' ? 'Revenir à « Prête »' : 'Marquer comme prête', 'completed' => 'Terminer · retirée ✓'][$move] }}</button></form>@endforeach</div>@endif
+            @if($moves)<div class="status-actions">@foreach($moves as $move)<form method="post" action="{{ route('admin.orders.status', $order) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="{{ $move }}"><button @class(['button', 'full', 'secondary' => $move !== $next])>{{ ['preparing' => ['ready' => 'Revenir à « Acceptée »'][$order->status] ?? 'Accepter la commande', 'ready' => $order->status === 'completed' ? 'Revenir à « Prête »' : 'Marquer comme prête', 'completed' => 'Terminer · retirée ✓'][$move] }}</button></form>@endforeach</div>@endif
             <a class="text-button" href="{{ route('admin.orders.ticket', $order) }}" target="_blank" rel="noopener">Imprimer ou voir le ticket</a>
-            @if(in_array($order->status, [...\App\Models\Order::ACTIVE, 'awaiting_payment'], true))<details class="danger-zone"><summary>Annuler la commande</summary><p class="muted">Le montant du créneau sera libéré. La commande reste dans l’historique.</p><form method="post" action="{{ route('admin.orders.status', $order) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="cancelled"><button class="button secondary full danger">Confirmer l’annulation</button></form></details>@endif
+            @if(in_array($order->status, [...\App\Models\Order::ACTIVE, 'awaiting_payment'], true))<details class="danger-zone"><summary>Annuler la commande</summary><p class="muted">Le montant du créneau sera libéré. La commande reste dans l’historique.@if($payment['online_paid'] > 0) <strong>Le client sera remboursé de {{ $money($payment['online_paid']) }} sur sa carte.</strong>@endif Une commande annulée ne peut pas être rétablie.</p><form method="post" action="{{ route('admin.orders.status', $order) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="cancelled"><button class="button secondary full danger">Confirmer l’annulation</button></form></details>@endif
         </section>
+        @if($order->payments->isNotEmpty())
+        <section class="panel"><h3>Paiement en ligne</h3><ul class="payment-list">@foreach($order->payments->sortByDesc('id') as $attempt)<li><strong>{{ $attempt->checkout_reference }}</strong> · {{ $money($attempt->amount) }} · {{ \App\Models\Payment::STATUSES[$attempt->status] ?? $attempt->status }}{{ $attempt->mode === 'test' ? ' (test)' : '' }}@if($attempt->transaction_code)<br><small>Transaction {{ $attempt->transaction_code }}</small>@endif
+            @foreach($attempt->refunds as $refund)<br><small>Remboursement {{ $money($refund->amount) }} · {{ \App\Models\PaymentRefund::STATUSES[$refund->status] }} · {{ $refund->reason }}</small>@endforeach
+            @if($attempt->sumup_checkout_id)<form method="post" action="{{ route('admin.payments.recheck', $attempt) }}">@csrf<button class="text-button">Re-vérifier le statut</button></form>@endif</li>@endforeach</ul></section>
+        @endif
         <section class="panel"><h3>Suivi de la commande</h3><ol class="timeline">@foreach($histories as $history)<li><strong>{{ \App\Models\Order::HISTORY_LABELS[$history->to_status] ?? $history->to_status }}</strong><span>{{ \Carbon\CarbonImmutable::parse($history->created_at, 'UTC')->timezone('Europe/Paris')->format('d/m à H:i') }}</span></li>@endforeach</ol></section>
     </div>
 </div>
@@ -74,7 +84,10 @@
 @php($guest = $order->isGuest())
 <div data-live-region="order" @if($order->isFollowed() && !$guest) data-order-tracking="{{ route('orders.live') }}" data-signature="{{ \App\Models\Order::liveSignature((int) auth()->id()) }}" @endif>
 @include('restaurant.customer-message')
-<div class="section-heading"><div><p class="eyebrow">{{ $order->number }}</p><h1>{{ $guest && $order->isActive() ? 'Merci, votre commande #'.$order->id.' est enregistrée' : 'Commande #'.$order->id }}</h1></div>@unless($guest && $order->isActive())<span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span>@endunless</div>
+<div class="section-heading"><div><p class="eyebrow">{{ $order->number }}</p><h1>{{ $guest && $order->isActive() ? 'Merci, votre commande #'.$order->id.' est enregistrée' : ($guest && $order->status === 'awaiting_payment' ? 'Commande #'.$order->id.' · paiement en attente' : 'Commande #'.$order->id) }}</h1></div>@unless($guest && $order->isActive())<span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span>@endunless</div>
+@if($order->status === 'awaiting_payment' && !$order->paid_at)
+<div class="notice payment-pending" role="status"><p>Votre commande attend son paiement en ligne. Votre créneau reste réservé jusqu’à {{ app(\App\Services\PaymentService::class)->deadline($order)->timezone('Europe/Paris')->format('H:i') }} ; sans paiement, la commande sera annulée.</p><form method="post" action="{{ route('orders.pay', $order) }}">@csrf<button class="button">Payer maintenant · {{ $money($order->total) }}</button></form></div>
+@endif
 @unless($guest)
 <section class="panel order-tracking">
     <p class="eyebrow">SUIVI EN DIRECT</p>

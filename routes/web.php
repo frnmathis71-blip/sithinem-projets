@@ -4,6 +4,8 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\DynamicMenuController;
 use App\Http\Controllers\OrderPrintController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PaymentSettingsController;
 use App\Http\Controllers\PhoneVerificationController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\PushController;
@@ -38,6 +40,10 @@ Route::get('/creneaux', [StoreController::class, 'slots'])->middleware('throttle
 // only a confirmation page, reachable from the browser session that placed the order.
 Route::post('/commandes', [StoreController::class, 'place'])->block()->middleware('throttle:20,1')->name('orders.store');
 Route::get('/commande-confirmee/{order}', [StoreController::class, 'confirmation'])->middleware('throttle:60,1')->name('orders.confirmation');
+// Online payment (SumUp hosted checkout), for the account or the guest session that placed the order.
+Route::post('/commandes/{order}/paiement', [PaymentController::class, 'pay'])->block()->middleware('throttle:20,1')->name('orders.pay');
+Route::get('/commandes/{order}/paiement/retour', [PaymentController::class, 'return'])->middleware('throttle:30,1')->name('orders.payment.return');
+Route::get('/commandes/{order}/paiement/statut', [PaymentController::class, 'status'])->middleware('throttle:120,1')->name('orders.payment.status');
 Route::middleware('auth')->group(function () {
     Route::get('/verifier-telephone', [PhoneVerificationController::class, 'show'])->name('phone.show');
     Route::post('/verifier-telephone/envoi', [PhoneVerificationController::class, 'send'])->block()->middleware('throttle:20,1')->name('phone.send');
@@ -86,6 +92,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::patch('/creneaux/{slot}', [AdminController::class, 'saveSlot'])->name('slots.update');
     Route::patch('/parametres', [AdminController::class, 'settings'])->name('settings');
     Route::get('/calendrier', [AdminController::class, 'calendar'])->name('calendar');
+    Route::get('/paiements', [PaymentSettingsController::class, 'index'])->name('payments');
+    Route::patch('/paiements', [PaymentSettingsController::class, 'update'])->name('payments.update');
+    Route::post('/paiements/tester', [PaymentSettingsController::class, 'test'])->middleware('throttle:10,1')->name('payments.test');
+    Route::post('/paiements/{payment}/verifier', [PaymentSettingsController::class, 'recheck'])->middleware('throttle:30,1')->name('payments.recheck');
+    Route::post('/remboursements/{refund}/relancer', [PaymentSettingsController::class, 'retryRefund'])->middleware('throttle:10,1')->name('refunds.retry');
     Route::get('/contact', [AdminController::class, 'contact'])->name('contact');
     Route::patch('/contact', [AdminController::class, 'saveContact'])->name('contact.update');
     Route::post('/horaires', [AdminController::class, 'saveHours'])->name('hours');

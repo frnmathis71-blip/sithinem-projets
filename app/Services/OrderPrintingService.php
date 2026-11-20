@@ -99,6 +99,11 @@ class OrderPrintingService
         $lines = ['SITHINEM', 'COMMANDE #'.$order->id, $order->number,
             $order->slot->date->format('d/m/Y').' - Retrait '.substr($order->slot->starts_at, 0, 5),
             $order->customer_name, Order::STATUSES[$order->status], str_repeat('-', 24)];
+        // How the order is paid, or still has to be: read by the counter at pickup.
+        foreach (app(PaymentService::class)->summary($order)['lines'] as $line) {
+            $lines[] = mb_strtoupper(str_replace('€', 'EUR', $line));
+        }
+        $lines[] = str_repeat('-', 24);
         foreach ($order->items as $item) {
             if ($item->item_type === 'promotion') {
                 // Price information only: the free dishes already have their own line.
