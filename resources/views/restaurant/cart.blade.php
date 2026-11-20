@@ -56,7 +56,7 @@
 @if($staffOrder || $customer || $guestCanOrder)
 <label for="customer-message">{{ $staffOrder ? 'Consignes du client (facultatif)' : 'Message pour le restaurant (facultatif)' }}</label>
 <textarea id="customer-message" name="customer_message" rows="4" maxlength="1000" aria-describedby="customer-message-help" placeholder="Ex. : sans oignons dans le plat de poulet. Précisez le plat concerné et toute allergie.">{{ old('customer_message') }}</textarea>
-<p id="customer-message-help" class="muted">Allergies, ingrédient à retirer ou autre précision · 1 000 caractères maximum.</p>
+<p id="customer-message-help" class="muted">Allergies, ingrédient à retirer ou autre précision · 1 000 caractères maximum · <a href="{{ route('allergens') }}" target="_blank" rel="noopener">Voir le tableau des allergènes</a></p>
 {{-- An online order needs a verified phone when SMS verification is on. --}}
 @php($verified = !$smsCheck || $customer?->phone_verified_at)
 @if($staffOrder || !$customer)
