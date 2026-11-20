@@ -9,6 +9,7 @@
     </div>
     <div class="two-fields">
         <label>Étape<select name="steps[{{ $index }}][required]" data-step-input><option value="1" @selected($step['required'] ?? true)>Obligatoire</option><option value="0" @selected(!($step['required'] ?? true))>Facultative</option></select></label>
+        <label>Choix<select name="steps[{{ $index }}][included]" data-step-input><option value="0">Au choix</option><option value="1" @selected(!empty($step['included']))>Inclus : tous les articles, sans choix</option></select></label>
         <label>Selon le plat choisi<select name="steps[{{ $index }}][depends_on]" data-step-input><option value="">Tous les produits de la catégorie</option>@foreach(range(1, 9) as $rank)<option value="{{ $rank }}" @selected((string) ($step['depends_on'] ?? '') === (string) $rank)>Seulement ceux autorisés par le plat de l’étape {{ $rank }}</option>@endforeach</select></label>
     </div>
     <div class="two-fields">

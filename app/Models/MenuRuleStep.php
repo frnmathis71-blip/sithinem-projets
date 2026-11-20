@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One step of a menu made of steps: the customer picks between min_choices and max_choices products of the category
  * (none at all when the step is optional). With depends_on, only the products allowed by the dish chosen at that
- * earlier step (1-based rank) are offered: the sides of a kids' dish, for instance.
+ * earlier step (1-based rank) are offered: the sides of a kids' dish, for instance. An included step offers no choice:
+ * every available article of its category (allowed by the dish) comes with the menu.
  *
  * @property int $id
  * @property int $menu_rule_id
@@ -19,18 +20,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $min_choices
  * @property int $max_choices
  * @property int|null $depends_on
+ * @property bool $included
  * @property-read Category|null $category
  */
 class MenuRuleStep extends Model
 {
     protected $guarded = [];
 
-    protected $attributes = ['position' => 0, 'required' => true, 'min_choices' => 1, 'max_choices' => 1];
+    protected $attributes = ['position' => 0, 'required' => true, 'min_choices' => 1, 'max_choices' => 1, 'included' => false];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['category_id' => 'integer', 'position' => 'integer', 'required' => 'boolean', 'min_choices' => 'integer', 'max_choices' => 'integer', 'depends_on' => 'integer'];
+        return ['category_id' => 'integer', 'position' => 'integer', 'required' => 'boolean', 'min_choices' => 'integer', 'max_choices' => 'integer', 'depends_on' => 'integer', 'included' => 'boolean'];
     }
 
     /** @return BelongsTo<Category, $this> */

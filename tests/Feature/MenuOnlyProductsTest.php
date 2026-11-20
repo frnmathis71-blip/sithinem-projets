@@ -234,7 +234,7 @@ test('the type of a formula is chosen on the formula and gives one article of ea
         ->and($steps->pluck('category_id')->all())->toBe($kids->categories->modelKeys())
         ->and($steps->pluck('depends_on')->all())->toBe([null, 1, null, null])
         ->and($steps->every(fn ($step) => $step->required && $step->min_choices === 1 && $step->max_choices === 1))->toBeTrue();
-    $this->get(route('admin.menu-rules.edit', $menu))->assertOk()->assertSeeInOrder(['<li>1. Plat enfant</li>', '<li>2. Accompagnement enfant</li>', '<li>3. Dessert enfant</li>', '<li>4. Boisson enfant</li>'], false);
+    $this->get(route('admin.menu-rules.edit', $menu))->assertOk()->assertSeeInOrder(['1. Plat enfant', '2. Accompagnement enfant', '3. Dessert enfant', '4. Boisson enfant']);
     // Saving again (or from the Windows application, without the type) keeps the same steps.
     $this->post(route('admin.menu-rules.save', $menu), [...$base, 'mode' => 'type:'.$kids->id, 'price' => '8'])->assertSessionHasNoErrors();
     $this->post(route('admin.menu-rules.save', $menu), [...$base, 'price' => '8', 'menu_category' => ''])->assertSessionHasNoErrors();
@@ -269,4 +269,41 @@ test('a new menu type is created with its categories, which only take sides of t
     expect(MenuType::query()->whereKey($midi->id)->exists())->toBeFalse()->and($formula->menu_type_id)->toBeNull()
         ->and($formula->uses_steps)->toBeTrue()->and($formula->menuSteps)->toHaveCount(4)
         ->and(Category::query()->where('name', 'Plat midi')->value('menu_only'))->toBeTruthy();
+});
+
+test('a step can include every article of its category instead of offering a choice', function () {
+    // The sides are included: the dish brings every side it allows, nothing to choose.
+    $this->steps[1]->update(['included' => true]);
+    $line = $this->menus->quote(($this->choice)([[$this->nouilles->id], [], [], [$this->jus->id]]), 1);
+    expect(array_column($line['composition'], 'name'))->toBe(['Nouilles', 'Mini nems', 'Poulet frit', 'Jus de pomme'])
+        ->and($line['unit_price'])->toBe(750)
+        ->and($line['composition'][1]['included'])->toBeTrue();
+    // A crafted choice at an included step is ignored; the rice only brings the fried chicken it allows.
+    $line = $this->menus->quote(($this->choice)([[$this->riz->id], [$this->nems->id], [], [$this->jus->id]]), 1);
+    expect(array_column($line['composition'], 'name'))->toBe(['Riz cantonnais', 'Poulet frit', 'Jus de pomme']);
+
+    $this->get(route('menus.show', $this->menu))->assertOk()->assertSee('Inclus dans le menu')
+        ->assertDontSee('name="steps['.$this->steps[1]->id.'][]"', false)->assertSee('Étape 1 / 3');
+    $this->post(route('menus.add'), ['menu_steps' => 1, 'rule_id' => $this->menu->id, 'steps' => [$this->steps[0]->id => [$this->riz->id], $this->steps[3]->id => [$this->jus->id]]])->assertSessionHasNoErrors();
+    $this->get(route('cart'))->assertOk()->assertSeeInOrder(['Riz cantonnais', 'Poulet frit', 'Jus de pomme']);
+
+    // Included articles all sold out: the menu is unavailable while the step is mandatory.
+    $this->poulet->update(['available' => false]);
+    $this->nems->update(['available' => false]);
+    expect($this->menus->stepChoices($this->menu)['available'])->toBeFalse();
+});
+
+test('the manager includes a category of a menu type instead of offering a choice', function () {
+    $kids = MenuType::query()->with('categories')->where('name', 'Menu enfant')->firstOrFail();
+    $side = $this->kids['Accompagnement enfant'];
+    $base = ['name' => 'Menu Enfant', 'price' => '8', 'available' => 1, 'visible' => 1, 'position' => 0, 'menu_category' => '', 'mode' => 'type:'.$kids->id];
+    $this->actingAs($this->admin)->post(route('admin.menu-rules.save'), [...$base, 'type_included' => [$side->id => 1]])->assertSessionHasNoErrors();
+    $menu = MenuRule::query()->where('name', 'Menu Enfant')->firstOrFail();
+    expect($menu->menuSteps->pluck('included')->all())->toBe([false, true, false, false]);
+    $this->get(route('admin.menu-rules.edit', $menu))->assertOk()->assertSee('Inclus (tous les articles)');
+    // Saved again without the field (Windows application): kept.
+    $this->post(route('admin.menu-rules.save', $menu), array_diff_key($base, ['mode' => true]))->assertSessionHasNoErrors();
+    expect($menu->fresh()->menuSteps->pluck('included')->all())->toBe([false, true, false, false]);
+    $this->post(route('admin.menu-rules.save', $menu), [...$base, 'type_included' => [$side->id => 0]])->assertSessionHasNoErrors();
+    expect($menu->fresh()->menuSteps->pluck('included')->all())->toBe([false, false, false, false]);
 });
