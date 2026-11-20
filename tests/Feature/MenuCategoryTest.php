@@ -29,10 +29,12 @@ test('customers see category tiles first, then the formulas of the chosen one, w
     MenuRule::create(['name' => 'Entrée + Plat', 'category_key' => 'starter,main', 'menu_category_id' => $classic->id]);
     MenuRule::create(['name' => 'Plat du chef + Dessert', 'category_key' => 'chef_main,dessert', 'menu_category_id' => $chef->id]);
     MenuRule::create(['name' => 'Formule masquée', 'category_key' => 'main,dessert', 'menu_category_id' => $classic->id, 'visible' => false]);
-    MenuRule::create(['name' => 'Ancienne formule', 'category_key' => 'main,dessert']);
+    $old = MenuRule::create(['name' => 'Ancienne formule', 'category_key' => 'main,dessert']);
 
     $this->get(route('menus.index'))->assertOk()
-        ->assertSeeInOrder(['Formules plat du chef', 'Formules classiques', 'Autres'])
+        // Formulas without a category appear directly, after the category tiles, with no "Autres" tile.
+        ->assertSeeInOrder(['Formules plat du chef', 'Formules classiques', 'Ancienne formule'])
+        ->assertSee(route('menus.show', $old), false)->assertDontSee('>Autres<', false)
         ->assertSee('/storage/catalog/chef.webp')->assertSee('menu-tile-art', false)
         ->assertSee(route('menus.index', ['categorie' => $classic->id]), false)
         ->assertDontSee('Catégorie vide')->assertDontSee('Entrée + Plat');
@@ -40,8 +42,8 @@ test('customers see category tiles first, then the formulas of the chosen one, w
     $this->get(route('menus.index', ['categorie' => $classic->id]))->assertOk()
         ->assertSee('Entrée + Plat')->assertSee('Retour aux catégories')
         ->assertDontSee('Plat du chef + Dessert')->assertDontSee('Formule masquée')->assertDontSee('Ancienne formule');
-    // Formulas created before the categories stay orderable, under "Autres".
-    $this->get(route('menus.index', ['categorie' => 'autres']))->assertOk()->assertSee('Ancienne formule')->assertDontSee('Entrée + Plat');
+    // The former "Autres" link brings back to the tab, where these formulas are listed directly.
+    $this->get(route('menus.index', ['categorie' => 'autres']))->assertRedirect(route('menus.index'));
     // An emptied or deleted category brings back to the tiles.
     $this->get(route('menus.index', ['categorie' => 999]))->assertRedirect(route('menus.index'));
     $this->get(route('menus.index', ['categorie' => 'n’importe quoi']))->assertRedirect(route('menus.index'));
@@ -52,12 +54,12 @@ test('the formula page leads back to its category', function () {
     $rule = MenuRule::create(['name' => 'Entrée + Plat', 'category_key' => 'starter,main', 'menu_category_id' => $classic->id]);
     $old = MenuRule::create(['name' => 'Ancienne formule', 'category_key' => 'starter,main']);
     $this->get(route('menus.show', $rule))->assertOk()->assertSee(route('menus.index', ['categorie' => $classic->id]), false);
-    $this->get(route('menus.show', $old))->assertOk()->assertSee(route('menus.index', ['categorie' => 'autres']), false);
+    $this->get(route('menus.show', $old))->assertOk()->assertSee('href="'.route('menus.index').'"', false);
 });
 
 test('the manager creates a category from the formula form, with an optional photo', function () {
     Storage::fake('public');
-    $this->actingAs($this->admin)->get(route('admin.menu-rules.create'))->assertOk()->assertSee('+ Nouvelle catégorie')->assertSee('Autres (sans catégorie)');
+    $this->actingAs($this->admin)->get(route('admin.menu-rules.create'))->assertOk()->assertSee('+ Nouvelle catégorie')->assertSee('Aucune : directement dans l’onglet Menus');
 
     $this->post(route('admin.menu-rules.save'), [...$this->formula, 'name' => 'Entrée + Plat', 'menu_category' => 'new', 'new_category_name' => '  Formules classiques ', 'new_category_image' => UploadedFile::fake()->image('tuile.jpg', 800, 600)])->assertSessionHasNoErrors();
     $category = MenuCategory::query()->sole();
@@ -116,7 +118,7 @@ test('the manager renames, illustrates and reorders categories from the formulas
     MenuRule::create(['name' => 'Entrée + Plat', 'category_key' => 'starter,main', 'menu_category_id' => $first->id]);
     MenuRule::create(['name' => 'Ancienne formule', 'category_key' => 'starter,main']);
     $this->actingAs($this->admin)->get(route('admin.menu-rules'))->assertOk()
-        ->assertSeeInOrder(['Formules classiques', 'Entrée + Plat', 'Formules plat du chef', 'Aucune formule dans cette catégorie', 'Autres', 'Ancienne formule']);
+        ->assertSeeInOrder(['Formules classiques', 'Entrée + Plat', 'Formules plat du chef', 'Aucune formule dans cette catégorie', 'Directement dans l’onglet Menus', 'Ancienne formule']);
 
     $this->post(route('admin.menu-categories.save', $second), ['name' => 'Les formules du chef', 'image' => UploadedFile::fake()->image('chef.png', 600, 400)])->assertSessionHasNoErrors();
     $second->refresh();

@@ -21,7 +21,7 @@
 @php($otherRules = $byCategory->get(0, collect()))
 @if($otherRules->isNotEmpty())
 <section class="menu-category-admin" id="categorie-autres">
-    <div class="section-heading"><div><h2>{{ $menuCategories->isEmpty() ? 'Vos formules' : 'Autres' }}</h2>@if($menuCategories->isNotEmpty())<span class="muted">Formules sans catégorie, affichées en dernier. Ouvrez une formule pour lui choisir une catégorie.</span>@endif</div></div>
+    <div class="section-heading"><div><h2>{{ $menuCategories->isEmpty() ? 'Vos formules' : 'Directement dans l’onglet Menus' }}</h2>@if($menuCategories->isNotEmpty())<span class="muted">Formules sans catégorie : vos clients les voient directement dans l’onglet Menus, après les catégories. Ouvrez une formule pour lui choisir une catégorie.</span>@endif</div></div>
     <div class="order-list">@foreach($otherRules as $rule)@include('restaurant.admin.menu-rule-row')@endforeach</div>
 </section>
 @endif

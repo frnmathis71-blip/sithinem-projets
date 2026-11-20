@@ -1,7 +1,7 @@
 {{-- A menu made of steps (kids' menu, lunch menu…): one screen per step, in order. The server checks every choice again. --}}
 @php($money = fn (int $cents) => number_format($cents / 100, 2, ',', ' ').' €')
 <x-restaurant-layout :title="$rule->label()">
-<div class="section-heading story-heading"><div><p class="eyebrow">VOTRE MENU, À VOTRE GOÛT</p><h1>{{ $rule->label() }}</h1>@if($rule->description)<p>{{ $rule->description }}</p>@endif</div><a href="{{ route('menus.index', ['categorie' => $rule->menu_category_id ?? \App\Models\MenuCategory::OTHERS_KEY]) }}">← Les menus</a></div>
+<div class="section-heading story-heading"><div><p class="eyebrow">VOTRE MENU, À VOTRE GOÛT</p><h1>{{ $rule->label() }}</h1>@if($rule->description)<p>{{ $rule->description }}</p>@endif</div><a href="{{ ($rule->menu_category_id ? route('menus.index', ['categorie' => $rule->menu_category_id]) : route('menus.index')) }}">← Les menus</a></div>
 <form method="post" action="{{ route('menus.add') }}" class="formula-story" data-step-menu data-base-price="{{ $rule->price }}">@csrf
 <input type="hidden" name="rule_id" value="{{ $rule->id }}"><input type="hidden" name="menu_steps" value="1">
 <div class="story-progress"><span data-story-progress aria-live="polite">Étape 1 / {{ count($steps) }}</span><span class="muted">Un choix par écran</span><progress data-story-bar max="{{ count($steps) }}" value="1" aria-label="Progression dans le menu"></progress></div>
