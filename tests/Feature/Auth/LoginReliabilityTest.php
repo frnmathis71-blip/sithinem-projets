@@ -48,13 +48,6 @@ test('the profile refuses an address already used with another case', function (
         ->assertHasErrors(['email' => 'unique']);
 });
 
-test('the Windows application accepts the email whatever its case', function () {
-    User::factory()->create(['email' => 'admin@example.com'])->forceFill(['role' => 'admin'])->save();
-
-    $this->postJson(route('desktop.login'), ['email' => ' Admin@Example.com', 'password' => 'password'])
-        ->assertOk()->assertJsonStructure(['token']);
-});
-
 test('the admin console command finds the account whatever the case typed', function () {
     $user = User::factory()->create(['email' => 'gerant@example.com']);
 

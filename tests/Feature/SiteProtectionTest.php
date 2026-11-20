@@ -40,8 +40,8 @@ test('another domain of the site is redirected to the canonical one, so its form
     $this->get('https://sithinem.test/?type=product')->assertStatus(308)->assertRedirect('https://www.sithinem.test/?type=product');
     $this->post('https://sithinem.test/panier', ['type' => 'product', 'id' => 1, 'quantity' => 1])->assertStatus(308)->assertRedirect('https://www.sithinem.test/panier');
     $this->get('https://www.sithinem.test/cgu')->assertOk();
-    // The Windows application keeps its bearer token: no redirect on the API.
-    $this->getJson('https://sithinem.test/api/desktop/session')->assertStatus(401);
+    // The API (SumUp webhook) answers on any host: no redirect.
+    $this->postJson('https://sithinem.test/api/payments/sumup', [])->assertNoContent();
 });
 
 test('production enforces HTTPS even when the explicit flag is false', function () {

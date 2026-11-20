@@ -16,7 +16,7 @@ use App\Services\OrderPrintingService;
 use App\Services\OrderService;
 use App\Services\SlotService;
 use App\Services\StatisticsService;
-use App\Support\DesktopPresenter;
+use App\Support\OrderPresenter;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,7 +48,7 @@ class AdminController extends Controller
         $data = ['preparing' => $orders->whereIn('status', Order::ACTIVE)->count(), 'date' => $board['date'], 'date_label' => $day->translatedFormat('l j F Y'), 'html' => $html, 'signature' => hash('sha256', $html)];
         if ($request->boolean('incoming')) {
             // "Mode commande": today's orders still waiting to be accepted, whatever day or view the board shows.
-            $data['incoming'] = app(AdminOperations::class)->incomingOrders()->map(fn (Order $order) => DesktopPresenter::order($order))->values()->all();
+            $data['incoming'] = app(AdminOperations::class)->incomingOrders()->map(fn (Order $order) => OrderPresenter::order($order))->values()->all();
         }
 
         return response()->json($data)->header('Cache-Control', 'no-store');

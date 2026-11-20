@@ -59,7 +59,7 @@ Toute la règle est dans `PaymentService::allowedPaymentMethods()` :
 - « Exiger un numéro vérifié pour payer sur place » est réglable dans l’admin (activé par défaut).
 - Pas d’impasse : la vérification n’est exigée que si le client a une autre solution (payer en ligne, ou vérifier son numéro quand la vérification SMS est active). Si le paiement en ligne est coupé et que la vérification SMS est inactive, le paiement sur place reste ouvert à tous.
 - **Vérification des invités (à venir)** : le futur parcours SMS n’aura qu’à enregistrer le numéro vérifié en session (`verified_guest_phones` → `[numéro normalisé => date ISO]`) ; `PaymentService::guestPhoneVerifiedAt()` le lit déjà et la date est copiée dans `orders.phone_verified_at`.
-- Les commandes saisies par le personnel (téléphone, comptoir, application Windows) sont toujours payées sur place.
+- Les commandes saisies par le personnel (téléphone, comptoir) sont toujours payées sur place.
 
 ## 5. Tester
 

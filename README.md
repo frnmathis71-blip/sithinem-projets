@@ -1,7 +1,5 @@
 # Sithi Nem — commandes à emporter
 
-L’[application Windows et son installateur](docs/application-windows.md) permettent de gérer les commandes, saisir les commandes téléphone/comptoir et configurer l’impression des tickets depuis un poste Windows.
-
 Application Laravel 13 / Livewire 4 / Blade / Tailwind. Paiement exclusivement sur place. L’authentification Fortify du projet est conservée. L’administration nécessite le rôle `admin` ; les inscriptions créent uniquement des clients.
 
 ## Démarrer en local
