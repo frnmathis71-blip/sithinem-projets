@@ -72,7 +72,7 @@
 <fieldset class="payment-choice"><legend>Paiement</legend>
 @foreach(['online', 'onsite'] as $key)
 @php($option = $methods[$key])
-<label @class(['payment-option', 'unavailable' => !$option['allowed']])><input type="radio" name="payment_method" value="{{ $key }}" @checked($option['allowed'] && $method === $key) @disabled(!$option['allowed']) required><span><strong>{{ $option['label'] }}</strong><small>{{ $option['allowed'] ? $option['description'] : $option['reason'] }}@if(!$option['allowed'] && $key === 'onsite' && $customer && $smsCheck) <a href="{{ route('phone.show') }}">Vérifier mon numéro</a>@endif</small></span></label>
+<label @class(['payment-option', 'unavailable' => !$option['allowed']])><input type="radio" name="payment_method" value="{{ $key }}" @checked($option['allowed'] && $method === $key) @disabled(!$option['allowed']) required><span>@if($key === 'online')<span style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>{{ $option['label'] }}</strong><span class="card-logos" style="display:inline-flex;flex-direction:row;gap:4px;{{ $option['allowed'] ? '' : 'opacity:.5' }}" aria-label="Cartes acceptées : CB, Visa, Mastercard">@foreach(['cb' => 'CB', 'visa' => 'Visa', 'mastercard' => 'Mastercard'] as $file => $brand)<img src="{{ asset('images/cards/'.$file.'.svg') }}" alt="{{ $brand }}" width="38" height="24" loading="lazy">@endforeach</span></span>@else<strong>{{ $option['label'] }}</strong>@endif<small>{{ $option['allowed'] ? $option['description'] : $option['reason'] }}@if(!$option['allowed'] && $key === 'onsite' && $customer && $smsCheck) <a href="{{ route('phone.show') }}">Vérifier mon numéro</a>@endif</small></span></label>
 @endforeach
 </fieldset>
 @endif

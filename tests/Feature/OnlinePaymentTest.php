@@ -243,7 +243,7 @@ test('the webhook answers 503 when SumUp cannot be read, so that SumUp sends it 
 test('online payment switched off: no card option, the message is shown and an online order is refused', function () {
     PaymentSetting::query()->whereKey(1)->update(['online_enabled' => false, 'online_disabled_message' => 'Paiement en ligne en maintenance.']);
     $html = $this->withSession(['cart' => $this->cart])->get(route('cart'))->assertOk()->assertSee('Paiement en ligne en maintenance.')->getContent();
-    expect($html)->toMatch('/value="online"\s+disabled/');
+    expect($html)->toMatch('/value="online"\s+disabled/')->toContain('images/cards/visa.svg')->toContain('images/cards/mastercard.svg')->toContain('images/cards/cb.svg');
     $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)())->assertSessionHasErrors(['payment_method' => 'Paiement en ligne en maintenance.']);
     expect(Order::query()->count())->toBe(0)->and($this->sumup->created)->toBe(0);
     // An order already waiting cannot open a new checkout either.
