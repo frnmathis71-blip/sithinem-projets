@@ -18,7 +18,7 @@ class PromotionController extends Controller
         return view('restaurant.admin.promotion', [
             'promotion' => $promotion ? Promotion::query()->findOrFail($promotion) : new Promotion,
             'categories' => Category::query()->orderBy('position')->orderBy('id')->get(),
-            'products' => Product::query()->whereNull('parent_id')->where('offer_only', false)->orderBy('name')->get(['id', 'name']),
+            'products' => Product::query()->whereNull('parent_id')->soldAlone()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 

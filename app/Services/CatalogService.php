@@ -70,9 +70,16 @@ class CatalogService
         return true;
     }
 
-    public function productAvailable(Product $product, bool $insideOffer = false, ?CarbonImmutable $pickup = null): bool
+    /**
+     * @param  bool  $insideMenu  Checked as a choice of a menu made of steps: the only place where products of a
+     *                            category reserved for menus can be sold.
+     */
+    public function productAvailable(Product $product, bool $insideOffer = false, ?CarbonImmutable $pickup = null, bool $insideMenu = false): bool
     {
         if ($product->trashed() || ! $product->available || $product->has_variants || ! $product->availableOn($pickup)) {
+            return false;
+        }
+        if ($product->menuOnly() && ! $insideMenu) {
             return false;
         }
         if ($product->offer_only && ! $insideOffer) {
@@ -101,7 +108,7 @@ class CatalogService
         foreach (array_keys($cart) as $key) {
             try {
                 if (str_starts_with($key, 'composed:')) {
-                    $entries = Product::query()->with('parent')->whereIn('id', app(DynamicMenuService::class)->decode($key)['selections'])->get()->all();
+                    $entries = Product::query()->with('parent')->whereIn('id', app(DynamicMenuService::class)->productIds($key))->get()->all();
                 } else {
                     [$type, $id] = array_pad(explode(':', $key, 2), 2, '');
                     $item = $this->model($type)::query()->find($id);

@@ -90,7 +90,7 @@ class CardController extends Controller
             'categories' => collect(DynamicMenuService::CATEGORIES)->map(fn ($code) => ['code' => $code, 'label' => Category::LABELS[$code]])->all(),
             'formulas' => MenuRule::query()->orderBy('position')->orderBy('id')->get()->map(fn (MenuRule $rule) => [
                 'id' => $rule->id, 'name' => $rule->name, 'label' => $rule->label(), 'description' => $rule->description, 'price' => $rule->price,
-                'categories' => $rule->categories(), 'categories_label' => $rule->categoryLabel(), 'available' => $rule->available, 'visible' => $rule->visible, 'position' => $rule->position,
+                'categories' => $rule->categories(), 'categories_label' => $rule->categoryLabel(), 'uses_steps' => $rule->uses_steps, 'available' => $rule->available, 'visible' => $rule->visible, 'position' => $rule->position,
             ])->values(),
         ]);
     }

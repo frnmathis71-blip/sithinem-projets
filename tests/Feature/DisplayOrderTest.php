@@ -11,6 +11,8 @@ use Illuminate\Http\Request;
 
 beforeEach(function () {
     $this->actingAs(User::factory()->create(['role' => 'admin']));
+    // These tests count every category: start without those created for the kids' menu.
+    Category::query()->where('menu_only', true)->delete();
 });
 
 function categoryNames(): array

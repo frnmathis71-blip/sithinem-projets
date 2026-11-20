@@ -15,8 +15,26 @@
 <input type="hidden" name="available" value="0"><label class="checkbox-label"><input type="checkbox" name="available" value="1" @checked(old('available', $rule->available))> Formule active</label><p class="muted">Une formule inactive ne peut plus être commandée ni proposée en conversion.</p>
 <input type="hidden" name="visible" value="0"><label class="checkbox-label"><input type="checkbox" name="visible" value="1" @checked(old('visible', $rule->visible))> Visible dans l’onglet Menus</label><p class="muted">Une formule masquée mais active reste accessible par son lien et peut être proposée si elle fait économiser sur le panier.</p>
 </section>
-<section class="panel"><h2>Catégories de la formule</h2><p>Un produit par catégorie. Choisissez un plat classique <em>ou</em> un plat du chef ; les formules sans plat sont aussi possibles.</p><fieldset><legend class="sr-only">Catégories incluses</legend><div class="menu-category-grid">@foreach(\App\Services\DynamicMenuService::CATEGORIES as $code)<label class="menu-category"><input type="checkbox" name="categories[]" value="{{ $code }}" @checked(in_array($code, old('categories', $rule->exists ? $rule->categories() : [])))> {{ \App\Models\Category::LABELS[$code] }}</label>@endforeach</div></fieldset>
-<p class="notice" data-formula-side-note aria-live="polite">Plat classique : accompagnement ajouté automatiquement. Plat du chef : garniture déjà incluse, aucun choix séparé.</p><button class="button full">{{ $archived ? 'Enregistrer et restaurer la formule' : 'Enregistrer la formule' }}</button></section>
+@php($mode = old('mode', $rule->uses_steps ? 'steps' : 'categories'))
+@php($allCategories = \App\Models\Category::query()->orderBy('position')->orderBy('id')->get())
+@php($stepRows = old('steps', $rule->exists ? $rule->menuSteps->map(fn ($step) => ['id' => $step->id, 'category_id' => $step->category_id, 'label' => $step->label, 'required' => $step->required, 'min_choices' => $step->min_choices, 'max_choices' => $step->max_choices, 'depends_on' => $step->depends_on])->all() : []))
+@php($stepRows = array_values($stepRows ?: [['category_id' => '', 'label' => '', 'required' => true, 'min_choices' => 1, 'max_choices' => 1, 'depends_on' => '']]))
+<section class="panel"><h2>Composition de la formule</h2>
+<fieldset><legend>Type de formule</legend>
+<label class="checkbox-label"><input type="radio" name="mode" value="categories" data-formula-mode @checked($mode !== 'steps')> Par types de plats : un produit par type (entrée, plat, dessert…)</label>
+<label class="checkbox-label"><input type="radio" name="mode" value="steps" data-formula-mode @checked($mode === 'steps')> Par étapes : chaque étape puise dans une catégorie (menu enfant, menu midi…)</label>
+</fieldset>
+<div data-formula-categories @if($mode === 'steps') hidden @endif>
+<h3>Catégories de la formule</h3><p>Un produit par catégorie. Choisissez un plat classique <em>ou</em> un plat du chef ; les formules sans plat sont aussi possibles.</p><fieldset><legend class="sr-only">Catégories incluses</legend><div class="menu-category-grid">@foreach(\App\Services\DynamicMenuService::CATEGORIES as $code)<label class="menu-category"><input type="checkbox" name="categories[]" value="{{ $code }}" @checked(in_array($code, old('categories', $rule->exists ? $rule->categories() : [])))> {{ \App\Models\Category::LABELS[$code] }}</label>@endforeach</div></fieldset>
+<p class="notice" data-formula-side-note aria-live="polite">Plat classique : accompagnement ajouté automatiquement. Plat du chef : garniture déjà incluse, aucun choix séparé.</p></div>
+<div data-formula-steps @if($mode !== 'steps') hidden @endif>
+<p>Le client passe les étapes dans l’ordre. Les produits des catégories « Réservées aux menus » ne sont vendus que de cette façon. Le prix du menu s’ajoute aux suppléments éventuels des produits choisis. Un produit indisponible disparaît des choix ; si une étape obligatoire n’a plus de choix, le menu devient indisponible.</p>
+<div data-step-rows>@foreach($stepRows as $index => $step)@include('restaurant.admin.menu-step-fields', ['index' => $index, 'step' => $step])@endforeach</div>
+<button type="button" class="button secondary small" data-add-step>Ajouter une étape +</button>
+<p class="muted">Exemple du menu enfant : 1. Plat enfant (obligatoire, 1 choix) · 2. Accompagnement enfant, selon le plat de l’étape 1 · 3. Dessert enfant · 4. Boisson enfant.</p>
+<template data-step-template>@include('restaurant.admin.menu-step-fields', ['index' => '__INDEX__', 'step' => []])</template>
+</div>
+<button class="button full">{{ $archived ? 'Enregistrer et restaurer la formule' : 'Enregistrer la formule' }}</button></section>
 </form>
 @if($rule->exists && !$archived)<form class="mt-6" method="post" action="{{ route('admin.menu-rules.archive', $rule) }}">@csrf @method('DELETE')<button class="text-button">Archiver cette formule</button><p class="muted">Elle ne sera plus proposée. Les anciennes commandes seront conservées et vous pourrez la restaurer depuis les <a href="{{ route('admin.archives') }}">archives</a>.</p></form>@endif
 </x-restaurant-layout>

@@ -72,7 +72,7 @@ class PromotionService
     /** Does the dish (or the dish its variant belongs to) fall within this target? */
     public function matches(?string $targetType, ?int $targetId, Product $product): bool
     {
-        if ($product->offer_only) {
+        if ($product->offer_only || $product->menuOnly()) {
             return false;
         }
         $owner = $product->parent ?? $product;

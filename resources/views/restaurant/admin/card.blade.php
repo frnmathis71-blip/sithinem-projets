@@ -10,6 +10,7 @@
     </div>
     <details id="categories" class="panel card-categories">
         <summary>Modifier les catégories de nourriture</summary>
+        <p class="muted">Une catégorie « Réservée aux menus » n’a pas d’onglet sur la carte : ses produits ne se vendent jamais seuls, uniquement comme choix d’une étape de menu (menu enfant, menu midi…).</p>
         <p class="muted">Les déclinaisons d’un plat partagent sa catégorie. Les onglets apparaissent sur la carte dans l’ordre ci-dessous, après « Tout voir » : utilisez les flèches ou choisissez directement une position, les autres se décalent automatiquement. Les onglets « Offres » et « Menus » se déplacent de la même façon.</p>
         @php($tabs = \App\Support\CatalogTabs::ordered($categories))
         @php($tabCount = count($tabs))
@@ -34,6 +35,7 @@
                 @csrf<input type="hidden" name="id" value="{{ $category->id }}">
                 <label>Nom de la catégorie<input name="name" value="{{ $category->name }}" required maxlength="255"></label>
                 <label>Type de produits<select name="code"><option value="">À classer</option>@foreach(\App\Models\Category::LABELS as $code => $label)<option value="{{ $code }}" @selected(($category->code ?? '') === $code)>{{ $label }}</option>@endforeach</select></label>@include('restaurant.admin.position-select', ['selected' => $rank, 'count' => $tabCount])
+                <input type="hidden" name="menu_only" value="0"><label class="checkbox-label"><input type="checkbox" name="menu_only" value="1" @checked($category->menu_only)> Réservée aux menus</label>
                 <button class="button small secondary">Enregistrer</button>
             </form>
             <details class="category-delete">
@@ -50,13 +52,14 @@
         <form class="filter-form" method="post" action="{{ route('admin.categories.save') }}">
             @csrf<label>Nouvelle catégorie<input name="name" required maxlength="255" placeholder="Entrées, plats, desserts…"></label>
             <label>Type de produits<select name="code"><option value="">À classer</option>@foreach(\App\Models\Category::LABELS as $code => $label)<option value="{{ $code }}">{{ $label }}</option>@endforeach</select></label>@include('restaurant.admin.position-select', ['selected' => $newRank, 'count' => $tabCount + 1])
+            <input type="hidden" name="menu_only" value="0"><label class="checkbox-label"><input type="checkbox" name="menu_only" value="1"> Réservée aux menus</label>
             <button class="button small">Ajouter la catégorie</button>
         </form>
     </details>
-    @foreach($categories->map(fn($category) => ['id' => $category->id, 'name' => $category->name])->push(['id' => null, 'name' => 'Sans catégorie']) as $category)
+    @foreach($categories->map(fn($category) => ['id' => $category->id, 'name' => $category->name, 'menu_only' => $category->menu_only])->push(['id' => null, 'name' => 'Sans catégorie', 'menu_only' => false]) as $category)
         @php($group = $products->where('offer_only', false)->filter(fn ($product) => $product->displayCategoryId() === $category['id']))
         @if($group->isNotEmpty())
-            <section class="card-group"><div class="section-heading"><h2>{{ $category['name'] }}</h2><span class="muted">{{ $group->count() }} plat(s)</span></div><div class="order-list">@foreach($group as $product)@include('restaurant.admin.product-row')@endforeach</div></section>
+            <section class="card-group"><div class="section-heading"><h2>{{ $category['name'] }}@if($category['menu_only']) <span class="badge">Uniquement en menu</span>@endif</h2><span class="muted">{{ $group->count() }} plat(s)</span></div><div class="order-list">@foreach($group as $product)@include('restaurant.admin.product-row')@endforeach</div></section>
         @endif
     @endforeach
     @if($products->where('offer_only', false)->isEmpty())<div class="empty-state"><h2>Ajoutez votre premier plat</h2><p>Vous pourrez ensuite lui ajouter des tailles, garnitures ou variantes.</p></div>@endif

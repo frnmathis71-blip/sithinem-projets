@@ -38,7 +38,7 @@ class CatalogManagementService
             }
             if ($kind === 'product' && str_starts_with((string) ($data['category_id'] ?? ''), 'type:')) {
                 $code = substr($data['category_id'], 5);
-                $category = Category::query()->where('code', $code)->first();
+                $category = Category::query()->where('code', $code)->where('menu_only', false)->orderBy('id')->first();
                 if (! $category) {
                     $name = Category::LABELS[$code];
                     while (Category::query()->where('name', $name)->exists()) {
@@ -57,6 +57,10 @@ class CatalogManagementService
                         if (! $side || $side->has_variants || $side->categoryCode() !== 'side') {
                             throw ValidationException::withMessages(['compatible_side_ids' => 'Choisissez uniquement des accompagnements ou leurs déclinaisons.']);
                         }
+                        // A dish reserved for menus is served with sides reserved for menus (and the other way round).
+                        if ($side->menuOnly() !== $entry->menuOnly()) {
+                            throw ValidationException::withMessages(['compatible_side_ids' => $entry->menuOnly() ? 'Ce plat est réservé aux menus : choisissez des accompagnements d’une catégorie réservée aux menus.' : 'Les accompagnements réservés aux menus ne s’associent qu’aux plats réservés aux menus.']);
+                        }
                     }
                     $entry->update(['compatible_side_ids' => $sideIds]);
                 }
@@ -69,7 +73,7 @@ class CatalogManagementService
                     if (array_key_exists('image', $variant)) {
                         $child->image = $variant['image'];
                     }
-                    $child->fill(['parent_id' => $entry->id, 'name' => $entry->name, 'variant_label' => $variant['label'], 'price' => $variant['price'], 'available' => $variant['available'], 'veggie' => (bool) ($variant['veggie'] ?? false), 'offer_only' => $entry->offer_only, 'category_id' => $entry->getAttribute('category_id'), 'position' => $position])->save();
+                    $child->fill(['parent_id' => $entry->id, 'name' => $entry->name, 'variant_label' => $variant['label'], 'price' => $variant['price'], 'available' => $variant['available'], 'veggie' => (bool) ($variant['veggie'] ?? false), 'offer_only' => $entry->offer_only, 'menu_supplement' => $entry->menu_supplement, 'category_id' => $entry->getAttribute('category_id'), 'position' => $position])->save();
                     $ids[] = $child->id;
                 }
                 $entry->variants()->whereNotIn('id', $ids)->delete();
@@ -86,6 +90,9 @@ class CatalogManagementService
                     if ($product->has_variants || ($product->parent_id && (! $product->parent || $product->parent->trashed() || ! $product->parent->has_variants))
                         || ($kind !== 'offer' && ($product->offer_only || $product->parent?->offer_only))) {
                         throw ValidationException::withMessages(['composition' => 'Choisissez une déclinaison précise. Les produits réservés aux offres ne peuvent pas être inclus dans un menu classique.']);
+                    }
+                    if ($product->menuOnly()) {
+                        throw ValidationException::withMessages(['composition' => '« '.$product->displayName().' » est réservé aux menus à étapes : il ne peut pas entrer dans une composition fixe.']);
                     }
                 }
                 DB::table($kind.'_items')->where($kind.'_id', $entry->id)->delete();

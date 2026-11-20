@@ -5,27 +5,61 @@ namespace App\Support;
 use App\Models\Category;
 
 /**
- * Category codes (main, side, chef_main...) read once per request instead of once per product check:
- * the home page alone asked for them more than fifty times. Bound as a scoped instance, so queue
- * workers start each job afresh, and emptied whenever a category is saved or deleted.
+ * Category codes (main, side, chef_main...) and "réservée aux menus" flags, read once per request
+ * instead of once per product check: the home page alone asked for them more than fifty times.
+ * Bound as a scoped instance, so queue workers start each job afresh, and emptied whenever a
+ * category is saved or deleted.
  */
 class CategoryCodes
 {
     /** @var array<int, string|null>|null */
     private ?array $codes = null;
 
+    /** @var array<int, bool>|null */
+    private ?array $menuOnly = null;
+
     public function of(?int $categoryId): ?string
     {
         if ($categoryId === null) {
             return null;
         }
-        $this->codes ??= Category::query()->pluck('code', 'id')->all();
+        $this->load();
 
         return $this->codes[$categoryId] ?? null;
+    }
+
+    /** Products of this category are sold only inside a menu. */
+    public function menuOnly(?int $categoryId): bool
+    {
+        if ($categoryId === null) {
+            return false;
+        }
+        $this->load();
+
+        return $this->menuOnly[$categoryId] ?? false;
+    }
+
+    /** @return list<int> */
+    public function menuOnlyIds(): array
+    {
+        $this->load();
+
+        return array_keys(array_filter($this->menuOnly ?? []));
     }
 
     public function forget(): void
     {
         $this->codes = null;
+        $this->menuOnly = null;
+    }
+
+    private function load(): void
+    {
+        if ($this->codes !== null) {
+            return;
+        }
+        $rows = Category::query()->get(['id', 'code', 'menu_only']);
+        $this->codes = $rows->pluck('code', 'id')->all();
+        $this->menuOnly = $rows->mapWithKeys(fn (Category $category) => [$category->id => (bool) $category->getAttribute('menu_only')])->all();
     }
 }
