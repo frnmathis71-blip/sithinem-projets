@@ -17,6 +17,7 @@ Route::view('/confidentialite', 'restaurant.legal.privacy')->name('privacy');
 Route::view('/cgu', 'restaurant.legal.terms')->name('terms');
 Route::view('/cookies', 'restaurant.legal.cookies')->name('cookies');
 Route::view('/mentions-legales', 'restaurant.legal.notice')->name('legal-notice');
+Route::view('/allergenes', 'restaurant.legal.allergens')->name('allergens');
 Route::post('/cookies', [SiteController::class, 'consent'])->middleware('throttle:20,1')->name('cookies.save');
 Route::get('/sitemap.xml', [SiteController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SiteController::class, 'robots']);

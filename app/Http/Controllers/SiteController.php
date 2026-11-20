@@ -37,7 +37,7 @@ class SiteController extends Controller
     public function sitemap(): Response
     {
         $base = $this->origin();
-        $paths = ['/', '/menu', '/menus', '/offres', '/contact', '/mentions-legales', '/confidentialite', '/cgu', '/cookies'];
+        $paths = ['/', '/menu', '/menus', '/offres', '/allergenes', '/contact', '/mentions-legales', '/confidentialite', '/cgu', '/cookies'];
         foreach (MenuRule::query()->where('visible', true)->where('available', true)->pluck('id') as $id) {
             $paths[] = '/menus/'.$id;
         }

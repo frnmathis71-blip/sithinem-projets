@@ -84,7 +84,7 @@ $adminLinks = [
 @else
 <footer class="site-footer">
     <div class="footer-intro"><a class="footer-brand" href="{{ route('home') }}"><img src="{{ asset('images/sithinem-logo.png') }}" alt="Sithinem Traiteur" width="72" height="72" loading="lazy"></a><p>Les saveurs d’Asie, cuisinées avec cœur et à emporter.</p></div>
-    <nav class="footer-links" aria-label="Découvrir"><strong>Découvrir</strong><a href="{{ route('menu') }}">La carte</a><a href="{{ route('menus.index') }}">Nos menus</a>@if(app(\App\Services\PromotionService::class)->hasCurrentOffers())<a href="{{ route('offers') }}">Les offres</a>@endif<a href="{{ route('contact') }}">Contact</a></nav>
+    <nav class="footer-links" aria-label="Découvrir"><strong>Découvrir</strong><a href="{{ route('menu') }}">La carte</a><a href="{{ route('menus.index') }}">Nos menus</a>@if(app(\App\Services\PromotionService::class)->hasCurrentOffers())<a href="{{ route('offers') }}">Les offres</a>@endif<a href="{{ route('allergens') }}">Allergènes</a><a href="{{ route('contact') }}">Contact</a></nav>
     <div class="footer-links"><strong>Votre retrait</strong><span>Retrait sur rendez-vous</span><span>Paiement sur place lors du retrait</span></div>
     <nav class="footer-links" aria-label="Informations légales"><strong>Informations</strong><a href="{{ route('legal-notice') }}">Mentions légales</a><a href="{{ route('privacy') }}">Confidentialité / RGPD</a><a href="{{ route('terms') }}">CGU</a><a href="{{ route('cookies') }}">Gérer les cookies</a></nav>
     <div class="footer-copy"><p>© {{ date('Y') }} Sithinem · Traiteur asiatique</p><img class="halal-logo" src="{{ asset('images/halal.svg') }}" alt="Halal" width="56" height="56" loading="lazy"></div>

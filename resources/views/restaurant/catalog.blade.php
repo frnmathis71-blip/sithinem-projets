@@ -9,7 +9,7 @@
 </div>
 @endif
 <section id="carte" class="catalog-section">
-    <div class="section-heading"><div><p class="eyebrow">À CHAQUE ENVIE, SA SAVEUR</p>@php($heading = $home ? 'h2' : 'h1')<{{ $heading }}>{{ request()->routeIs('offers') ? 'Nos offres du moment' : ($home ? 'Les favoris de notre table' : 'Qu’est-ce qui vous fait envie ?') }}</{{ $heading }}></div><span class="muted">À savourer chez vous.</span></div>
+    <div class="section-heading"><div><p class="eyebrow">À CHAQUE ENVIE, SA SAVEUR</p>@php($heading = $home ? 'h2' : 'h1')<{{ $heading }}>{{ request()->routeIs('offers') ? 'Nos offres du moment' : ($home ? 'Les favoris de notre table' : 'Qu’est-ce qui vous fait envie ?') }}</{{ $heading }}></div><span class="muted">À savourer chez vous. · <a href="{{ route('allergens') }}">Allergènes</a></span></div>
     @include('restaurant.catalog-navigation')
     @php($promotionService = app(\App\Services\PromotionService::class))
     @php($currentPromotions = $type === 'offer' ? $promotionService->all()->filter(fn ($promotion) => $promotion->current($promotionService->day())) : collect())
