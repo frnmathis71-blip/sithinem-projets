@@ -411,7 +411,9 @@ class AdminOperations
         } elseif (! $keepSteps && ! $simple) {
             $rules += ['steps' => 'required|array|min:1|max:10', 'steps.*.id' => 'nullable|integer',
                 'steps.*.category_id' => 'required|integer|exists:categories,id', 'steps.*.label' => 'nullable|string|max:100',
-                'steps.*.required' => 'required|boolean', 'steps.*.min_choices' => 'required|integer|min:1|max:10', 'steps.*.max_choices' => 'required|integer|min:1|max:10',
+                // Simple form: what the customer does ("choice") and how many articles; older forms send the details.
+                'steps.*.choice' => 'sometimes|in:required,optional,included',
+                'steps.*.required' => 'exclude_with:steps.*.choice|required|boolean', 'steps.*.min_choices' => 'exclude_with:steps.*.choice|required|integer|min:1|max:10', 'steps.*.max_choices' => 'required|integer|min:1|max:10',
                 'steps.*.depends_on' => 'nullable|integer|min:1|max:10', 'steps.*.included' => 'sometimes|boolean'];
         }
         $rules += ['type_included' => 'sometimes|array', 'type_included.*' => 'boolean'];
@@ -420,8 +422,20 @@ class AdminOperations
             throw ValidationException::withMessages(['categories' => 'Une formule propose soit un plat classique, soit un plat du chef, jamais les deux.']);
         }
         $steps = [];
+        $codes = Category::query()->whereIn('id', array_column($data['steps'] ?? [], 'category_id'))->pluck('code', 'id');
+        $dish = null;
         foreach (array_values($data['steps'] ?? []) as $index => $step) {
             $rank = $index + 1;
+            $code = $codes[(int) $step['category_id']] ?? null;
+            if (isset($step['choice'])) {
+                // A side placed after a dish follows the sides allowed for that dish.
+                $step = ['id' => $step['id'] ?? null, 'category_id' => $step['category_id'], 'label' => $step['label'] ?? null,
+                    'required' => $step['choice'] !== 'optional', 'included' => $step['choice'] === 'included',
+                    'min_choices' => 1, 'max_choices' => $step['choice'] === 'included' ? 1 : $step['max_choices'], 'depends_on' => $code === 'side' ? $dish : null];
+            }
+            if (in_array($code, ['main', 'chef_main'], true)) {
+                $dish = $rank;
+            }
             if ((int) $step['max_choices'] < (int) $step['min_choices']) {
                 throw ValidationException::withMessages(['steps' => 'Étape '.$rank.' : le nombre maximum de choix doit être au moins égal au minimum.']);
             }

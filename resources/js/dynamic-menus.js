@@ -260,10 +260,23 @@ if (admin) {
     // Classic formula (dish types), menu type (Menu enfant…: nothing to set up) or custom steps: only the chosen part is sent.
     const modes = [...admin.querySelectorAll('[data-formula-mode]')];
     const stepRows = admin.querySelector('[data-step-rows]');
-    const renumber = () => stepRows?.querySelectorAll('[data-step-row]').forEach((row, index) => {
-        row.querySelector('[data-step-number]').textContent = index + 1;
-        row.querySelector('[data-step-up]').disabled = index === 0;
-    });
+    // Numbers, arrows, the number of articles (not for an included step) and the dish a side follows, as on the server.
+    const renumber = () => {
+        const rows = [...(stepRows?.querySelectorAll('[data-step-row]') ?? [])];
+        let dish = null;
+        rows.forEach((row, index) => {
+            row.querySelector('[data-step-number]').textContent = index + 1;
+            row.querySelector('[data-step-up]').disabled = index === 0;
+            row.querySelector('[data-step-down]').disabled = index === rows.length - 1;
+            row.querySelector('[data-step-remove]')?.toggleAttribute('disabled', rows.length === 1);
+            row.querySelector('[data-step-count]').hidden = row.querySelector('[data-step-choice]').value === 'included';
+            const code = row.querySelector('[data-step-category]').selectedOptions[0]?.dataset.code;
+            const follows = row.querySelector('[data-step-follows]');
+            follows.hidden = !(code === 'side' && dish);
+            follows.textContent = code === 'side' && dish ? 'Selon le plat choisi à l’étape ' + dish + '.' : '';
+            if (code === 'main' || code === 'chef_main') dish = index + 1;
+        });
+    };
     const syncMode = () => {
         const chosen = modes.find(input => input.checked);
         const mode = chosen?.value ?? 'categories';
@@ -293,8 +306,10 @@ if (admin) {
         const row = event.target.closest('[data-step-row]');
         if (event.target.closest('[data-remove-step]') && stepRows.querySelectorAll('[data-step-row]').length > 1) row.remove();
         if (event.target.closest('[data-step-up]') && row.previousElementSibling) row.previousElementSibling.before(row);
+        if (event.target.closest('[data-step-down]') && row.nextElementSibling) row.nextElementSibling.after(row);
         renumber();
     });
+    stepRows?.addEventListener('change', renumber);
     renumber();
     syncMode();
 

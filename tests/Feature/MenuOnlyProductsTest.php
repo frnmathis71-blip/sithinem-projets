@@ -307,3 +307,21 @@ test('the manager includes a category of a menu type instead of offering a choic
     $this->post(route('admin.menu-rules.save', $menu), [...$base, 'type_included' => [$side->id => 0]])->assertSessionHasNoErrors();
     expect($menu->fresh()->menuSteps->pluck('included')->all())->toBe([false, false, false, false]);
 });
+
+test('custom steps are set with a category, what the customer does and how many articles', function () {
+    $form = ['name' => 'Menu goûter', 'price' => '6', 'available' => 1, 'visible' => 1, 'position' => 0, 'menu_category' => '', 'mode' => 'steps', 'steps' => [
+        ['category_id' => $this->kids['Plat enfant']->id, 'choice' => 'required', 'max_choices' => 1],
+        ['category_id' => $this->kids['Accompagnement enfant']->id, 'choice' => 'included', 'max_choices' => 3],
+        ['category_id' => $this->kids['Dessert enfant']->id, 'choice' => 'optional', 'max_choices' => 2],
+        ['category_id' => $this->kids['Boisson enfant']->id, 'choice' => 'required', 'max_choices' => 1],
+    ]];
+    $this->actingAs($this->admin)->get(route('admin.menu-rules.create'))->assertOk()->assertSee('reçoit tout, sans choisir')->assertDontSee('Seulement ceux autorisés par le plat de l’étape 9');
+    $this->post(route('admin.menu-rules.save'), $form)->assertSessionHasNoErrors();
+    $steps = MenuRule::query()->where('name', 'Menu goûter')->firstOrFail()->menuSteps;
+    // The side follows the dish of step 1 by itself; an included step has nothing to choose.
+    expect($steps->pluck('depends_on')->all())->toBe([null, 1, null, null])
+        ->and($steps->pluck('included')->all())->toBe([false, true, false, false])
+        ->and($steps->pluck('required')->all())->toBe([true, true, false, true])
+        ->and($steps->pluck('max_choices')->all())->toBe([1, 1, 2, 1])
+        ->and($steps->pluck('min_choices')->all())->toBe([1, 1, 1, 1]);
+});
