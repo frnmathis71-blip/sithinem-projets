@@ -75,17 +75,6 @@ class AdminOperations
         return $data['status'];
     }
 
-    public function markPaid(Order $order): void
-    {
-        app(RestaurantLock::class)->run(function () use ($order) {
-            $order->refresh();
-            abort_if($order->status === 'cancelled', 422, 'Une commande annulée ne peut pas être encaissée.');
-            if (! $order->paid_at) {
-                $order->update(['paid_at' => now(), 'paid_amount' => $order->total]);
-            }
-        });
-    }
-
     public function saveSlot(Request $request, TimeSlot $slot): void
     {
         $data = $request->validate(['amount_capacity_override' => ['nullable', 'numeric', 'min:0', 'max:200000', 'regex:/^\d+(?:[.]\d{1,2})?$/D'], 'manually_closed' => 'required|boolean']);

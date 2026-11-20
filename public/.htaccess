@@ -30,3 +30,20 @@
 <IfModule mod_setenvif.c>
     SetEnvIf Request_URI "^/(livewire-[0-9a-f]+|flux)/" no-gzip=1 no-brotli=1
 </IfModule>
+
+# PHP settings of the hosting: not for visitors.
+<IfModule mod_authz_core.c>
+    <Files ".user.ini">
+        Require all denied
+    </Files>
+</IfModule>
+
+# Files served by Apache without PHP (build assets, uploaded photos, icons) get the same basic protections
+# as the pages (SecureTransport). Only static extensions, so PHP responses do not get the headers twice.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js|mjs|webp|png|jpe?g|gif|svg|ico|woff2?|webmanifest|json|wav)$">
+        Header set X-Content-Type-Options "nosniff"
+        Header set Referrer-Policy "strict-origin-when-cross-origin"
+        Header set X-Frame-Options "SAMEORIGIN"
+    </FilesMatch>
+</IfModule>

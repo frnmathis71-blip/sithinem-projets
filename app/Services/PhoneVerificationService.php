@@ -43,10 +43,28 @@ class PhoneVerificationService
             $phone = '+33'.substr($phone, 1);
         }
         if (! preg_match('/^\+[1-9][0-9]{7,14}$/D', $phone)) {
-            throw ValidationException::withMessages(['phone' => 'Saisissez un numÃ©ro franÃ§ais Ã  10 chiffres ou un numÃ©ro avec son indicatif international.']);
+            throw ValidationException::withMessages(['phone' => 'Saisissez un numéro français à 10 chiffres ou un numéro avec son indicatif international.']);
         }
 
         return $phone;
+    }
+
+    /**
+     * Verification codes only go to French numbers (mainland and overseas): a premium-rate foreign number
+     * would otherwise let anyone run up the SMS bill ("SMS pumping").
+     */
+    public const SMS_COUNTRY_CODES = ['33', '262', '269', '508', '590', '594', '596', '681', '687', '689'];
+
+    /** @param string $phone a normalized number (+...) */
+    public function assertTextable(string $phone): void
+    {
+        foreach (self::SMS_COUNTRY_CODES as $code) {
+            if (str_starts_with($phone, '+'.$code)) {
+                return;
+            }
+        }
+
+        throw ValidationException::withMessages(['phone' => 'La vérification par SMS est réservée aux numéros français (métropole et outre-mer).']);
     }
 
     public function limit(string $action, int $userId, string $phone, string $ip): void
@@ -55,7 +73,7 @@ class PhoneVerificationService
         foreach ($limits as [$scope, $value, $max, $seconds]) {
             $key = 'phone-'.$action.'-'.$scope.'-'.hash('sha256', $value);
             if (RateLimiter::tooManyAttempts($key, $max)) {
-                throw ValidationException::withMessages(['phone' => 'Trop de tentatives. RÃ©essayez dans '.RateLimiter::availableIn($key).' secondes.']);
+                throw ValidationException::withMessages(['phone' => 'Trop de tentatives. Réessayez dans '.RateLimiter::availableIn($key).' secondes.']);
             }
             RateLimiter::hit($key, $seconds);
         }
@@ -63,6 +81,7 @@ class PhoneVerificationService
 
     public function send(string $phone): void
     {
+        $this->assertTextable($phone);
         $this->assertSimulationEnvironment();
         if ($this->simulated()) {
             $code = (string) random_int(100000, 999999);
@@ -73,7 +92,7 @@ class PhoneVerificationService
             return;
         }
         if ($this->request('Verifications', ['To' => $phone, 'Channel' => 'sms', 'Locale' => 'fr']) !== 'pending') {
-            throw ValidationException::withMessages(['phone' => 'Le SMS nâ€™a pas pu Ãªtre envoyÃ©. RÃ©essayez plus tard.']);
+            throw ValidationException::withMessages(['phone' => 'Le SMS n’a pas pu être envoyé. Réessayez plus tard.']);
         }
     }
 
@@ -102,19 +121,19 @@ class PhoneVerificationService
         $token = config('services.twilio.auth_token');
         $service = config('services.twilio.verify_service_sid');
         if (! $sid || ! $token || ! $service) {
-            throw ValidationException::withMessages(['phone' => 'La vÃ©rification SMS est momentanÃ©ment indisponible. Contactez le restaurant.']);
+            throw ValidationException::withMessages(['phone' => 'La vérification SMS est momentanément indisponible. Contactez le restaurant.']);
         }
         try {
             $response = Http::asForm()->withBasicAuth($sid, $token)->connectTimeout(5)->timeout(15)
                 ->post('https://verify.twilio.com/v2/Services/'.$service.'/'.$endpoint, $data);
         } catch (ConnectionException) {
-            throw ValidationException::withMessages(['phone' => 'Le service SMS ne rÃ©pond pas. RÃ©essayez plus tard.']);
+            throw ValidationException::withMessages(['phone' => 'Le service SMS ne répond pas. Réessayez plus tard.']);
         }
         if ($endpoint === 'VerificationCheck' && in_array($response->status(), [400, 404, 429], true)) {
             return 'invalid';
         }
         if (! $response->successful()) {
-            throw ValidationException::withMessages(['phone' => 'Le service SMS est indisponible ou le numÃ©ro ne peut pas recevoir de SMS. RÃ©essayez plus tard.']);
+            throw ValidationException::withMessages(['phone' => 'Le service SMS est indisponible ou le numéro ne peut pas recevoir de SMS. Réessayez plus tard.']);
         }
 
         return (string) $response->json('status', 'invalid');

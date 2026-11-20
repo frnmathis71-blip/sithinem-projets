@@ -60,8 +60,8 @@ test('the confirmation of a guest order is only shown to the session that placed
     $this->flushSession();
     $this->get(route('orders.confirmation', $order))->assertNotFound();
     $this->get(route('orders.show', $order))->assertRedirect(route('login'));
-    $this->actingAs(User::factory()->create())->get(route('orders.show', $order))->assertForbidden();
-    $this->getJson(route('orders.tracking', $order))->assertForbidden();
+    $this->actingAs(User::factory()->create())->get(route('orders.show', $order))->assertNotFound();
+    $this->getJson(route('orders.tracking', $order))->assertNotFound();
 });
 
 test('an account order keeps its tracking and has no guest confirmation page', function () {

@@ -23,6 +23,7 @@ test('changing the email with capitals in the profile keeps sign-in and password
     Livewire::actingAs($user)->test('pages::settings.profile')
         ->set('name', 'Marie')
         ->set('email', 'Marie.Dupont@Example.com')
+        ->set('current_password', 'password')
         ->call('updateProfileInformation')
         ->assertHasNoErrors();
 
@@ -46,13 +47,6 @@ test('the profile refuses an address already used with another case', function (
         ->set('email', 'PRIS@example.com')
         ->call('updateProfileInformation')
         ->assertHasErrors(['email' => 'unique']);
-});
-
-test('the Windows application accepts the email whatever its case', function () {
-    User::factory()->create(['email' => 'admin@example.com'])->forceFill(['role' => 'admin'])->save();
-
-    $this->postJson(route('desktop.login'), ['email' => ' Admin@Example.com', 'password' => 'password'])
-        ->assertOk()->assertJsonStructure(['token']);
 });
 
 test('the admin console command finds the account whatever the case typed', function () {

@@ -38,7 +38,7 @@ class PersonalDataService
 
                 return;
             }
-            foreach (['passkeys', 'push_subscriptions', 'desktop_tokens'] as $table) {
+            foreach (['passkeys', 'push_subscriptions'] as $table) {
                 DB::table($table)->where('user_id', $user->id)->delete();
             }
             $user->forceFill([

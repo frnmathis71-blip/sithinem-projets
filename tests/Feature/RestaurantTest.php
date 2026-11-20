@@ -323,7 +323,7 @@ test('after login administrators reach their dashboard and clients resume their 
 test('clients cannot read another customers order or elevate their role', function () {
     $order = restaurantPlace($this);
     $other = User::factory()->create();
-    $this->actingAs($other)->get(route('orders.show', $order))->assertForbidden();
+    $this->actingAs($other)->get(route('orders.show', $order))->assertNotFound();
     $this->patch(route('account.update'), ['name' => 'Client', 'phone' => '0612345678', 'role' => 'admin'])->assertSessionHasNoErrors();
     expect($other->fresh()->role)->toBe('client');
 });

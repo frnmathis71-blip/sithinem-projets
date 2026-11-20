@@ -4,8 +4,10 @@ use App\Concerns\ProfileValidationRules;
 /* @chisel-email-verification */
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 /* @end-chisel-email-verification */
+use App\Mail\EmailAddressChanged;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -16,6 +18,9 @@ new #[Title('Profile settings')] class extends Component {
 
     public string $name = '';
     public string $email = '';
+
+    /** Required to change the e-mail address: an open session alone must not be enough to take the account. */
+    public string $current_password = '';
 
     /**
      * Mount the component.
@@ -36,6 +41,13 @@ new #[Title('Profile settings')] class extends Component {
         $this->email = \App\Models\User::normalizeEmail($this->email);
 
         $validated = $this->validate($this->profileRules($user->id));
+        $previous = $user->email;
+        if ($validated['email'] !== $previous) {
+            $this->validate(
+                ['current_password' => ['required', 'string', 'current_password']],
+                ['current_password.required' => 'Saisissez votre mot de passe actuel pour changer d’adresse e-mail.', 'current_password.current_password' => 'Le mot de passe est incorrect.'],
+            );
+        }
 
         $user->fill($validated);
 
@@ -44,6 +56,15 @@ new #[Title('Profile settings')] class extends Component {
         }
 
         $user->save();
+        $this->reset('current_password');
+
+        if ($user->email !== $previous) {
+            try {
+                Mail::to($previous)->send(new EmailAddressChanged(trim(($user->first_name ?? '').' '.$user->name), $user->email));
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        }
 
         Flux::toast(variant: 'success', text: __('Profile updated.'));
     }
@@ -113,6 +134,11 @@ new #[Title('Profile settings')] class extends Component {
                     </div>
                 @endif
                 {{-- @end-chisel-email-verification --}}
+            </div>
+
+            <div>
+                <flux:input wire:model="current_password" label="Mot de passe actuel" type="password" autocomplete="current-password" viewable />
+                <flux:text class="mt-2">Demandé uniquement pour changer d’adresse e-mail.</flux:text>
             </div>
 
             <div class="flex items-center gap-4">

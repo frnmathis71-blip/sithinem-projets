@@ -159,19 +159,6 @@ test('the order keeps the reduced prices and the discount line, the ticket shows
     $this->get(route('admin.orders.show', $order))->assertOk()->assertSee('au lieu de 14,00 €');
 });
 
-test('the windows application gets the same promotional total for the chosen day', function () {
-    promo(['name' => 'Mardi -10 %', 'target_type' => 'all', 'available_weekdays' => [2]]);
-    promo(['name' => 'Boisson offerte', 'type' => 'buy_get', 'target_type' => 'category', 'target_id' => $this->categories['starter']->id,
-        'reward_target_type' => 'category', 'reward_target_id' => $this->categories['drink']->id, 'value' => 100]);
-    User::factory()->create(['email' => 'caisse@example.com', 'password' => 'secret-password', 'role' => 'admin']);
-    $token = $this->postJson(route('desktop.login'), ['email' => 'caisse@example.com', 'password' => 'secret-password'])->assertOk()->json('token');
-    $items = [['key' => 'product:'.$this->products['starter']->id, 'quantity' => 1], ['key' => 'product:'.$this->products['drink']->id, 'quantity' => 1]];
-    $friday = $this->withToken($token)->postJson(route('desktop.ordering.quote'), ['items' => $items, 'date' => '2026-09-18'])->assertOk();
-    expect($friday->json('total'))->toBe(600)->and($friday->json('discounts.0'))->toMatchArray(['name' => 'Offre : Boisson offerte', 'amount' => -350]);
-    $tuesday = $this->withToken($token)->postJson(route('desktop.ordering.quote'), ['items' => $items, 'date' => '2026-09-22'])->assertOk();
-    expect($tuesday->json('total'))->toBe(540 + 315 - 315)->and($tuesday->json('lines.0'))->toMatchArray(['unit_price' => 540, 'original_price' => 600]);
-});
-
 test('the menu shows struck prices, badges and the offers page lists the promotions', function () {
     promo(['name' => 'Desserts en fête', 'target_type' => 'category', 'target_id' => $this->categories['dessert']->id, 'value' => 20]);
     promo(['name' => 'Boisson offerte', 'type' => 'buy_get', 'target_type' => 'category', 'target_id' => $this->categories['starter']->id,

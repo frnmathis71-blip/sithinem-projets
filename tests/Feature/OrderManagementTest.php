@@ -53,7 +53,7 @@ test('the customer follows the progress of the order from their account', functi
     $this->get(route('orders.index'))->assertOk()->assertSee('Prête');
     $this->getJson(route('orders.tracking', $this->order))->assertOk()->assertJsonPath('status', 'ready');
 
-    $this->actingAs(User::factory()->create())->getJson(route('orders.tracking', $this->order))->assertForbidden();
+    $this->actingAs(User::factory()->create())->getJson(route('orders.tracking', $this->order))->assertNotFound();
 });
 
 test('the restaurant adds and removes articles, and the total follows', function () {

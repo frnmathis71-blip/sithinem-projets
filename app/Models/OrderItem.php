@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Cache;
  * @property int $quantity
  * @property int $unit_price
  * @property array<int, array{name: string, quantity: int}> $composition
+ * @property array<string, mixed>|null $pricing_snapshot
  */
 class OrderItem extends Model
 {

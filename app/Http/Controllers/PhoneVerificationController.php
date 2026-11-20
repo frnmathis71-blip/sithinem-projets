@@ -25,6 +25,7 @@ class PhoneVerificationController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 401);
         $phone = $verification->normalize($data['phone']);
+        $verification->assertTextable($phone);
         $verification->limit('send', $user->id, $phone, $request->ip() ?? '');
         $verification->send($phone);
         $user->forceFill(['pending_phone' => $phone])->save();

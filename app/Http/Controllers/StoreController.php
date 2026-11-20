@@ -261,6 +261,14 @@ class StoreController extends Controller
         if (collect(array_keys($cart))->contains(fn ($key) => str_starts_with($key, 'menu:'))) {
             return back()->withErrors(['cart' => 'Les anciennes formules doivent être retirées du panier et recomposées avec le constructeur de menu.']);
         }
+        if (! $user) {
+            // A guest order already placed with this key is only handed back to the session that placed it (double
+            // submission): another browser presenting the same key must not get someone else's order.
+            $existing = Order::query()->whereNull('user_id')->where('idempotency_key', $data['idempotency_key'])->value('id');
+            if ($existing !== null && ! in_array((int) $existing, array_map('intval', (array) $request->session()->get('guest_orders', [])), true)) {
+                return redirect()->route('cart')->withErrors(['cart' => 'Ce formulaire de commande n’est plus valable. Vérifiez votre panier puis confirmez à nouveau.']);
+            }
+        }
         $payments = app(PaymentService::class);
         $guestVerifiedAt = $user ? null : $payments->guestPhoneVerifiedAt($request->session(), $data['phone']);
         // Without an explicit choice: on site when allowed, otherwise online (the cart always sends the choice).
@@ -304,7 +312,8 @@ class StoreController extends Controller
 
     public function show(Request $request, Order $order): View
     {
-        abort_unless(($order->user_id !== null && $order->user_id === $request->user()?->id) || $request->user()?->role === 'admin', 403);
+        // 404 rather than 403: another customer's order must not even be seen to exist.
+        abort_unless(($order->user_id !== null && $order->user_id === $request->user()?->id) || $request->user()?->role === 'admin', 404);
 
         return $this->orderPage($request, $order);
     }
@@ -333,7 +342,7 @@ class StoreController extends Controller
 
     public function tracking(Request $request, Order $order): JsonResponse
     {
-        abort_unless($order->user_id !== null && $order->user_id === $request->user()?->id, 403);
+        abort_unless($order->user_id !== null && $order->user_id === $request->user()?->id, 404);
 
         return response()->json(['status' => $order->status, 'signature' => md5($order->status.'|'.$order->time_slot_id.'|'.$order->total.'|'.$order->paid_at)])->header('Cache-Control', 'no-store');
     }
