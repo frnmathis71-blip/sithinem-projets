@@ -1,0 +1,120 @@
+<?php
+
+use App\Mail\EmailAddressChanged;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\Promotion;
+use App\Models\TimeSlot;
+use App\Models\User;
+use App\Services\OrderService;
+use App\Services\SlotService;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+
+// Regression tests for the security audit of November 2026.
+
+beforeEach(function () {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:00:00', 'UTC'));
+    config(['services.twilio.enabled' => false]);
+    $this->product = Product::query()->create(['name' => 'Nems', 'price' => 1000, 'available' => true]);
+    $this->slot = TimeSlot::query()->findOrFail(app(SlotService::class)->forDate('2026-09-18')[0]['id']);
+    $this->guest = fn (array $data = []) => ['slot_id' => $this->slot->id, 'first_name' => 'Marie', 'last_name' => 'Dupont', 'phone' => '06 12 34 56 78', 'idempotency_key' => (string) Str::uuid(), ...$data];
+});
+
+afterEach(fn () => CarbonImmutable::setTestNow());
+
+test('the Windows application is gone: no desktop API and no desktop tokens', function () {
+    $this->postJson('/api/desktop/session', ['email' => 'a@example.com', 'password' => 'x'])->assertNotFound();
+    expect(Schema::hasTable('desktop_tokens'))->toBeFalse();
+});
+
+test('an e-mail sent as an array is refused, not answered with a server error', function () {
+    $this->post('/login', ['email' => ['x@example.com'], 'password' => 'secret'])->assertRedirect()->assertSessionHasErrors('email');
+});
+
+test('changing the e-mail address needs the current password and warns the previous address', function () {
+    Mail::fake();
+    $user = User::factory()->create(['email' => 'avant@example.com']);
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.profile')->set('email', 'pirate@example.com')->call('updateProfileInformation')
+        ->assertHasErrors(['current_password' => 'required']);
+    Livewire::test('pages::settings.profile')->set('email', 'pirate@example.com')->set('current_password', 'mauvais')->call('updateProfileInformation')
+        ->assertHasErrors(['current_password']);
+    expect($user->fresh()->email)->toBe('avant@example.com');
+    Mail::assertNothingSent();
+
+    Livewire::test('pages::settings.profile')->set('email', 'apres@example.com')->set('current_password', 'password')->call('updateProfileInformation')
+        ->assertHasNoErrors();
+    expect($user->fresh()->email)->toBe('apres@example.com');
+    Mail::assertSent(EmailAddressChanged::class, fn (EmailAddressChanged $mail) => $mail->hasTo('avant@example.com') && $mail->newEmail === 'apres@example.com');
+});
+
+test('changing only the name does not ask for the password', function () {
+    $user = User::factory()->create();
+    Livewire::actingAs($user)->test('pages::settings.profile')->set('name', 'Nouveau')->call('updateProfileInformation')->assertHasNoErrors();
+    expect($user->fresh()->name)->toBe('Nouveau');
+});
+
+test('verification codes are only sent to French numbers', function () {
+    config(['services.twilio.enabled' => true, 'services.twilio.simulate' => false, 'services.twilio.account_sid' => 'ACtest', 'services.twilio.auth_token' => 'secret', 'services.twilio.verify_service_sid' => 'VAtest']);
+    Http::fake(['*' => Http::response(['status' => 'pending'])]);
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->post(route('phone.send'), ['phone' => '+882 1234 5678'])
+        ->assertSessionHasErrors(['phone' => 'La vérification par SMS est réservée aux numéros français (métropole et outre-mer).']);
+    Http::assertNothingSent();
+
+    $this->actingAs($user)->post(route('phone.send'), ['phone' => '0262 12 34 56'])->assertSessionHasNoErrors();
+    Http::assertSentCount(1);
+});
+
+test('another browser presenting a guest order key does not get that order', function () {
+    $key = (string) Str::uuid();
+    $cart = ['product:'.$this->product->id => 1];
+    $this->withSession(['cart' => $cart])->post(route('orders.store'), ($this->guest)(['idempotency_key' => $key]))->assertSessionHasNoErrors();
+    $order = Order::query()->sole();
+
+    // The same browser submitting twice gets its order back.
+    $this->withSession(['cart' => $cart])->post(route('orders.store'), ($this->guest)(['idempotency_key' => $key]))->assertRedirect(route('orders.confirmation', $order));
+
+    $this->flushSession();
+    $this->withSession(['cart' => $cart])->post(route('orders.store'), ($this->guest)(['idempotency_key' => $key, 'first_name' => 'Autre']))
+        ->assertRedirect(route('cart'))->assertSessionHasErrors('cart');
+    $this->get(route('orders.confirmation', $order))->assertNotFound();
+    expect(Order::query()->count())->toBe(1);
+});
+
+test('removing items judges the order discount again and the total never goes below zero', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $soda = Product::query()->create(['name' => 'Soda', 'price' => 200, 'available' => true]);
+    Promotion::create(['name' => '5 € dès 30 €', 'type' => 'order', 'value_type' => 'amount', 'value' => 500, 'min_total' => 3000]);
+    $this->withSession(['cart' => ['product:'.$this->product->id => 3, 'product:'.$soda->id => 1]])->post(route('orders.store'), ($this->guest)())->assertSessionHasNoErrors();
+    $order = Order::query()->sole();
+    expect($order->total)->toBe(3200 - 500);
+
+    $discount = $order->items()->where('item_type', 'promotion')->sole();
+    expect(fn () => app(OrderService::class)->removeItem($order, $admin, $discount->id))->toThrow(ValidationException::class);
+
+    $nems = $order->items()->where('item_type', 'product')->where('item_id', $this->product->id)->sole();
+    app(OrderService::class)->removeItem($order, $admin, $nems->id);
+    $order->refresh();
+    // 2 € left: below the 30 € minimum, the 5 € discount is gone.
+    expect($order->total)->toBe(200)->and($order->items()->where('item_type', 'promotion')->count())->toBe(0);
+});
+
+test('a discount still earned after removing an item is kept', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $soda = Product::query()->create(['name' => 'Soda', 'price' => 200, 'available' => true]);
+    Promotion::create(['name' => '5 € dès 30 €', 'type' => 'order', 'value_type' => 'amount', 'value' => 500, 'min_total' => 3000]);
+    $this->withSession(['cart' => ['product:'.$this->product->id => 4, 'product:'.$soda->id => 1]])->post(route('orders.store'), ($this->guest)())->assertSessionHasNoErrors();
+    $order = Order::query()->sole();
+
+    app(OrderService::class)->removeItem($order, $admin, $order->items()->where('item_id', $soda->id)->where('item_type', 'product')->sole()->id);
+    expect($order->fresh()->total)->toBe(4000 - 500)->and($order->items()->where('item_type', 'promotion')->count())->toBe(1);
+});

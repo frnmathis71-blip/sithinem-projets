@@ -23,6 +23,7 @@ test('changing the email with capitals in the profile keeps sign-in and password
     Livewire::actingAs($user)->test('pages::settings.profile')
         ->set('name', 'Marie')
         ->set('email', 'Marie.Dupont@Example.com')
+        ->set('current_password', 'password')
         ->call('updateProfileInformation')
         ->assertHasNoErrors();
 

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\SendOrderPush;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\RestaurantSetting;
 use App\Models\TimeSlot;
@@ -166,13 +167,18 @@ class OrderService
     public function removeItem(Order $order, User $actor, int $itemId): void
     {
         abort_unless($actor->role === 'admin', 403);
-        app(RestaurantLock::class)->run(function () use ($order, $actor, $itemId) {
+        app(RestaurantLock::class)->run(function (RestaurantSetting $settings) use ($order, $actor, $itemId) {
             $order = $this->editable($order);
             $item = $order->items()->findOrFail($itemId);
-            if ($order->items()->count() === 1) {
+            if ($item->getAttribute('item_type') === 'promotion') {
+                throw ValidationException::withMessages(['item' => 'Une offre promotionnelle ne se retire pas : elle est recalculée d’après les articles de la commande.']);
+            }
+            if ($order->items()->where('item_type', '!=', 'promotion')->count() === 1) {
                 throw ValidationException::withMessages(['item' => 'C’est le dernier article : annulez plutôt la commande.']);
             }
             $item->delete();
+            // The offers depended on the whole cart (minimum amount, "X bought = Y free"): judged again on what is left.
+            $this->reprice($order, CarbonImmutable::parse($order->slot->date->format('Y-m-d').' '.$order->slot->starts_at, $settings->timezone));
             $this->edited($order, $actor);
             // Paid online beyond the new total: the difference goes back to the customer.
             app(PaymentService::class)->refundOverpayment($order->refresh(), 'edit:'.DB::table('order_status_histories')->where('order_id', $order->id)->max('id'), $actor);
@@ -214,9 +220,24 @@ class OrderService
         return $order;
     }
 
+    /**
+     * Recomputes the offers that depend on the whole order (minimum amount, "X bought = Y free") on what is left,
+     * as when it was placed (same pickup day). The lines keep their frozen prices: only the offer lines change.
+     */
+    private function reprice(Order $order, CarbonImmutable $pickup): void
+    {
+        $lines = $order->items()->where('item_type', '!=', 'promotion')->orderBy('id')->get()->map(fn (OrderItem $item) => [
+            'item_type' => $item->getAttribute('item_type'), 'item_id' => $item->getAttribute('item_id'), 'composition' => $item->composition ?? [],
+            'quantity' => $item->quantity, 'unit_price' => (int) ($item->pricing_snapshot['original_price'] ?? $item->unit_price), 'pricing_snapshot' => [],
+        ])->all();
+        $order->items()->where('item_type', 'promotion')->delete();
+        $order->items()->createMany(app(PromotionService::class)->apply($lines, $pickup)['discounts']);
+    }
+
     private function edited(Order $order, User $actor): void
     {
-        $order->update(['total' => (int) $order->items()->sum(DB::raw('quantity * unit_price'))]);
+        // Never below zero, whatever the lines say.
+        $order->update(['total' => max(0, (int) $order->items()->sum(DB::raw('quantity * unit_price')))]);
         $this->history($order, $actor, $order->status, 'edited');
     }
 

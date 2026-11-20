@@ -52,6 +52,9 @@ jobs:
       - name: Run CI Checks
         run: composer ci:check
 
+      - name: Known vulnerabilities in PHP dependencies
+        run: composer audit --locked
+
       - name: Real PostgreSQL concurrency checks
         env:
           PG_TEST_PORT: 5432
