@@ -28,7 +28,7 @@
 @else
     <details class="category-delete">
         <summary>Supprimer « {{ $menuCategory->name }} »</summary>
-        <p>Elle contient encore {{ $ruleCount }} {{ $ruleCount > 1 ? 'formules' : 'formule' }}. Elles ne seront pas supprimées : elles iront dans « Autres ».</p>
+        <p>Elle contient encore {{ $ruleCount }} {{ $ruleCount > 1 ? 'formules' : 'formule' }}. Elles ne seront pas supprimées : elles apparaîtront directement dans l’onglet Menus.</p>
         <form method="post" action="{{ route('admin.menu-categories.delete', $menuCategory) }}">@csrf @method('DELETE')<input type="hidden" name="confirmed" value="1"><button class="button small secondary">Oui, supprimer « {{ $menuCategory->name }} »</button></form>
     </details>
 @endif

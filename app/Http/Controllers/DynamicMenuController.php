@@ -19,6 +19,7 @@ class DynamicMenuController extends Controller
 {
     /**
      * The "Menus" tab: one large tile per menu category, then the formulas of the chosen one (?categorie=…).
+     * Formulas without a category appear directly in the tab, next to the tiles.
      * When no formula has a category yet, the formulas are listed directly, as before.
      */
     public function index(Request $request): View|RedirectResponse
@@ -29,7 +30,7 @@ class DynamicMenuController extends Controller
         // Tiles only make sense once the manager has sorted formulas into categories.
         $tiles = $groups->contains(fn (array $group) => $group['category'] !== null);
         $chosen = $request->query('categorie');
-        $group = $tiles && is_string($chosen) ? $groups->firstWhere('key', $chosen) : null;
+        $group = $tiles && is_string($chosen) && $chosen !== MenuCategory::OTHERS_KEY ? $groups->firstWhere('key', $chosen) : null;
         if ($tiles && $chosen !== null && $group === null) {
             // Emptied or deleted category (old link): back to the tiles.
             return redirect()->route('menus.index');
@@ -42,7 +43,9 @@ class DynamicMenuController extends Controller
         return view('restaurant.formulas', [
             'unavailable' => $unavailable,
             'rules' => $group ? $group['rules'] : $rules,
-            'groups' => $tiles && ! $group ? $groups : collect(),
+            'groups' => $tiles && ! $group ? $groups->filter(fn (array $entry) => $entry['category'] !== null)->values() : collect(),
+            // Formulas without a category, shown as tiles of their own next to the categories.
+            'direct' => $tiles && ! $group ? ($groups->firstWhere('key', MenuCategory::OTHERS_KEY)['rules'] ?? collect()) : collect(),
             'group' => $group,
             'categories' => Category::query()->orderBy('position')->get(),
         ]);
@@ -199,7 +202,7 @@ class DynamicMenuController extends Controller
         $name = MenuCategory::query()->findOrFail($category)->name;
         $moved = $menuCategories->delete($category, $request->boolean('confirmed'));
 
-        return redirect()->route('admin.menu-rules')->with('success', 'Catégorie « '.$name.' » supprimée.'.($moved > 0 ? ' Ses formules sont conservées dans « Autres ».' : ''));
+        return redirect()->route('admin.menu-rules')->with('success', 'Catégorie « '.$name.' » supprimée.'.($moved > 0 ? ' Ses formules apparaissent maintenant directement dans l’onglet Menus.' : ''));
     }
 
     public function saveRule(Request $request, ?int $rule = null): RedirectResponse

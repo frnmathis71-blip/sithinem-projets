@@ -62,7 +62,7 @@ class MenuCategoryService
         ], [
             'name.required' => 'Donnez un nom à la catégorie.',
             'name.unique' => 'Une catégorie porte déjà ce nom.',
-            'name.not_in' => '« Autres » est réservé aux formules sans catégorie : choisissez un autre nom.',
+            'name.not_in' => '« Autres » est un nom réservé : choisissez-en un autre.',
             'image.image' => 'La photo doit être une image JPG, PNG ou WebP.',
             'image.mimes' => 'La photo doit être une image JPG, PNG ou WebP.',
             'image.max' => 'La photo ne doit pas dépasser 20 Mo.',
@@ -98,7 +98,7 @@ class MenuCategoryService
         ], [
             'new_category_name.required' => 'Donnez un nom à la nouvelle catégorie.',
             'new_category_name.unique' => 'Une catégorie porte déjà ce nom : choisissez-la dans la liste.',
-            'new_category_name.not_in' => '« Autres » est réservé aux formules sans catégorie : choisissez un autre nom.',
+            'new_category_name.not_in' => '« Autres » est un nom réservé : choisissez-en un autre.',
             'new_category_image.image' => 'La photo de la catégorie doit être une image JPG, PNG ou WebP.',
             'new_category_image.mimes' => 'La photo de la catégorie doit être une image JPG, PNG ou WebP.',
             'new_category_image.max' => 'La photo de la catégorie ne doit pas dépasser 20 Mo.',
