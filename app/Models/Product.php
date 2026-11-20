@@ -102,15 +102,20 @@ class Product extends CatalogItem
     }
 
     /**
-     * Inside a step menu, may this product (a side, a sauce…) follow the dish? Products reserved for menus only accept
-     * the companions ticked on the dish; the other dishes follow their usual side restriction.
+     * Inside a step menu, may this product (a side, a sauce…) follow the dish? Products reserved for menus accept the
+     * companions ticked on the dish (all of them when none is ticked); the other dishes follow their usual side restriction.
      */
     public function allowsCompanion(Product $companion): bool
     {
         $owner = $this->parent ?? $this;
         $allowed = $owner->getAttribute('compatible_side_ids') ?? [];
 
-        return ! ($this->menuOnly() || $owner->getAttribute('restricted_sides')) || in_array($companion->id, $allowed, true);
+        // A dish reserved for menus without any side ticked offers them all.
+        if ($this->menuOnly()) {
+            return $allowed === [] || in_array($companion->id, $allowed, true);
+        }
+
+        return ! $owner->getAttribute('restricted_sides') || in_array($companion->id, $allowed, true);
     }
 
     /**

@@ -101,9 +101,13 @@ test('only the sides allowed for the chosen dish are offered and accepted', func
     // A product of another category is refused at a step.
     expect(fn () => $this->menus->quote(($this->choice)([[$this->riz->id], [$this->compote->id], [], [$this->jus->id]]), 1))->toThrow(ValidationException::class);
 
-    // A dish without any allowed side left cannot be chosen while the side step is mandatory.
-    $this->riz->update(['compatible_side_ids' => []]);
+    // A dish whose only allowed side is sold out cannot be chosen while the side step is mandatory.
+    $this->poulet->update(['available' => false]);
     expect(collect($this->menus->stepChoices($this->menu)['steps'][0]['options'])->pluck('name')->all())->toBe(['Nouilles']);
+
+    // A kids' dish without any side ticked offers them all.
+    $this->riz->update(['compatible_side_ids' => []]);
+    expect($this->menus->quote(($this->choice)([[$this->riz->id], [$this->nems->id], [], [$this->jus->id]]), 1)['unit_price'])->toBe(850);
 });
 
 test('mandatory steps and the number of choices are enforced', function () {
@@ -205,7 +209,7 @@ test('the windows application editing a menu made of steps keeps its steps', fun
     expect($this->menu->fresh()->price)->toBe(800)->and($this->menu->fresh()->uses_steps)->toBeTrue()->and($this->menu->fresh()->menuSteps)->toHaveCount(4);
 });
 
-test('a menu category with its own product categories only offers them in its formulas', function () {
+test('a formula of a menu category with its own product categories simply offers one article of each', function () {
     $group = MenuCategory::create(['name' => 'Menu enfant', 'position' => 0]);
     $other = MenuCategory::create(['name' => 'Formules classiques', 'position' => 1]);
     $this->actingAs($this->admin)->get(route('admin.menu-categories.edit', $group))->assertOk()->assertSee('Produits de ces menus')->assertSee('Plat enfant');
@@ -214,16 +218,24 @@ test('a menu category with its own product categories only offers them in its fo
     expect($group->productCategories()->pluck('name')->all())->toBe(['Plat enfant', 'Accompagnement enfant', 'Dessert enfant', 'Boisson enfant'])
         ->and($this->classic->fresh()->menu_category_id)->toBeNull();
 
-    // The form opens in steps mode, prefilled with the kids' categories, the side following the dish.
-    $this->get(route('admin.menu-rules.create', ['categorie' => $group->id]))->assertOk()->assertSee('se composent par étapes')->assertSee('data-group-categories', false);
-    expect(DynamicMenuService::defaultSteps($group->productCategories->map(fn ($c) => ['id' => $c->id, 'code' => $c->code, 'name' => $c->name])->all()))
-        ->sequence(fn ($step) => $step->depends_on->toBe(''), fn ($step) => $step->depends_on->toBe(1), fn ($step) => $step->depends_on->toBe(''), fn ($step) => $step->depends_on->toBe(''));
+    // Nothing to set up: the form lists the categories in order.
+    $this->get(route('admin.menu-rules.create', ['categorie' => $group->id]))->assertOk()
+        ->assertSee('Le client choisit un article dans chaque catégorie')->assertSeeInOrder(['<li>1. Plat enfant</li>', '<li>2. Accompagnement enfant</li>', '<li>3. Dessert enfant</li>', '<li>4. Boisson enfant</li>'], false);
 
+    // Whatever an old form sends, the formula gets one mandatory step per category, the side following the dish.
     $base = ['name' => 'Menu Enfant', 'price' => '7,50', 'available' => 1, 'visible' => 1, 'position' => 0, 'menu_category' => (string) $group->id];
-    $this->post(route('admin.menu-rules.save'), [...$base, 'mode' => 'categories', 'categories' => ['main', 'dessert', 'drink']])->assertSessionHasErrors('mode');
-    $this->post(route('admin.menu-rules.save'), [...$base, 'mode' => 'steps', 'steps' => [['category_id' => $this->classic->id, 'required' => 1, 'min_choices' => 1, 'max_choices' => 1]]])->assertSessionHasErrors('steps');
-    $this->post(route('admin.menu-rules.save'), [...$base, 'mode' => 'steps', 'steps' => [['category_id' => $this->kids['Plat enfant']->id, 'required' => 1, 'min_choices' => 1, 'max_choices' => 1]]])->assertSessionHasNoErrors();
+    $this->post(route('admin.menu-rules.save'), [...$base, 'mode' => 'categories', 'categories' => ['main', 'dessert', 'drink']])->assertSessionHasNoErrors();
+    $menu = MenuRule::query()->where('name', 'Menu Enfant')->firstOrFail();
+    $steps = $menu->menuSteps;
+    expect($menu->uses_steps)->toBeTrue()->and($steps->pluck('category_id')->all())->toBe(array_map(fn ($name) => $this->kids[$name]->id, ['Plat enfant', 'Accompagnement enfant', 'Dessert enfant', 'Boisson enfant']))
+        ->and($steps->pluck('depends_on')->all())->toBe([null, 1, null, null])
+        ->and($steps->every(fn ($step) => $step->required && $step->min_choices === 1 && $step->max_choices === 1))->toBeTrue();
+    // Saving again keeps the same steps, so menus already in a cart stay valid.
+    $this->post(route('admin.menu-rules.save', $menu), [...$base, 'price' => '8'])->assertSessionHasNoErrors();
+    expect($menu->fresh()->menuSteps->modelKeys())->toBe($steps->modelKeys())->and($menu->fresh()->price)->toBe(800);
+    $this->get(route('menus.show', $menu))->assertOk()->assertSeeInOrder(['Plat enfant', 'Accompagnement enfant', 'Dessert enfant', 'Boisson enfant']);
+
     // Other menu categories keep both kinds of formulas.
     $this->post(route('admin.menu-rules.save'), [...$base, 'name' => 'Formule soir', 'menu_category' => (string) $other->id, 'mode' => 'categories', 'categories' => ['main', 'dessert']])->assertSessionHasNoErrors();
-    expect(MenuRule::query()->where('name', 'Menu Enfant')->firstOrFail()->uses_steps)->toBeTrue();
+    expect(MenuRule::query()->where('name', 'Formule soir')->firstOrFail()->uses_steps)->toBeFalse();
 });
