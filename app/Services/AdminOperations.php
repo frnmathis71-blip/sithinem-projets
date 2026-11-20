@@ -6,6 +6,7 @@ use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\MenuCategory;
 use App\Models\MenuRule;
+use App\Models\MenuType;
 use App\Models\Offer;
 use App\Models\Order;
 use App\Models\Product;
@@ -261,7 +262,13 @@ class AdminOperations
      */
     public function saveCategory(Request $request, bool $withTabs = false): Category
     {
-        $data = $request->validate(['id' => 'nullable|exists:categories,id', 'code' => ['nullable', Rule::in(array_keys(Category::LABELS))], 'name' => ['required', 'string', 'max:255', Rule::unique('categories')->ignore($request->integer('id'))], 'position' => 'required|integer|min:0|max:999', 'menu_only' => 'sometimes|boolean']);
+        $data = $request->validate(['id' => 'nullable|exists:categories,id', 'code' => ['nullable', Rule::in(array_keys(Category::LABELS))], 'name' => ['required', 'string', 'max:255', Rule::unique('categories')->ignore($request->integer('id'))], 'position' => 'required|integer|min:0|max:999', 'menu_only' => 'sometimes|boolean', 'menu_type_id' => 'sometimes|nullable|integer|exists:menu_types,id']);
+        // A category of a menu type (Menu enfant…) is always reserved for menus.
+        if (! empty($data['menu_type_id'])) {
+            $data['menu_only'] = true;
+        } elseif (array_key_exists('menu_only', $data) && ! $data['menu_only']) {
+            $data['menu_type_id'] = null;
+        }
 
         return app(RestaurantLock::class)->run(function () use ($data, $withTabs) {
             $category = Category::query()->updateOrCreate(['id' => $data['id'] ?? null], $data);
@@ -378,21 +385,26 @@ class AdminOperations
         // Two kinds of formulas: by dish types (classic) or made of steps, each one drawing from a category.
         // Without the "mode" field (Windows application), a menu made of steps stays one and keeps its steps when none are sent.
         $existing = $rule ? MenuRule::withTrashed()->find($rule) : null;
-        // Menu category: an existing one, none ("Autres"), or "new", created on the spot with the formula.
+        // Menu category: an existing one, none (shown directly in the Menus tab), or "new", created on the spot with the formula.
         // Without the field (older forms), the formula keeps its category.
         $choice = $request->has('menu_category') ? (string) $request->input('menu_category') : null;
-        $group = match (true) {
-            $choice === null => $existing?->menu_category_id,
-            $choice === '' || $choice === 'new' || ! ctype_digit($choice) => null,
-            default => (int) $choice,
-        };
-        // A menu category with its own product categories ("Menu enfant" → Plat enfant, Accompagnement enfant…):
-        // its formulas simply offer one article of each of them, in order. Nothing to set up.
-        $ownCategories = $group ? Category::query()->where('menu_only', true)->where('menu_category_id', $group)->orderBy('position')->orderBy('id')->get() : collect();
-        $simple = $ownCategories->isNotEmpty();
-        $withSteps = $simple || ($request->has('mode') ? $request->input('mode') === 'steps' : (bool) $existing?->uses_steps);
+        // Kind of formula: by dish types ("categories"), custom steps ("steps") or a menu type ("type:ID": Menu enfant…),
+        // which offers one article of each of its categories, in order. Nothing else to set up for a menu type.
+        $mode = $request->has('mode') ? (string) $request->input('mode') : null;
+        $menuType = null;
+        if ($mode !== null && str_starts_with($mode, 'type:')) {
+            $menuType = MenuType::query()->with('categories')->find((int) substr($mode, 5));
+            if (! $menuType || $menuType->categories->isEmpty()) {
+                throw ValidationException::withMessages(['mode' => 'Ce type de menu n’existe plus ou n’a aucune catégorie : choisissez-en un autre.']);
+            }
+        } elseif ($mode === null && $existing?->menu_type_id) {
+            // Older forms (Windows application): a formula of a type stays one.
+            $menuType = MenuType::query()->with('categories')->find($existing->menu_type_id);
+        }
+        $simple = $menuType !== null && $menuType->categories->isNotEmpty();
+        $withSteps = $simple || ($mode !== null ? $mode === 'steps' : (bool) $existing?->uses_steps);
         $keepSteps = ! $simple && $withSteps && ! $request->has('steps') && $existing?->uses_steps;
-        $rules = ['name' => 'required|string|max:255', 'description' => 'nullable|string|max:5000', 'mode' => 'sometimes|in:categories,steps',
+        $rules = ['name' => 'required|string|max:255', 'description' => 'nullable|string|max:5000', 'mode' => ['sometimes', 'string', 'regex:/^(categories|steps|type:\d+)$/'],
             'price' => ['required', 'regex:/^\d{1,5}([.,]\d{1,2})?$/'], 'available' => 'required|boolean', 'visible' => 'required|boolean', 'position' => 'required|integer|min:0|max:999'];
         if (! $withSteps) {
             $rules += ['categories' => 'required|array|min:1|max:5', 'categories.*' => ['required', 'string', 'distinct', Rule::in(DynamicMenuService::CATEGORIES)]];
@@ -422,7 +434,7 @@ class AdminOperations
             // One step per category, the existing steps reused in order so that menus already in a cart stay valid.
             $existingIds = $existing ? $existing->menuSteps()->pluck('id')->all() : [];
             $steps = [];
-            foreach (DynamicMenuService::defaultSteps($ownCategories->map(fn (Category $category) => ['id' => $category->id, 'code' => $category->code, 'name' => $category->name])->all()) as $index => $step) {
+            foreach (DynamicMenuService::defaultSteps($menuType->categories->map(fn (Category $category) => ['id' => $category->id, 'code' => $category->code, 'name' => $category->name])->all()) as $index => $step) {
                 $steps[] = [...$step, 'id' => $existingIds[$index] ?? null, 'label' => null, 'position' => $index, 'depends_on' => $step['depends_on'] === '' ? null : (int) $step['depends_on']];
             }
         }
@@ -432,7 +444,7 @@ class AdminOperations
         }
         $newCategory = $choice === 'new' ? $groups->validateNew($request) : null;
 
-        return app(RestaurantLock::class)->run(function () use ($data, $menus, $rule, $restore, $choice, $groups, $newCategory, $withSteps, $keepSteps, $steps) {
+        return app(RestaurantLock::class)->run(function () use ($data, $menus, $rule, $restore, $choice, $groups, $newCategory, $withSteps, $keepSteps, $steps, $menuType) {
             $entry = $rule ? ($restore ? MenuRule::withTrashed() : MenuRule::query())->findOrFail($rule) : new MenuRule;
             if ($restore && $entry->trashed()) {
                 $entry->deleted_at = null;
@@ -443,7 +455,7 @@ class AdminOperations
                 $choice === '' => null,
                 default => (int) $choice,
             };
-            $entry->fill(['name' => $data['name'], 'description' => $data['description'] ?? null, 'uses_steps' => $withSteps, 'category_key' => $withSteps ? '' : $menus->categoryKey($data['categories'] ?? []), 'price' => app(CatalogManagementService::class)->cents($data['price']), 'available' => $data['available'], 'visible' => $data['visible'], 'position' => $data['position'], 'menu_category_id' => $categoryId, 'version' => $entry->exists ? $entry->version + 1 : 1])->save();
+            $entry->fill(['name' => $data['name'], 'description' => $data['description'] ?? null, 'uses_steps' => $withSteps, 'menu_type_id' => $menuType?->id, 'category_key' => $withSteps ? '' : $menus->categoryKey($data['categories'] ?? []), 'price' => app(CatalogManagementService::class)->cents($data['price']), 'available' => $data['available'], 'visible' => $data['visible'], 'position' => $data['position'], 'menu_category_id' => $categoryId, 'version' => $entry->exists ? $entry->version + 1 : 1])->save();
             // The position is a rank within the formula's category.
             DisplayOrder::place(MenuRule::query()->where('menu_category_id', $categoryId), $entry, $data['position']);
             // Steps are updated in place, so the menus already in a cart keep pointing at the same steps.

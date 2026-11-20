@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonInterface|null $deleted_at
  * @property int|null $menu_category_id
  * @property bool $uses_steps
+ * @property int|null $menu_type_id
+ * @property-read MenuType|null $menuType
  * @property-read MenuCategory|null $menuCategory
  * @property-read Collection<int, MenuRuleStep> $menuSteps
  */
@@ -35,7 +37,13 @@ class MenuRule extends Model
 
     protected function casts(): array
     {
-        return ['price' => 'integer', 'available' => 'boolean', 'visible' => 'boolean', 'position' => 'integer', 'version' => 'integer', 'menu_category_id' => 'integer', 'uses_steps' => 'boolean'];
+        return ['price' => 'integer', 'available' => 'boolean', 'visible' => 'boolean', 'position' => 'integer', 'version' => 'integer', 'menu_category_id' => 'integer', 'uses_steps' => 'boolean', 'menu_type_id' => 'integer'];
+    }
+
+    /** @return BelongsTo<MenuType, $this> */
+    public function menuType(): BelongsTo
+    {
+        return $this->belongsTo(MenuType::class);
     }
 
     /** @return BelongsTo<MenuCategory, $this> */

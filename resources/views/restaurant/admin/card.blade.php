@@ -10,7 +10,8 @@
     </div>
     <details id="categories" class="panel card-categories">
         <summary>Modifier les catégories de nourriture</summary>
-        <p class="muted">Une catégorie « Réservée aux menus » n’a pas d’onglet sur la carte : ses produits ne se vendent jamais seuls, uniquement comme choix d’une étape de menu (menu enfant, menu midi…).</p>
+        <p class="muted">Une catégorie « Réservée aux menus » n’a pas d’onglet sur la carte : ses produits ne se vendent jamais seuls, uniquement dans un menu. Son « type de menu » (Menu enfant, Menu étudiant…) la place dans les formules de ce type ; les types se gèrent sur la page <a href="{{ route('admin.menu-rules') }}#types-de-menus">Formules</a>.</p>
+        @php($menuTypes = \App\Models\MenuType::query()->orderBy('position')->orderBy('id')->get())
         <p class="muted">Les déclinaisons d’un plat partagent sa catégorie. Les onglets apparaissent sur la carte dans l’ordre ci-dessous, après « Tout voir » : utilisez les flèches ou choisissez directement une position, les autres se décalent automatiquement. Les onglets « Offres » et « Menus » se déplacent de la même façon.</p>
         @php($tabs = \App\Support\CatalogTabs::ordered($categories))
         @php($tabCount = count($tabs))
@@ -36,6 +37,7 @@
                 <label>Nom de la catégorie<input name="name" value="{{ $category->name }}" required maxlength="255"></label>
                 <label>Type de produits<select name="code"><option value="">À classer</option>@foreach(\App\Models\Category::LABELS as $code => $label)<option value="{{ $code }}" @selected(($category->code ?? '') === $code)>{{ $label }}</option>@endforeach</select></label>@include('restaurant.admin.position-select', ['selected' => $rank, 'count' => $tabCount])
                 <input type="hidden" name="menu_only" value="0"><label class="checkbox-label"><input type="checkbox" name="menu_only" value="1" @checked($category->menu_only)> Réservée aux menus</label>
+                @if($menuTypes->isNotEmpty())<label>Type de menu<select name="menu_type_id"><option value="">Aucun</option>@foreach($menuTypes as $menuType)<option value="{{ $menuType->id }}" @selected($category->menu_type_id === $menuType->id)>{{ $menuType->name }}</option>@endforeach</select></label>@endif
                 <button class="button small secondary">Enregistrer</button>
             </form>
             <details class="category-delete">
@@ -53,6 +55,7 @@
             @csrf<label>Nouvelle catégorie<input name="name" required maxlength="255" placeholder="Entrées, plats, desserts…"></label>
             <label>Type de produits<select name="code"><option value="">À classer</option>@foreach(\App\Models\Category::LABELS as $code => $label)<option value="{{ $code }}">{{ $label }}</option>@endforeach</select></label>@include('restaurant.admin.position-select', ['selected' => $newRank, 'count' => $tabCount + 1])
             <input type="hidden" name="menu_only" value="0"><label class="checkbox-label"><input type="checkbox" name="menu_only" value="1"> Réservée aux menus</label>
+            @if($menuTypes->isNotEmpty())<label>Type de menu<select name="menu_type_id"><option value="">Aucun</option>@foreach($menuTypes as $menuType)<option value="{{ $menuType->id }}">{{ $menuType->name }}</option>@endforeach</select></label>@endif
             <button class="button small">Ajouter la catégorie</button>
         </form>
     </details>

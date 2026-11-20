@@ -240,7 +240,7 @@ if (admin) {
     categories.forEach(input => input.addEventListener('change', () => update(input)));
     update();
 
-    // Formula by dish types, or made of steps (each one drawing from a category): only the chosen part is sent.
+    // Classic formula (dish types), menu type (Menu enfant…: nothing to set up) or custom steps: only the chosen part is sent.
     const modes = [...admin.querySelectorAll('[data-formula-mode]')];
     const stepRows = admin.querySelector('[data-step-rows]');
     const renumber = () => stepRows?.querySelectorAll('[data-step-row]').forEach((row, index) => {
@@ -248,14 +248,21 @@ if (admin) {
         row.querySelector('[data-step-up]').disabled = index === 0;
     });
     const syncMode = () => {
-        const steps = modes.find(input => input.checked)?.value === 'steps';
+        const chosen = modes.find(input => input.checked);
+        const mode = chosen?.value ?? 'categories';
         const classic = admin.querySelector('[data-formula-categories]');
+        const typePanel = admin.querySelector('[data-formula-type]');
         const stepPanel = admin.querySelector('[data-formula-steps]');
-        if (!classic || !stepPanel) return;
-        classic.hidden = steps;
-        stepPanel.hidden = !steps;
-        classic.querySelectorAll('input').forEach(input => { input.disabled = steps; });
-        stepPanel.querySelectorAll('[data-step-rows] input, [data-step-rows] select').forEach(input => { input.disabled = !steps; });
+        if (!classic || !stepPanel || !typePanel) return;
+        classic.hidden = mode !== 'categories';
+        stepPanel.hidden = mode !== 'steps';
+        typePanel.hidden = !mode.startsWith('type:');
+        classic.querySelectorAll('input').forEach(input => { input.disabled = mode !== 'categories'; });
+        stepPanel.querySelectorAll('[data-step-rows] input, [data-step-rows] select').forEach(input => { input.disabled = mode !== 'steps'; });
+        if (mode.startsWith('type:')) {
+            const names = JSON.parse(chosen.dataset.typeCategories || '[]');
+            typePanel.querySelector('[data-type-steps]').replaceChildren(...names.map((name, index) => Object.assign(document.createElement('li'), {textContent: (index + 1) + '. ' + name})));
+        }
     };
     modes.forEach(input => input.addEventListener('change', syncMode));
     admin.querySelector('[data-add-step]')?.addEventListener('click', () => {
@@ -272,22 +279,6 @@ if (admin) {
     });
     renumber();
     syncMode();
-
-    // A menu category with its own product categories ("Menu enfant" → Plat enfant, Accompagnement enfant…):
-    // nothing to set up, the formula offers one article of each category, in order.
-    const group = admin.querySelector('[data-menu-category-select]');
-    const groupCategories = JSON.parse(group?.dataset.groupCategories || '{}');
-    const syncGroup = () => {
-        const simple = admin.querySelector('[data-simple-composition]');
-        const advanced = admin.querySelector('[data-advanced-composition]');
-        if (!group || !simple || !advanced) return;
-        const own = groupCategories[group.value] || [];
-        simple.hidden = own.length === 0;
-        advanced.hidden = advanced.disabled = own.length > 0;
-        simple.querySelector('[data-simple-steps]').replaceChildren(...own.map((category, index) => Object.assign(document.createElement('li'), {textContent: (index + 1) + '. ' + category.name})));
-    };
-    group?.addEventListener('change', syncGroup);
-    syncGroup();
 
     // The position is a rank within the chosen menu category: the list follows the category.
     const categorySelect = admin.querySelector('[data-menu-category-select]');

@@ -18,6 +18,9 @@ class CategoryCodes
     /** @var array<int, bool>|null */
     private ?array $menuOnly = null;
 
+    /** @var array<int, int|null>|null */
+    private ?array $menuTypes = null;
+
     public function of(?int $categoryId): ?string
     {
         if ($categoryId === null) {
@@ -39,6 +42,17 @@ class CategoryCodes
         return $this->menuOnly[$categoryId] ?? false;
     }
 
+    /** Menu type (Menu enfant…) of a category reserved for menus. */
+    public function menuType(?int $categoryId): ?int
+    {
+        if ($categoryId === null) {
+            return null;
+        }
+        $this->load();
+
+        return $this->menuTypes[$categoryId] ?? null;
+    }
+
     /** @return list<int> */
     public function menuOnlyIds(): array
     {
@@ -51,6 +65,7 @@ class CategoryCodes
     {
         $this->codes = null;
         $this->menuOnly = null;
+        $this->menuTypes = null;
     }
 
     private function load(): void
@@ -58,8 +73,9 @@ class CategoryCodes
         if ($this->codes !== null) {
             return;
         }
-        $rows = Category::query()->get(['id', 'code', 'menu_only']);
+        $rows = Category::query()->get(['id', 'code', 'menu_only', 'menu_type_id']);
         $this->codes = $rows->pluck('code', 'id')->all();
         $this->menuOnly = $rows->mapWithKeys(fn (Category $category) => [$category->id => (bool) $category->getAttribute('menu_only')])->all();
+        $this->menuTypes = $rows->mapWithKeys(fn (Category $category) => [$category->id => $category->menu_type_id])->all();
     }
 }
