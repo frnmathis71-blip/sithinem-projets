@@ -22,6 +22,9 @@ class MakeRestaurantAdmin extends Command
         }
         $user->forceFill(['role' => 'admin'])->save();
         $this->info('Accès administrateur accordé.');
+        if (config('site.admin_two_factor') && ! $user->hasEnabledTwoFactorAuthentication()) {
+            $this->warn('Ce compte devra activer la double authentification (Paramètres > Sécurité) avant d’ouvrir l’administration.');
+        }
 
         return self::SUCCESS;
     }

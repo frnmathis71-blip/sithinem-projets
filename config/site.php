@@ -2,6 +2,8 @@
 
 return [
     'force_https' => (bool) env('FORCE_HTTPS', false),
+    // The back-office (orders, customer data, refunds) needs a confirmed two-factor authentication.
+    'admin_two_factor' => (bool) env('ADMIN_REQUIRE_TWO_FACTOR', true),
     'operator' => env('LEGAL_OPERATOR'),
     'address' => env('LEGAL_ADDRESS'),
     'privacy_email' => env('LEGAL_PRIVACY_EMAIL'),
