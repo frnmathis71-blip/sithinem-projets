@@ -4,6 +4,14 @@
 <section class="panel"><h2>Nom et position</h2>
     <label>Nom de la catégorie<input name="name" value="{{ old('name', $menuCategory->name) }}" required maxlength="255"></label>
     @include('restaurant.admin.position-select', ['positionLabel' => 'Position parmi les catégories', 'selected' => (int) old('position', $rank), 'count' => $count])
+    @php($reserved = \App\Models\Category::query()->where('menu_only', true)->orderBy('position')->orderBy('id')->get())
+    @if($reserved->isNotEmpty())
+    <input type="hidden" name="product_categories_sent" value="1">
+    <fieldset><legend>Produits de ces menus</legend>
+        <p class="muted">Cochez les catégories réservées aux menus qui composent les formules de « {{ $menuCategory->name }} » (par exemple Plat enfant, Accompagnement enfant… pour « Menu enfant »). Ses formules se composent alors par étapes, uniquement avec ces catégories.</p>
+        @foreach($reserved as $category)<label class="checkbox-label"><input type="checkbox" name="product_categories[]" value="{{ $category->id }}" @checked(in_array($category->id, array_map('intval', old('product_categories', $reserved->where('menu_category_id', $menuCategory->id)->modelKeys())), true))> {{ $category->name }}@if($category->menu_category_id && $category->menu_category_id !== $menuCategory->id) <span class="muted">· aujourd’hui dans une autre catégorie de menus</span>@endif</label>@endforeach
+    </fieldset>
+    @endif
     <button class="button full">Enregistrer</button>
 </section>
 <section class="panel" id="photo"><h2>Photo de la tuile</h2>

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $name
  * @property string|null $code
  * @property bool $menu_only
+ * @property int|null $menu_category_id
  */
 class Category extends Model
 {
@@ -22,7 +23,7 @@ class Category extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['menu_only' => 'boolean'];
+        return ['menu_only' => 'boolean', 'menu_category_id' => 'integer'];
     }
 
     protected static function booted(): void

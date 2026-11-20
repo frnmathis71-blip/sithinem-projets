@@ -273,6 +273,51 @@ if (admin) {
     renumber();
     syncMode();
 
+    // A menu category with its own product categories ("Menu enfant" → Plat enfant, Accompagnement enfant…):
+    // its formulas are made of steps, which only offer those categories and are prefilled with them.
+    const group = admin.querySelector('[data-menu-category-select]');
+    const groupCategories = JSON.parse(group?.dataset.groupCategories || '{}');
+    const addRow = values => {
+        const indices = [...stepRows.querySelectorAll('input[name]')].map(input => Number(input.name.match(/\[(\d+)\]/)?.[1] ?? -1));
+        const index = Math.max(-1, ...indices) + 1;
+        stepRows.insertAdjacentHTML('beforeend', admin.querySelector('[data-step-template]').innerHTML.replaceAll('__INDEX__', String(index)));
+        const row = stepRows.lastElementChild;
+        Object.entries(values).forEach(([field, value]) => { row.querySelector('[name="steps[' + index + '][' + field + ']"]').value = value; });
+    };
+    const syncGroup = () => {
+        if (!group || !stepRows) return;
+        const own = groupCategories[group.value] || [];
+        const ids = own.map(category => String(category.id));
+        const classic = admin.querySelector('[data-classic-mode]');
+        classic.hidden = own.length > 0;
+        classic.querySelector('input').disabled = own.length > 0;
+        admin.querySelector('[data-group-steps-note]').hidden = own.length === 0;
+        admin.querySelector('[data-group-steps-names]').textContent = own.map(category => category.name).join(', ');
+        if (own.length) {
+            modes.find(input => input.value === 'steps').checked = true;
+            const selects = [...stepRows.querySelectorAll('select[name$="[category_id]"]')];
+            if (selects.every(select => select.value === '') || selects.some(select => select.value !== '' && !ids.includes(select.value))) {
+                // One step per category, a side following the dish chosen just before it.
+                stepRows.querySelectorAll('[data-step-row]').forEach(row => row.remove());
+                let dish = '';
+                own.forEach((category, index) => {
+                    addRow({category_id: category.id, depends_on: category.code === 'side' ? dish : ''});
+                    if (category.code === 'main' || category.code === 'chef_main') dish = index + 1;
+                });
+            }
+        }
+        stepRows.querySelectorAll('select[name$="[category_id]"] option').forEach(option => {
+            const allowed = !own.length || option.value === '' || ids.includes(option.value);
+            option.hidden = !allowed;
+            option.disabled = !allowed;
+        });
+        renumber();
+        syncMode();
+    };
+    group?.addEventListener('change', syncGroup);
+    admin.querySelector('[data-add-step]')?.addEventListener('click', syncGroup);
+    syncGroup();
+
     // The position is a rank within the chosen menu category: the list follows the category.
     const categorySelect = admin.querySelector('[data-menu-category-select]');
     const position = admin.querySelector('select[name="position"]');

@@ -37,6 +37,27 @@ class DynamicMenuService
     }
 
     /**
+     * Steps proposed for a menu category's own product categories, in their order: one choice each, mandatory,
+     * a side following the dish chosen at the closest step before it.
+     *
+     * @param  array<int, array{id: int, code: string|null, name: string}>  $categories
+     * @return list<array{category_id: int, label: string, required: bool, min_choices: int, max_choices: int, depends_on: int|string}>
+     */
+    public static function defaultSteps(array $categories): array
+    {
+        $steps = [];
+        $dish = null;
+        foreach (array_values($categories) as $index => $category) {
+            $steps[] = ['category_id' => $category['id'], 'label' => '', 'required' => true, 'min_choices' => 1, 'max_choices' => 1, 'depends_on' => $category['code'] === 'side' && $dish !== null ? $dish : ''];
+            if (in_array($category['code'], ['main', 'chef_main'], true)) {
+                $dish = $index + 1;
+            }
+        }
+
+        return $steps;
+    }
+
+    /**
      * Cart key of a menu made of steps: the products chosen at each step (step id => product ids).
      *
      * @param  array<int, array<int, int>>  $steps
