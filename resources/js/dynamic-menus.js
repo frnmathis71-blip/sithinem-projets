@@ -160,7 +160,24 @@ if (stepMenu) {
         const count = checked(screen).length;
         return count === 0 ? screen.dataset.required !== '1' : count >= Number(screen.dataset.min) && count <= Number(screen.dataset.max);
     };
+    // Included articles (no choice): those following a dish only show once the dish allows them.
+    const includedItems = [...stepMenu.querySelectorAll('[data-included-item]')];
+    const includedNow = () => includedItems.filter(item => {
+        if (!item.dataset.dependsOn) return true;
+        const dishes = byRank(item.dataset.dependsOn);
+        return !!dishes && checked(dishes).some(input => JSON.parse(input.closest('[data-step-option]').dataset.allows).includes(Number(item.dataset.id)));
+    });
     const update = () => {
+        const shownItems = includedNow();
+        includedItems.forEach(item => { item.hidden = !shownItems.includes(item); });
+        shownItems.forEach((item, position) => { item.textContent = item.dataset.name + (position < shownItems.length - 1 ? ', ' : ''); });
+        const none = stepMenu.querySelector('[data-included-none]');
+        if (none) none.hidden = shownItems.length > 0;
+        if (!screens.length) {
+            // Everything is included: nothing to choose.
+            stepMenu.querySelector('[data-formula-summary]').textContent = shownItems.map(item => item.dataset.name).join(' · ');
+            return;
+        }
         // Changing the dish drops the companions it does not allow.
         screens.forEach(screen => {
             const ids = allowed(screen);
@@ -188,16 +205,16 @@ if (stepMenu) {
         status.textContent = last && complete ? 'Votre menu est prêt à être ajouté au panier.'
             : !valid(screen) ? (screen.dataset.required === '1' || checked(screen).length ? 'Choisissez ' + (screen.dataset.min === screen.dataset.max ? screen.dataset.min : 'entre ' + screen.dataset.min + ' et ' + screen.dataset.max) + ' produit(s) pour continuer.' : '')
             : last ? 'Complétez l’étape « ' + missing.dataset.title + ' » pour ajouter le menu.' : checked(screen).length ? 'Votre choix est enregistré. Passez à la suite.' : 'Étape facultative : vous pouvez passer à la suite.';
-        const parts = screens.flatMap(other => checked(other).map(input => {
+        const parts = [...screens.flatMap(other => checked(other).map(input => {
             const option = input.closest('[data-step-option]');
             return option.dataset.name + (Number(option.dataset.supplement) > 0 ? ' (+' + money(Number(option.dataset.supplement)) + ')' : '');
-        }));
+        })), ...shownItems.map(item => item.dataset.name)];
         stepMenu.querySelector('[data-formula-summary]').textContent = parts.length ? parts.join(' · ') : 'Aucun produit sélectionné.';
         const supplements = screens.flatMap(checked).reduce((sum, input) => sum + Number(input.closest('[data-step-option]').dataset.supplement), 0);
         stepMenu.querySelector('[data-formula-total]').textContent = money(Number(stepMenu.dataset.basePrice) + supplements);
     };
     const move = direction => {
-        if (direction > 0 && !valid(screens[index])) return;
+        if (!screens.length || (direction > 0 && !valid(screens[index]))) return;
         const destination = Math.max(0, Math.min(screens.length - 1, index + direction));
         if (destination === index) return;
         index = destination;
@@ -259,10 +276,11 @@ if (admin) {
         typePanel.hidden = !mode.startsWith('type:');
         classic.querySelectorAll('input').forEach(input => { input.disabled = mode !== 'categories'; });
         stepPanel.querySelectorAll('[data-step-rows] input, [data-step-rows] select').forEach(input => { input.disabled = mode !== 'steps'; });
-        if (mode.startsWith('type:')) {
-            const names = JSON.parse(chosen.dataset.typeCategories || '[]');
-            typePanel.querySelector('[data-type-steps]').replaceChildren(...names.map((name, index) => Object.assign(document.createElement('li'), {textContent: (index + 1) + '. ' + name})));
-        }
+        typePanel.querySelectorAll('[data-type-list]').forEach(list => {
+            const shown = mode === 'type:' + list.dataset.typeList;
+            list.hidden = !shown;
+            list.querySelectorAll('select').forEach(select => { select.disabled = !shown; });
+        });
     };
     modes.forEach(input => input.addEventListener('change', syncMode));
     admin.querySelector('[data-add-step]')?.addEventListener('click', () => {

@@ -18,20 +18,23 @@
 @php($menuTypes = app(\App\Services\MenuTypeService::class)->ordered()->filter(fn ($type) => $type->categories->isNotEmpty()))
 @php($mode = (string) old('mode', $rule->menu_type_id && $menuTypes->contains('id', $rule->menu_type_id) ? 'type:'.$rule->menu_type_id : ($rule->uses_steps ? 'steps' : 'categories')))
 @php($allCategories = \App\Models\Category::query()->orderBy('position')->orderBy('id')->get())
-@php($stepRows = old('steps', $rule->exists ? $rule->menuSteps->map(fn ($step) => ['id' => $step->id, 'category_id' => $step->category_id, 'label' => $step->label, 'required' => $step->required, 'min_choices' => $step->min_choices, 'max_choices' => $step->max_choices, 'depends_on' => $step->depends_on])->all() : []))
+@php($stepRows = old('steps', $rule->exists ? $rule->menuSteps->map(fn ($step) => ['id' => $step->id, 'category_id' => $step->category_id, 'label' => $step->label, 'required' => $step->required, 'min_choices' => $step->min_choices, 'max_choices' => $step->max_choices, 'depends_on' => $step->depends_on, 'included' => $step->included])->all() : []))
 @php($stepRows = array_values($stepRows ?: [['category_id' => '', 'label' => '', 'required' => true, 'min_choices' => 1, 'max_choices' => 1, 'depends_on' => '']]))
 <section class="panel"><h2>Composition de la formule</h2>
 <fieldset><legend>Type de formule</legend>
 <label class="checkbox-label"><input type="radio" name="mode" value="categories" data-formula-mode @checked($mode === 'categories')> Classique : un produit par type (entrée, plat, dessert…)</label>
-@foreach($menuTypes as $menuType)<label class="checkbox-label"><input type="radio" name="mode" value="type:{{ $menuType->id }}" data-formula-mode data-type-categories="{{ json_encode($menuType->categories->pluck('name')) }}" @checked($mode === 'type:'.$menuType->id)> {{ $menuType->name }}</label>@endforeach
+@foreach($menuTypes as $menuType)<label class="checkbox-label"><input type="radio" name="mode" value="type:{{ $menuType->id }}" data-formula-mode @checked($mode === 'type:'.$menuType->id)> {{ $menuType->name }}</label>@endforeach
 <label class="checkbox-label"><input type="radio" name="mode" value="steps" data-formula-mode @checked($mode === 'steps')> Étapes personnalisées (avancé)</label>
 <p class="muted">Pour créer un nouveau type (menu étudiant, menu midi…) : page <a href="{{ route('admin.menu-rules') }}#types-de-menus">Formules → Types de menus</a>.</p>
 </fieldset>
 {{-- A menu type (Menu enfant…): nothing to set up, one article of each of its categories, in order. --}}
 <div data-formula-type @if(!str_starts_with($mode, 'type:')) hidden @endif>
-<p>Le client choisit un article dans chaque catégorie, dans cet ordre :</p>
-<ol class="simple-steps" data-type-steps>@foreach($menuTypes->firstWhere('id', (int) substr($mode, 5))?->categories ?? [] as $category)<li>{{ $loop->iteration }}. {{ $category->name }}</li>@endforeach</ol>
-<p class="muted">Tous les articles disponibles de chaque catégorie sont proposés. Pour un plat, vous pouvez limiter les accompagnements depuis sa fiche.</p>
+<p>Pour chaque catégorie, dans l’ordre : le client choisit un article, ou tous les articles sont inclus d’office.</p>
+@php($includedSteps = $rule->exists ? $rule->menuSteps->pluck('included', 'category_id') : collect())
+@foreach($menuTypes as $menuType)
+<ol class="simple-steps" data-type-list="{{ $menuType->id }}" @if($mode !== 'type:'.$menuType->id) hidden @endif>@foreach($menuType->categories as $category)<li><label>{{ $loop->iteration }}. {{ $category->name }}<select name="type_included[{{ $category->id }}]" @disabled($mode !== 'type:'.$menuType->id)><option value="0">Au choix (1 article)</option><option value="1" @selected((bool) old('type_included.'.$category->id, $includedSteps->get($category->id, false)))>Inclus (tous les articles)</option></select></label></li>@endforeach</ol>
+@endforeach
+<p class="muted">« Inclus » : tous les articles disponibles de la catégorie sont ajoutés au menu (par exemple deux nems et deux pik kaï). Pour un plat, vous pouvez limiter les accompagnements depuis sa fiche.</p>
 </div>
 <div data-formula-categories @if($mode !== 'categories') hidden @endif>
 <h3>Catégories de la formule</h3><p>Un produit par catégorie. Choisissez un plat classique <em>ou</em> un plat du chef ; les formules sans plat sont aussi possibles.</p><fieldset><legend class="sr-only">Catégories incluses</legend><div class="menu-category-grid">@foreach(\App\Services\DynamicMenuService::CATEGORIES as $code)<label class="menu-category"><input type="checkbox" name="categories[]" value="{{ $code }}" @checked(in_array($code, old('categories', $rule->exists ? $rule->categories() : [])))> {{ \App\Models\Category::LABELS[$code] }}</label>@endforeach</div></fieldset>

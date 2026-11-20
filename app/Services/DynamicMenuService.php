@@ -6,6 +6,7 @@ use App\Models\MenuRule;
 use App\Models\MenuRuleStep;
 use App\Models\Product;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -192,6 +193,21 @@ class DynamicMenuService
         $supplements = 0;
         $sum = 0;
         foreach ($rule->menuSteps->values() as $index => $step) {
+            $dishes = $step->depends_on !== null ? ($chosen[$step->depends_on] ?? []) : null;
+            if ($step->included) {
+                // Included: every available article of the category (allowed by the dish) comes with the menu, no supplement.
+                $included = $this->stepProducts($step)->filter(fn (Product $product) => $this->fitsStep($product, $step, $dishes, $pickup))->values();
+                if ($included->isEmpty() && $step->required) {
+                    throw ValidationException::withMessages(['cart' => '« '.$step->title().' » n’est plus disponible pour ce menu. Composez de nouveau votre menu.']);
+                }
+                foreach ($included as $product) {
+                    $chosen[$index + 1][] = $product;
+                    $sum += $product->price;
+                    $composition[] = ['name' => $product->displayName(), 'quantity' => 1, 'product_id' => $product->id, 'category' => $product->categoryCode(), 'step' => $step->title(), 'price' => $product->price, 'supplement' => 0, 'included' => true];
+                }
+
+                continue;
+            }
             $ids = $chosenSteps[$step->id] ?? [];
             if ($ids === [] ? $step->required : (count($ids) < $step->minimum() || count($ids) > $step->maximum())) {
                 throw ValidationException::withMessages(['cart' => 'Étape « '.$step->title().' » : '.($step->minimum() === $step->maximum() ? 'choisissez '.$step->minimum() : 'choisissez entre '.$step->minimum().' et '.$step->maximum()).' produit'.($step->maximum() > 1 ? 's' : '').'.']);
@@ -199,7 +215,6 @@ class DynamicMenuService
             if (count($ids) !== count(array_unique($ids))) {
                 $this->invalid();
             }
-            $dishes = $step->depends_on !== null ? ($chosen[$step->depends_on] ?? []) : null;
             foreach ($ids as $id) {
                 $product = $products->get($id);
                 if (! $product || ! $this->fitsStep($product, $step, $dishes, $pickup)) {
@@ -214,6 +229,22 @@ class DynamicMenuService
 
         return ['item_type' => 'dynamic_menu', 'item_id' => $rule->id, 'instance_uuid' => $uuid, 'name' => $rule->label(), 'composition' => $composition, 'quantity' => $quantity, 'unit_price' => $rule->price + $supplements,
             'pricing_snapshot' => ['rule_id' => $rule->id, 'version' => $rule->version, 'a_la_carte' => $sum, 'supplements' => $supplements, 'steps' => $rule->menuSteps->modelKeys()]];
+    }
+
+    /**
+     * Products of the step's category (the dishes themselves, or their variants), before any availability check.
+     *
+     * @return Collection<int, Product>
+     */
+    private function stepProducts(MenuRuleStep $step): Collection
+    {
+        if ($step->category_id === null) {
+            return collect();
+        }
+
+        return Product::query()->with('parent')->where('has_variants', false)
+            ->where(fn ($q) => $q->where('category_id', $step->category_id)->orWhereHas('parent', fn ($parent) => $parent->where('category_id', $step->category_id)))
+            ->orderBy('name')->orderBy('variant_label')->get()->toBase();
     }
 
     /**

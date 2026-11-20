@@ -1,10 +1,14 @@
 {{-- A menu made of steps (kids' menu, lunch menu…): one screen per step, in order. The server checks every choice again. --}}
 @php($money = fn (int $cents) => number_format($cents / 100, 2, ',', ' ').' €')
+{{-- Included steps offer no choice: their articles come with the menu (only those allowed by the dish, when they follow it). --}}
+@php($included = array_values(array_filter($steps, fn ($entry) => $entry['step']->included)))
+@php($steps = array_values(array_filter($steps, fn ($entry) => !$entry['step']->included)))
 <x-restaurant-layout :title="$rule->label()">
 <div class="section-heading story-heading"><div><p class="eyebrow">VOTRE MENU, À VOTRE GOÛT</p><h1>{{ $rule->label() }}</h1>@if($rule->description)<p>{{ $rule->description }}</p>@endif</div><a href="{{ ($rule->menu_category_id ? route('menus.index', ['categorie' => $rule->menu_category_id]) : route('menus.index')) }}">← Les menus</a></div>
 <form method="post" action="{{ route('menus.add') }}" class="formula-story" data-step-menu data-base-price="{{ $rule->price }}">@csrf
 <input type="hidden" name="rule_id" value="{{ $rule->id }}"><input type="hidden" name="menu_steps" value="1">
-<div class="story-progress"><span data-story-progress aria-live="polite">Étape 1 / {{ count($steps) }}</span><span class="muted">Un choix par écran</span><progress data-story-bar max="{{ count($steps) }}" value="1" aria-label="Progression dans le menu"></progress></div>
+@if($included)<div class="notice included-items" data-included-items><strong>Inclus dans le menu :</strong> @foreach($included as $entry)@foreach($entry['options'] as $option)<span data-included-item data-id="{{ $option['id'] }}" data-name="{{ $option['name'] }}" data-depends-on="{{ $entry['step']->depends_on }}">{{ $option['name'] }}{{ $loop->parent->last && $loop->last ? '' : ', ' }}</span>@endforeach @endforeach<span data-included-none hidden>selon le plat choisi</span></div>@endif
+<div class="story-progress" @if(!$steps) hidden @endif><span data-story-progress aria-live="polite">Étape 1 / {{ count($steps) }}</span><span class="muted">Un choix par écran</span><progress data-story-bar max="{{ count($steps) }}" value="1" aria-label="Progression dans le menu"></progress></div>
 <noscript><p class="notice">Sans JavaScript, toutes les étapes s’affichent : faites un choix dans chacune puis ajoutez le menu au panier.</p></noscript>
 <div class="story-surface">
 @foreach($steps as $entry)

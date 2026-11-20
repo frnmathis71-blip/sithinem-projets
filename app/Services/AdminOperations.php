@@ -412,8 +412,9 @@ class AdminOperations
             $rules += ['steps' => 'required|array|min:1|max:10', 'steps.*.id' => 'nullable|integer',
                 'steps.*.category_id' => 'required|integer|exists:categories,id', 'steps.*.label' => 'nullable|string|max:100',
                 'steps.*.required' => 'required|boolean', 'steps.*.min_choices' => 'required|integer|min:1|max:10', 'steps.*.max_choices' => 'required|integer|min:1|max:10',
-                'steps.*.depends_on' => 'nullable|integer|min:1|max:10'];
+                'steps.*.depends_on' => 'nullable|integer|min:1|max:10', 'steps.*.included' => 'sometimes|boolean'];
         }
+        $rules += ['type_included' => 'sometimes|array', 'type_included.*' => 'boolean'];
         $data = $request->validate($rules, ['steps.required' => 'Ajoutez au moins une étape au menu.', 'steps.*.category_id.required' => 'Choisissez la catégorie de chaque étape.']);
         if (! $withSteps && ! $menus->validCategories($data['categories'])) {
             throw ValidationException::withMessages(['categories' => 'Une formule propose soit un plat classique, soit un plat du chef, jamais les deux.']);
@@ -428,14 +429,17 @@ class AdminOperations
             if ($dependsOn !== null && $dependsOn >= $rank) {
                 throw ValidationException::withMessages(['steps' => 'Étape '.$rank.' : elle ne peut dépendre que d’une étape précédente.']);
             }
-            $steps[] = ['id' => isset($step['id']) ? (int) $step['id'] : null, 'category_id' => (int) $step['category_id'], 'label' => filled($step['label'] ?? null) ? trim($step['label']) : null, 'position' => $index, 'required' => (bool) $step['required'], 'min_choices' => (int) $step['min_choices'], 'max_choices' => (int) $step['max_choices'], 'depends_on' => $dependsOn];
+            $steps[] = ['id' => isset($step['id']) ? (int) $step['id'] : null, 'category_id' => (int) $step['category_id'], 'label' => filled($step['label'] ?? null) ? trim($step['label']) : null, 'position' => $index, 'required' => (bool) $step['required'], 'min_choices' => (int) $step['min_choices'], 'max_choices' => (int) $step['max_choices'], 'depends_on' => $dependsOn, 'included' => (bool) ($step['included'] ?? false)];
         }
         if ($simple) {
             // One step per category, the existing steps reused in order so that menus already in a cart stay valid.
             $existingIds = $existing ? $existing->menuSteps()->pluck('id')->all() : [];
             $steps = [];
             foreach (DynamicMenuService::defaultSteps($menuType->categories->map(fn (Category $category) => ['id' => $category->id, 'code' => $category->code, 'name' => $category->name])->all()) as $index => $step) {
-                $steps[] = [...$step, 'id' => $existingIds[$index] ?? null, 'label' => null, 'position' => $index, 'depends_on' => $step['depends_on'] === '' ? null : (int) $step['depends_on']];
+                // Included (every article, no choice) or a choice, as set for each category; kept when the form does not say.
+                $included = array_key_exists('type_included', $data) ? (bool) ($data['type_included'][$step['category_id']] ?? false)
+                    : (bool) $existing?->menuSteps()->where('category_id', $step['category_id'])->value('included');
+                $steps[] = [...$step, 'id' => $existingIds[$index] ?? null, 'label' => null, 'position' => $index, 'depends_on' => $step['depends_on'] === '' ? null : (int) $step['depends_on'], 'included' => $included];
             }
         }
         $groups = app(MenuCategoryService::class);
