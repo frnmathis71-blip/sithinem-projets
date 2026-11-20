@@ -21,15 +21,17 @@
 @php($mode = $ownCategories->isNotEmpty() ? 'steps' : old('mode', $rule->uses_steps ? 'steps' : 'categories'))
 @php($allCategories = \App\Models\Category::query()->orderBy('position')->orderBy('id')->get())
 @php($stepRows = old('steps', $rule->exists ? $rule->menuSteps->map(fn ($step) => ['id' => $step->id, 'category_id' => $step->category_id, 'label' => $step->label, 'required' => $step->required, 'min_choices' => $step->min_choices, 'max_choices' => $step->max_choices, 'depends_on' => $step->depends_on])->all() : []))
-@if($ownCategories->isNotEmpty() && collect($stepRows)->contains(fn ($step) => !$ownCategories->contains('id', (int) ($step['category_id'] ?? 0))) || $ownCategories->isNotEmpty() && $stepRows === [])
-{{-- One step per product category of the menu category; a side follows the dish chosen just before. --}}
-@php($stepRows = \App\Services\DynamicMenuService::defaultSteps($ownCategories->all()))
-@endif
 @php($stepRows = array_values($stepRows ?: [['category_id' => '', 'label' => '', 'required' => true, 'min_choices' => 1, 'max_choices' => 1, 'depends_on' => '']]))
 <section class="panel"><h2>Composition de la formule</h2>
+{{-- A menu category with its own product categories ("Menu enfant"): nothing to set up, one article of each category, in order. --}}
+<div data-simple-composition @if($ownCategories->isEmpty()) hidden @endif>
+<p>Le client choisit un article dans chaque catégorie, dans cet ordre :</p>
+<ol class="simple-steps" data-simple-steps>@foreach($ownCategories as $category)<li>{{ $loop->iteration }}. {{ $category['name'] }}</li>@endforeach</ol>
+<p class="muted">Tous les articles disponibles de chaque catégorie sont proposés. Pour un plat, vous pouvez limiter les accompagnements depuis sa fiche. Pour changer les catégories de ce menu : page de la catégorie de menus (Formules → Modifier).</p>
+</div>
+<fieldset class="advanced-composition" style="border:0;padding:0;margin:0;min-width:0" data-advanced-composition @if($ownCategories->isNotEmpty()) hidden disabled @endif>
 <fieldset><legend>Type de formule</legend>
-<p class="notice" data-group-steps-note @if($ownCategories->isEmpty()) hidden @endif>Les formules de cette catégorie se composent par étapes, uniquement avec ses catégories de produits (<span data-group-steps-names>{{ $ownCategories->pluck('name')->implode(', ') }}</span>).</p>
-<label class="checkbox-label" data-classic-mode @if($ownCategories->isNotEmpty()) hidden @endif><input type="radio" name="mode" value="categories" data-formula-mode @checked($mode !== 'steps') @disabled($ownCategories->isNotEmpty())> Par types de plats : un produit par type (entrée, plat, dessert…)</label>
+<label class="checkbox-label"><input type="radio" name="mode" value="categories" data-formula-mode @checked($mode !== 'steps')> Par types de plats : un produit par type (entrée, plat, dessert…)</label>
 <label class="checkbox-label"><input type="radio" name="mode" value="steps" data-formula-mode @checked($mode === 'steps')> Par étapes : chaque étape puise dans une catégorie (menu enfant, menu midi…)</label>
 </fieldset>
 <div data-formula-categories @if($mode === 'steps') hidden @endif>
@@ -42,6 +44,7 @@
 <p class="muted">Exemple du menu enfant : 1. Plat enfant (obligatoire, 1 choix) · 2. Accompagnement enfant, selon le plat de l’étape 1 · 3. Dessert enfant · 4. Boisson enfant.</p>
 <template data-step-template>@include('restaurant.admin.menu-step-fields', ['index' => '__INDEX__', 'step' => []])</template>
 </div>
+</fieldset>
 <button class="button full">{{ $archived ? 'Enregistrer et restaurer la formule' : 'Enregistrer la formule' }}</button></section>
 </form>
 @if($rule->exists && !$archived)<form class="mt-6" method="post" action="{{ route('admin.menu-rules.archive', $rule) }}">@csrf @method('DELETE')<button class="text-button">Archiver cette formule</button><p class="muted">Elle ne sera plus proposée. Les anciennes commandes seront conservées et vous pourrez la restaurer depuis les <a href="{{ route('admin.archives') }}">archives</a>.</p></form>@endif

@@ -378,13 +378,25 @@ class AdminOperations
         // Two kinds of formulas: by dish types (classic) or made of steps, each one drawing from a category.
         // Without the "mode" field (Windows application), a menu made of steps stays one and keeps its steps when none are sent.
         $existing = $rule ? MenuRule::withTrashed()->find($rule) : null;
-        $withSteps = $request->has('mode') ? $request->input('mode') === 'steps' : (bool) $existing?->uses_steps;
-        $keepSteps = $withSteps && ! $request->has('steps') && $existing?->uses_steps;
+        // Menu category: an existing one, none ("Autres"), or "new", created on the spot with the formula.
+        // Without the field (older forms), the formula keeps its category.
+        $choice = $request->has('menu_category') ? (string) $request->input('menu_category') : null;
+        $group = match (true) {
+            $choice === null => $existing?->menu_category_id,
+            $choice === '' || $choice === 'new' || ! ctype_digit($choice) => null,
+            default => (int) $choice,
+        };
+        // A menu category with its own product categories ("Menu enfant" → Plat enfant, Accompagnement enfant…):
+        // its formulas simply offer one article of each of them, in order. Nothing to set up.
+        $ownCategories = $group ? Category::query()->where('menu_only', true)->where('menu_category_id', $group)->orderBy('position')->orderBy('id')->get() : collect();
+        $simple = $ownCategories->isNotEmpty();
+        $withSteps = $simple || ($request->has('mode') ? $request->input('mode') === 'steps' : (bool) $existing?->uses_steps);
+        $keepSteps = ! $simple && $withSteps && ! $request->has('steps') && $existing?->uses_steps;
         $rules = ['name' => 'required|string|max:255', 'description' => 'nullable|string|max:5000', 'mode' => 'sometimes|in:categories,steps',
             'price' => ['required', 'regex:/^\d{1,5}([.,]\d{1,2})?$/'], 'available' => 'required|boolean', 'visible' => 'required|boolean', 'position' => 'required|integer|min:0|max:999'];
         if (! $withSteps) {
             $rules += ['categories' => 'required|array|min:1|max:5', 'categories.*' => ['required', 'string', 'distinct', Rule::in(DynamicMenuService::CATEGORIES)]];
-        } elseif (! $keepSteps) {
+        } elseif (! $keepSteps && ! $simple) {
             $rules += ['steps' => 'required|array|min:1|max:10', 'steps.*.id' => 'nullable|integer',
                 'steps.*.category_id' => 'required|integer|exists:categories,id', 'steps.*.label' => 'nullable|string|max:100',
                 'steps.*.required' => 'required|boolean', 'steps.*.min_choices' => 'required|integer|min:1|max:10', 'steps.*.max_choices' => 'required|integer|min:1|max:10',
@@ -406,33 +418,19 @@ class AdminOperations
             }
             $steps[] = ['id' => isset($step['id']) ? (int) $step['id'] : null, 'category_id' => (int) $step['category_id'], 'label' => filled($step['label'] ?? null) ? trim($step['label']) : null, 'position' => $index, 'required' => (bool) $step['required'], 'min_choices' => (int) $step['min_choices'], 'max_choices' => (int) $step['max_choices'], 'depends_on' => $dependsOn];
         }
-        // Menu category: an existing one, none ("Autres"), or "new", created on the spot with the formula.
-        // Without the field (older forms), the formula keeps its category.
-        $choice = $request->has('menu_category') ? (string) $request->input('menu_category') : null;
+        if ($simple) {
+            // One step per category, the existing steps reused in order so that menus already in a cart stay valid.
+            $existingIds = $existing ? $existing->menuSteps()->pluck('id')->all() : [];
+            $steps = [];
+            foreach (DynamicMenuService::defaultSteps($ownCategories->map(fn (Category $category) => ['id' => $category->id, 'code' => $category->code, 'name' => $category->name])->all()) as $index => $step) {
+                $steps[] = [...$step, 'id' => $existingIds[$index] ?? null, 'label' => null, 'position' => $index, 'depends_on' => $step['depends_on'] === '' ? null : (int) $step['depends_on']];
+            }
+        }
         $groups = app(MenuCategoryService::class);
         if ($choice !== null && $choice !== '' && $choice !== 'new' && ! MenuCategory::query()->whereKey(ctype_digit($choice) ? (int) $choice : 0)->exists()) {
             throw ValidationException::withMessages(['menu_category' => 'Cette catégorie de menus n’existe plus : choisissez-en une autre.']);
         }
         $newCategory = $choice === 'new' ? $groups->validateNew($request) : null;
-        // A menu category with its own product categories ("Menu enfant" → Plat enfant, Accompagnement enfant…)
-        // only takes formulas made of steps drawing from them.
-        $group = match (true) {
-            $choice === null => $existing?->menu_category_id,
-            $choice === '' || $choice === 'new' => null,
-            default => (int) $choice,
-        };
-        $ownCategories = $group ? Category::query()->where('menu_only', true)->where('menu_category_id', $group)->pluck('name', 'id')->all() : [];
-        if ($ownCategories !== []) {
-            $groupName = (string) MenuCategory::query()->whereKey($group)->value('name');
-            if (! $withSteps) {
-                throw ValidationException::withMessages(['mode' => 'Les formules de « '.$groupName.' » se composent par étapes, avec ses catégories : '.implode(', ', $ownCategories).'.']);
-            }
-            foreach ($steps as $rank => $step) {
-                if (! isset($ownCategories[$step['category_id']])) {
-                    throw ValidationException::withMessages(['steps' => 'Étape '.($rank + 1).' : dans « '.$groupName.' », choisissez une de ses catégories ('.implode(', ', $ownCategories).').']);
-                }
-            }
-        }
 
         return app(RestaurantLock::class)->run(function () use ($data, $menus, $rule, $restore, $choice, $groups, $newCategory, $withSteps, $keepSteps, $steps) {
             $entry = $rule ? ($restore ? MenuRule::withTrashed() : MenuRule::query())->findOrFail($rule) : new MenuRule;
