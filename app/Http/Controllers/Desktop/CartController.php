@@ -32,7 +32,7 @@ class CartController extends Controller
             'side_ids' => $product->requiresSide() ? $menus->sides($product) : [],
             'image' => DesktopPresenter::image($product->image ?: $product->parent?->image),
         ];
-        $products = Product::query()->with(['variants.parent'])->whereNull('parent_id')->where('offer_only', false)->where('available', true)->orderBy('name')->get()
+        $products = Product::query()->with(['variants.parent'])->whereNull('parent_id')->soldAlone()->where('available', true)->orderBy('name')->get()
             ->map(fn (Product $product) => [
                 'id' => $product->id, 'name' => $product->name, 'description' => $product->description, 'category_id' => $product->displayCategoryId(),
                 'image' => DesktopPresenter::image($product->image), 'has_variants' => $product->has_variants,

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\CategoryCodes;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -13,16 +14,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $offer_only
  * @property int|null $display_category_id
  * @property bool $veggie
+ * @property int $menu_supplement
  * @property-read Product|null $parent
  */
 class Product extends CatalogItem
 {
-    protected $attributes = ['available' => true, 'has_variants' => false, 'offer_only' => false, 'restricted_sides' => false, 'veggie' => false];
+    protected $attributes = ['available' => true, 'has_variants' => false, 'offer_only' => false, 'restricted_sides' => false, 'veggie' => false, 'menu_supplement' => 0];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return [...parent::casts(), 'has_variants' => 'boolean', 'offer_only' => 'boolean', 'restricted_sides' => 'boolean', 'compatible_side_ids' => 'array', 'display_category_id' => 'integer', 'veggie' => 'boolean'];
+        return [...parent::casts(), 'has_variants' => 'boolean', 'offer_only' => 'boolean', 'restricted_sides' => 'boolean', 'compatible_side_ids' => 'array', 'display_category_id' => 'integer', 'veggie' => 'boolean', 'menu_supplement' => 'integer'];
     }
 
     /** @return BelongsTo<Product, $this> */
@@ -89,5 +91,39 @@ class Product extends CatalogItem
         $owner = $this->parent ?? $this;
 
         return $side->categoryCode() === 'side' && (! $owner->getAttribute('restricted_sides') || in_array($side->id, $owner->getAttribute('compatible_side_ids') ?? [], true));
+    }
+
+    /** Sold only inside a menu: inherited from the category of the dish (or of the dish its variant belongs to). */
+    public function menuOnly(): bool
+    {
+        $categoryId = ($this->parent ?? $this)->getAttribute('category_id');
+
+        return app(CategoryCodes::class)->menuOnly($categoryId === null ? null : (int) $categoryId);
+    }
+
+    /**
+     * Inside a step menu, may this product (a side, a sauce…) follow the dish? Products reserved for menus only accept
+     * the companions ticked on the dish; the other dishes follow their usual side restriction.
+     */
+    public function allowsCompanion(Product $companion): bool
+    {
+        $owner = $this->parent ?? $this;
+        $allowed = $owner->getAttribute('compatible_side_ids') ?? [];
+
+        return ! ($this->menuOnly() || $owner->getAttribute('restricted_sides')) || in_array($companion->id, $allowed, true);
+    }
+
+    /**
+     * Dishes that can be sold on their own: neither reserved for offers nor in a category reserved for menus.
+     *
+     * @param  Builder<Product>  $query
+     */
+    public function scopeSoldAlone(Builder $query): void
+    {
+        $query->where('offer_only', false);
+        $menuOnly = app(CategoryCodes::class)->menuOnlyIds();
+        if ($menuOnly !== []) {
+            $query->where(fn (Builder $q) => $q->whereNull('category_id')->orWhereNotIn('category_id', $menuOnly));
+        }
     }
 }

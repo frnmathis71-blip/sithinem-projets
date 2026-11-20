@@ -24,7 +24,7 @@ class DynamicMenuController extends Controller
     public function index(Request $request): View|RedirectResponse
     {
         $menuCategories = app(MenuCategoryService::class);
-        $rules = MenuRule::query()->where('available', true)->where('visible', true)->orderBy('position')->orderBy('id')->get();
+        $rules = MenuRule::query()->with('menuSteps.category')->where('available', true)->where('visible', true)->orderBy('position')->orderBy('id')->get();
         $groups = $menuCategories->groups($rules);
         // Tiles only make sense once the manager has sorted formulas into categories.
         $tiles = $groups->contains(fn (array $group) => $group['category'] !== null);
@@ -35,7 +35,12 @@ class DynamicMenuController extends Controller
             return redirect()->route('menus.index');
         }
 
+        // Menus made of steps whose mandatory steps ran out of choices stay listed, but cannot be opened.
+        $menus = app(DynamicMenuService::class);
+        $unavailable = $rules->filter(fn (MenuRule $rule) => $rule->uses_steps && ! $menus->stepChoices($rule)['available'])->modelKeys();
+
         return view('restaurant.formulas', [
+            'unavailable' => $unavailable,
             'rules' => $group ? $group['rules'] : $rules,
             'groups' => $tiles && ! $group ? $groups : collect(),
             'group' => $group,
@@ -43,8 +48,17 @@ class DynamicMenuController extends Controller
         ]);
     }
 
-    public function show(MenuRule $rule, DynamicMenuService $menus): View
+    public function show(MenuRule $rule, DynamicMenuService $menus): View|RedirectResponse
     {
+        if ($rule->uses_steps) {
+            abort_unless($rule->available, 404);
+            $choices = $menus->stepChoices($rule);
+            if (! $choices['available']) {
+                return redirect()->route('menus.index')->withErrors(['cart' => '« '.$rule->label().' » est momentanément indisponible : un de ses choix obligatoires n’est plus proposé.']);
+            }
+
+            return view('restaurant.step-menu', ['rule' => $rule, 'steps' => $choices['steps'], 'categories' => Category::query()->orderBy('position')->get()]);
+        }
         abort_unless($rule->available && $menus->validCategories($rule->categories()), 404);
 
         return $this->selectionPage($menus, $rule);
@@ -72,8 +86,18 @@ class DynamicMenuController extends Controller
 
     public function add(Request $request, DynamicMenuService $menus): RedirectResponse
     {
-        $data = $request->validate(['rule_id' => 'nullable|integer|min:1', 'selections' => 'required|array:starter,main,chef_main,side,dessert,drink', 'selections.*' => 'nullable|integer|min:1']);
-        $key = $menus->key(array_map('intval', array_filter($data['selections'], fn ($id) => $id !== null)), isset($data['rule_id']) ? (int) $data['rule_id'] : null);
+        if ($request->boolean('menu_steps')) {
+            // Menu made of steps: the products chosen at each step, checked and priced by the service.
+            $data = $request->validate(['rule_id' => 'required|integer|min:1', 'steps' => 'nullable|array|max:20', 'steps.*' => 'array|max:20', 'steps.*.*' => 'integer|min:1']);
+            $steps = [];
+            foreach ($data['steps'] ?? [] as $stepId => $ids) {
+                $steps[(int) $stepId] = array_map('intval', $ids);
+            }
+            $key = $menus->stepKey((int) $data['rule_id'], $steps);
+        } else {
+            $data = $request->validate(['rule_id' => 'nullable|integer|min:1', 'selections' => 'required|array:starter,main,chef_main,side,dessert,drink', 'selections.*' => 'nullable|integer|min:1']);
+            $key = $menus->key(array_map('intval', array_filter($data['selections'], fn ($id) => $id !== null)), isset($data['rule_id']) ? (int) $data['rule_id'] : null);
+        }
         $menus->quote($key, 1);
         $cart = $request->session()->get('cart', []);
         abort_if(count($cart) >= 50, 422, 'Le panier contient trop de références.');

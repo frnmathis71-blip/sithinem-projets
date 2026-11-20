@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\MenuRule;
+use App\Models\MenuRuleStep;
 use App\Models\Product;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Storage;
@@ -35,12 +36,48 @@ class DynamicMenuService
         return 'composed:'.rtrim(strtr(base64_encode(json_encode(['selections' => $selections, 'rule_id' => $ruleId, 'uuid' => (string) Str::uuid()], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
     }
 
-    /** @return array{selections: array<string, int>, rule_id: int|null, uuid: string} */
+    /**
+     * Cart key of a menu made of steps: the products chosen at each step (step id => product ids).
+     *
+     * @param  array<int, array<int, int>>  $steps
+     */
+    public function stepKey(int $ruleId, array $steps): string
+    {
+        $steps = array_filter(array_map(fn (array $ids) => array_values(array_map('intval', $ids)), $steps), fn (array $ids) => $ids !== []);
+        ksort($steps);
+
+        return 'composed:'.rtrim(strtr(base64_encode(json_encode(['steps' => (object) $steps, 'rule_id' => $ruleId, 'uuid' => (string) Str::uuid()], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+    }
+
+    /** @return array{selections: array<string, int>, steps: array<int, list<int>>|null, rule_id: int|null, uuid: string} */
     public function decode(string $key): array
     {
         $raw = base64_decode(strtr(substr($key, 9), '-_', '+/'), true);
         $data = $raw === false ? null : json_decode($raw, true);
-        if (! is_array($data) || ! isset($data['selections'], $data['uuid']) || ! is_array($data['selections']) || ! is_string($data['uuid']) || ! Str::isUuid($data['uuid']) || (isset($data['rule_id']) && ! is_int($data['rule_id']))) {
+        if (! is_array($data) || ! isset($data['uuid']) || ! is_string($data['uuid']) || ! Str::isUuid($data['uuid']) || (isset($data['rule_id']) && ! is_int($data['rule_id']))) {
+            $this->invalid();
+        }
+        if (array_key_exists('steps', $data)) {
+            // Menu made of steps: a formula is required, and each step holds a short list of product ids.
+            if (! is_array($data['steps']) || ! isset($data['rule_id']) || count($data['steps']) > 20) {
+                $this->invalid();
+            }
+            $steps = [];
+            foreach ($data['steps'] as $stepId => $ids) {
+                if (! is_int($stepId) || $stepId < 1 || ! is_array($ids) || ! array_is_list($ids) || count($ids) > 20) {
+                    $this->invalid();
+                }
+                foreach ($ids as $id) {
+                    if (! is_int($id) || $id < 1) {
+                        $this->invalid();
+                    }
+                }
+                $steps[$stepId] = $ids;
+            }
+
+            return ['selections' => [], 'steps' => $steps, 'rule_id' => $data['rule_id'], 'uuid' => $data['uuid']];
+        }
+        if (! isset($data['selections']) || ! is_array($data['selections'])) {
             $this->invalid();
         }
         foreach ($data['selections'] as $code => $id) {
@@ -49,13 +86,28 @@ class DynamicMenuService
             }
         }
 
-        return ['selections' => $data['selections'], 'rule_id' => $data['rule_id'] ?? null, 'uuid' => $data['uuid']];
+        return ['selections' => $data['selections'], 'steps' => null, 'rule_id' => $data['rule_id'] ?? null, 'uuid' => $data['uuid']];
+    }
+
+    /**
+     * Every product of a composed cart line (classic formula, dish with its side or menu made of steps).
+     *
+     * @return list<int>
+     */
+    public function productIds(string $key): array
+    {
+        $data = $this->decode($key);
+
+        return $data['steps'] !== null ? array_merge([], ...array_values($data['steps'])) : array_values($data['selections']);
     }
 
     /** @return array<string, mixed> */
     public function quote(string $key, int $quantity, ?CarbonImmutable $pickup = null): array
     {
         $data = $this->decode($key);
+        if ($data['steps'] !== null) {
+            return $this->quoteSteps($data['rule_id'] ?? 0, $data['steps'], $data['uuid'], $quantity, $pickup);
+        }
         $selections = $data['selections'];
         if ($quantity < 1 || $quantity > 50 || $selections === [] || (isset($selections['side']) && ! isset($selections['main'])) || (isset($selections['main']) && isset($selections['chef_main']))) {
             $this->invalid();
@@ -96,6 +148,126 @@ class DynamicMenuService
         }
 
         return ['item_type' => $rule ? 'dynamic_menu' : 'paired_product', 'item_id' => $rule ? $rule->id : $main->id, 'instance_uuid' => $data['uuid'], 'name' => $rule ? $rule->label() : $main->displayName(), 'composition' => $composition, 'quantity' => $quantity, 'unit_price' => $rule ? $rule->price : $sum, 'pricing_snapshot' => ['rule_id' => $rule?->id, 'version' => $rule?->version, 'a_la_carte' => $sum, 'categories' => array_keys($products)]];
+    }
+
+    /**
+     * Prices and checks a menu made of steps: each step holds between its minimum and maximum of products of its
+     * category (or nothing when optional), all on sale inside a menu, and a step depending on a dish only holds what
+     * that dish allows. The price is the formula's, plus the supplement of each product chosen.
+     *
+     * @param  array<int, list<int>>  $chosenSteps
+     * @return array<string, mixed>
+     */
+    private function quoteSteps(int $ruleId, array $chosenSteps, string $uuid, int $quantity, ?CarbonImmutable $pickup): array
+    {
+        $rule = MenuRule::query()->with('menuSteps.category')->find($ruleId);
+        if ($quantity < 1 || $quantity > 50 || ! $rule || ! $rule->available || ! $rule->uses_steps || $rule->menuSteps->isEmpty()
+            || array_diff(array_keys($chosenSteps), $rule->menuSteps->modelKeys()) !== []) {
+            $this->invalid();
+        }
+        $products = Product::query()->with('parent')->whereIn('id', array_merge([], ...array_values($chosenSteps)))->get()->keyBy('id');
+        $chosen = [];
+        $composition = [];
+        $supplements = 0;
+        $sum = 0;
+        foreach ($rule->menuSteps->values() as $index => $step) {
+            $ids = $chosenSteps[$step->id] ?? [];
+            if ($ids === [] ? $step->required : (count($ids) < $step->minimum() || count($ids) > $step->maximum())) {
+                throw ValidationException::withMessages(['cart' => 'Étape « '.$step->title().' » : '.($step->minimum() === $step->maximum() ? 'choisissez '.$step->minimum() : 'choisissez entre '.$step->minimum().' et '.$step->maximum()).' produit'.($step->maximum() > 1 ? 's' : '').'.']);
+            }
+            if (count($ids) !== count(array_unique($ids))) {
+                $this->invalid();
+            }
+            $dishes = $step->depends_on !== null ? ($chosen[$step->depends_on] ?? []) : null;
+            foreach ($ids as $id) {
+                $product = $products->get($id);
+                if (! $product || ! $this->fitsStep($product, $step, $dishes, $pickup)) {
+                    throw ValidationException::withMessages(['cart' => 'Étape « '.$step->title().' » : ce choix n’est plus disponible. Composez de nouveau votre menu.']);
+                }
+                $chosen[$index + 1][] = $product;
+                $supplements += $product->menu_supplement;
+                $sum += $product->price;
+                $composition[] = ['name' => $product->displayName(), 'quantity' => 1, 'product_id' => $product->id, 'category' => $product->categoryCode(), 'step' => $step->title(), 'price' => $product->price, 'supplement' => $product->menu_supplement];
+            }
+        }
+
+        return ['item_type' => 'dynamic_menu', 'item_id' => $rule->id, 'instance_uuid' => $uuid, 'name' => $rule->label(), 'composition' => $composition, 'quantity' => $quantity, 'unit_price' => $rule->price + $supplements,
+            'pricing_snapshot' => ['rule_id' => $rule->id, 'version' => $rule->version, 'a_la_carte' => $sum, 'supplements' => $supplements, 'steps' => $rule->menuSteps->modelKeys()]];
+    }
+
+    /**
+     * Can the product be chosen at this step? It belongs to the step's category, is on sale (inside a menu) and,
+     * when the step follows a dish ($dishes: the products chosen at that earlier step), one of them allows it.
+     *
+     * @param  list<Product>|null  $dishes
+     */
+    public function fitsStep(Product $product, MenuRuleStep $step, ?array $dishes, ?CarbonImmutable $pickup = null): bool
+    {
+        $owner = $product->parent ?? $product;
+        if ($step->category_id === null || (int) $owner->getAttribute('category_id') !== $step->category_id
+            || ! app(CatalogService::class)->productAvailable($product, false, $pickup, true)) {
+            return false;
+        }
+
+        return $dishes === null || collect($dishes)->contains(fn (Product $dish) => $dish->allowsCompanion($product));
+    }
+
+    /**
+     * Choices offered at each step of a menu made of steps, as shown to the customer. A dish that leaves a mandatory
+     * step depending on it without enough choices is left out; a step without any choice is left out when optional.
+     * The menu is available when every mandatory step keeps enough choices.
+     *
+     * @return array{available: bool, steps: list<array{step: MenuRuleStep, rank: int, options: array<int, array<string, mixed>>}>}
+     */
+    public function stepChoices(MenuRule $rule, ?CarbonImmutable $pickup = null): array
+    {
+        $rule->loadMissing('menuSteps.category');
+        $steps = $rule->menuSteps->values();
+        $categoryIds = $steps->pluck('category_id')->filter()->unique()->all();
+        $products = $categoryIds === [] ? collect() : Product::query()->with('parent')->where('has_variants', false)
+            ->where(fn ($q) => $q->whereIn('category_id', $categoryIds)->orWhereHas('parent', fn ($parent) => $parent->whereIn('category_id', $categoryIds)))
+            ->orderBy('name')->orderBy('variant_label')->get();
+        $candidates = [];
+        foreach ($steps as $index => $step) {
+            $candidates[$index + 1] = $products->filter(fn (Product $product) => $this->fitsStep($product, $step, null, $pickup))->values();
+        }
+        // A dish must leave enough companions for every mandatory step that follows it.
+        foreach ($steps as $index => $step) {
+            if ($step->depends_on !== null && $step->required && isset($candidates[$step->depends_on]) && $step->depends_on < $index + 1) {
+                $companions = $candidates[$index + 1];
+                $candidates[$step->depends_on] = $candidates[$step->depends_on]->filter(fn (Product $dish) => $companions->filter(fn (Product $companion) => $dish->allowsCompanion($companion))->count() >= $step->minimum())->values();
+            }
+        }
+        $available = $rule->available && $steps->isNotEmpty();
+        $result = [];
+        foreach ($steps as $index => $step) {
+            $rank = $index + 1;
+            $options = $candidates[$rank];
+            $dependents = $steps->filter(fn (MenuRuleStep $other) => $other->depends_on === $rank);
+            if ($step->required && $options->count() < $step->minimum()) {
+                $available = false;
+            }
+            if ($options->isEmpty() && ! $step->required) {
+                continue;
+            }
+            $result[] = ['step' => $step, 'rank' => $rank, 'options' => $options->map(function (Product $product) use ($dependents, $candidates) {
+                $image = $product->image ?: $product->parent?->image;
+                $description = trim((string) ($product->parent?->description ?: $product->description));
+                // Ids of the products this dish allows in the steps that follow it.
+                $allows = [];
+                foreach ($dependents->keys() as $otherIndex) {
+                    foreach ($candidates[$otherIndex + 1] as $companion) {
+                        if ($product->allowsCompanion($companion)) {
+                            $allows[] = $companion->id;
+                        }
+                    }
+                }
+
+                return ['id' => $product->id, 'name' => $product->displayName(), 'description' => $description !== '' && $description !== trim($product->displayName()) ? $description : null, 'supplement' => $product->menu_supplement, 'image_url' => $image ? Storage::disk('public')->url($image) : asset('images/product-placeholder.svg'), 'has_photo' => (bool) $image, 'veggie_logo' => $product->veggie || $product->parent?->veggie ? asset('images/veggie.svg') : null, 'allows' => $allows];
+            })->values()->all()];
+        }
+
+        return ['available' => $available, 'steps' => $result];
     }
 
     /** @return array<int, array<string, mixed>> */

@@ -14,7 +14,7 @@
 <div class="checkout-grid"><section class="panel"><h2>{{ $staffOrder ? 'Articles de la commande' : 'Votre sélection' }}</h2>
 @foreach($lines as $line)
     <div class="cart-row"><div><h3>{{ $line['name'] }}</h3><p>@if($line['original_price'] ?? null)<s class="old-price">{{ number_format($line['original_price'] / 100, 2, ',', ' ') }} €</s> @endif{{ number_format($line['price'] / 100, 2, ',', ' ') }} € / unité</p>@if($line['promotion'] ?? null)<span class="badge promo">{{ $line['promotion'] }}</span>@endif
-    @foreach($line['composition'] as $part)<small>{{ $part['name'] }}{{ !$loop->last ? ' · ' : '' }}</small>@endforeach
+    @foreach($line['composition'] as $part)<small>{{ $part['name'] }}@if(($part['supplement'] ?? 0) > 0) (+{{ number_format($part['supplement'] / 100, 2, ',', ' ') }} €)@endif{{ !$loop->last ? ' · ' : '' }}</small>@endforeach
     @if($line['item']?->weekdayLabel())<span class="badge weekday">{{ $line['item']->weekdayLabel() }}</span>@endif
     @if(!$line['available'])<span class="badge danger">Indisponible — à retirer et recomposer</span>@endif</div>
     <form method="post" action="{{ route('cart.update') }}" class="inline-form">@csrf <x-spam-trap /><input type="hidden" name="key" value="{{ $line['key'] }}"><label><span class="sr-only">Quantité de {{ $line['name'] }}</span><input class="quantity" type="number" name="quantity" min="0" max="50" value="{{ $line['quantity'] }}"></label><button class="button small secondary">Mettre à jour</button><button class="text-button" name="quantity" value="0" aria-label="Retirer {{ $line['name'] }}">Retirer</button></form><strong>{{ number_format($line['price'] * $line['quantity'] / 100, 2, ',', ' ') }} €</strong></div>

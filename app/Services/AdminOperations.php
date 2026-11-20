@@ -13,6 +13,7 @@ use App\Models\Promotion;
 use App\Models\RestaurantSetting;
 use App\Models\TimeSlot;
 use App\Support\CatalogTabs;
+use App\Support\CategoryCodes;
 use App\Support\DisplayOrder;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -137,6 +138,12 @@ class AdminOperations
     public function compositionProducts(string $kind): Builder
     {
         $products = Product::query()->with('parent')->where('has_variants', false)->where(fn (Builder $q) => $q->whereNull('parent_id')->orWhereHas('parent', fn (Builder $parent) => $parent->whereNull('deleted_at')->where('has_variants', true)));
+        // Products reserved for menus are only picked in the steps of a formula, never in a fixed composition.
+        // (The dish form also lists them: the sides allowed for a kids' dish are reserved for menus.)
+        $menuOnly = app(CategoryCodes::class)->menuOnlyIds();
+        if ($kind !== 'product' && $menuOnly !== []) {
+            $products->where(fn (Builder $q) => $q->whereNull('category_id')->orWhereNotIn('category_id', $menuOnly));
+        }
         if ($kind !== 'offer') {
             $products->where('offer_only', false)->where(fn (Builder $q) => $q->whereNull('parent_id')->orWhereHas('parent', fn (Builder $parent) => $parent->where('offer_only', false)));
         }
@@ -168,6 +175,7 @@ class AdminOperations
             $rules['veggie'] = 'sometimes|boolean';
             $rules['has_variants'] = 'sometimes|boolean';
             $rules['offer_only'] = 'sometimes|boolean';
+            $rules['menu_supplement'] = ['nullable', $money];
             $rules['price'] = ['exclude_if:has_variants,1', 'required', $money];
             $rules['variants'] = 'exclude_unless:has_variants,1|required|array|min:1|max:50';
             $rules['variants.*.id'] = 'nullable|integer|distinct';
@@ -209,6 +217,9 @@ class AdminOperations
         if ($kind === 'product') {
             $data['has_variants'] = $request->boolean('has_variants');
             $data['offer_only'] = $request->boolean('offer_only');
+            if (array_key_exists('menu_supplement', $data)) {
+                $data['menu_supplement'] = filled($data['menu_supplement']) ? $catalog->cents((string) $data['menu_supplement']) : 0;
+            }
             $data['variants'] = $data['variants'] ?? [];
             foreach ($data['variants'] as &$variant) {
                 $variant['price'] = $catalog->cents($variant['price']);
@@ -250,7 +261,7 @@ class AdminOperations
      */
     public function saveCategory(Request $request, bool $withTabs = false): Category
     {
-        $data = $request->validate(['id' => 'nullable|exists:categories,id', 'code' => ['nullable', Rule::in(array_keys(Category::LABELS))], 'name' => ['required', 'string', 'max:255', Rule::unique('categories')->ignore($request->integer('id'))], 'position' => 'required|integer|min:0|max:999']);
+        $data = $request->validate(['id' => 'nullable|exists:categories,id', 'code' => ['nullable', Rule::in(array_keys(Category::LABELS))], 'name' => ['required', 'string', 'max:255', Rule::unique('categories')->ignore($request->integer('id'))], 'position' => 'required|integer|min:0|max:999', 'menu_only' => 'sometimes|boolean']);
 
         return app(RestaurantLock::class)->run(function () use ($data, $withTabs) {
             $category = Category::query()->updateOrCreate(['id' => $data['id'] ?? null], $data);
@@ -364,9 +375,36 @@ class AdminOperations
     public function saveRule(Request $request, ?int $rule = null, bool $restore = false): MenuRule
     {
         $menus = app(DynamicMenuService::class);
-        $data = $request->validate(['name' => 'required|string|max:255', 'description' => 'nullable|string|max:5000', 'categories' => 'required|array|min:1|max:5', 'categories.*' => ['required', 'string', 'distinct', Rule::in(DynamicMenuService::CATEGORIES)], 'price' => ['required', 'regex:/^\d{1,5}([.,]\d{1,2})?$/'], 'available' => 'required|boolean', 'visible' => 'required|boolean', 'position' => 'required|integer|min:0|max:999']);
-        if (! $menus->validCategories($data['categories'])) {
+        // Two kinds of formulas: by dish types (classic) or made of steps, each one drawing from a category.
+        // Without the "mode" field (Windows application), a menu made of steps stays one and keeps its steps when none are sent.
+        $existing = $rule ? MenuRule::withTrashed()->find($rule) : null;
+        $withSteps = $request->has('mode') ? $request->input('mode') === 'steps' : (bool) $existing?->uses_steps;
+        $keepSteps = $withSteps && ! $request->has('steps') && $existing?->uses_steps;
+        $rules = ['name' => 'required|string|max:255', 'description' => 'nullable|string|max:5000', 'mode' => 'sometimes|in:categories,steps',
+            'price' => ['required', 'regex:/^\d{1,5}([.,]\d{1,2})?$/'], 'available' => 'required|boolean', 'visible' => 'required|boolean', 'position' => 'required|integer|min:0|max:999'];
+        if (! $withSteps) {
+            $rules += ['categories' => 'required|array|min:1|max:5', 'categories.*' => ['required', 'string', 'distinct', Rule::in(DynamicMenuService::CATEGORIES)]];
+        } elseif (! $keepSteps) {
+            $rules += ['steps' => 'required|array|min:1|max:10', 'steps.*.id' => 'nullable|integer',
+                'steps.*.category_id' => 'required|integer|exists:categories,id', 'steps.*.label' => 'nullable|string|max:100',
+                'steps.*.required' => 'required|boolean', 'steps.*.min_choices' => 'required|integer|min:1|max:10', 'steps.*.max_choices' => 'required|integer|min:1|max:10',
+                'steps.*.depends_on' => 'nullable|integer|min:1|max:10'];
+        }
+        $data = $request->validate($rules, ['steps.required' => 'Ajoutez au moins une étape au menu.', 'steps.*.category_id.required' => 'Choisissez la catégorie de chaque étape.']);
+        if (! $withSteps && ! $menus->validCategories($data['categories'])) {
             throw ValidationException::withMessages(['categories' => 'Une formule propose soit un plat classique, soit un plat du chef, jamais les deux.']);
+        }
+        $steps = [];
+        foreach (array_values($data['steps'] ?? []) as $index => $step) {
+            $rank = $index + 1;
+            if ((int) $step['max_choices'] < (int) $step['min_choices']) {
+                throw ValidationException::withMessages(['steps' => 'Étape '.$rank.' : le nombre maximum de choix doit être au moins égal au minimum.']);
+            }
+            $dependsOn = isset($step['depends_on']) ? (int) $step['depends_on'] : null;
+            if ($dependsOn !== null && $dependsOn >= $rank) {
+                throw ValidationException::withMessages(['steps' => 'Étape '.$rank.' : elle ne peut dépendre que d’une étape précédente.']);
+            }
+            $steps[] = ['id' => isset($step['id']) ? (int) $step['id'] : null, 'category_id' => (int) $step['category_id'], 'label' => filled($step['label'] ?? null) ? trim($step['label']) : null, 'position' => $index, 'required' => (bool) $step['required'], 'min_choices' => (int) $step['min_choices'], 'max_choices' => (int) $step['max_choices'], 'depends_on' => $dependsOn];
         }
         // Menu category: an existing one, none ("Autres"), or "new", created on the spot with the formula.
         // Without the field (older forms), the formula keeps its category.
@@ -377,7 +415,7 @@ class AdminOperations
         }
         $newCategory = $choice === 'new' ? $groups->validateNew($request) : null;
 
-        return app(RestaurantLock::class)->run(function () use ($data, $menus, $rule, $restore, $choice, $groups, $newCategory) {
+        return app(RestaurantLock::class)->run(function () use ($data, $menus, $rule, $restore, $choice, $groups, $newCategory, $withSteps, $keepSteps, $steps) {
             $entry = $rule ? ($restore ? MenuRule::withTrashed() : MenuRule::query())->findOrFail($rule) : new MenuRule;
             if ($restore && $entry->trashed()) {
                 $entry->deleted_at = null;
@@ -388,9 +426,20 @@ class AdminOperations
                 $choice === '' => null,
                 default => (int) $choice,
             };
-            $entry->fill(['name' => $data['name'], 'description' => $data['description'] ?? null, 'category_key' => $menus->categoryKey($data['categories']), 'price' => app(CatalogManagementService::class)->cents($data['price']), 'available' => $data['available'], 'visible' => $data['visible'], 'position' => $data['position'], 'menu_category_id' => $categoryId, 'version' => $entry->exists ? $entry->version + 1 : 1])->save();
+            $entry->fill(['name' => $data['name'], 'description' => $data['description'] ?? null, 'uses_steps' => $withSteps, 'category_key' => $withSteps ? '' : $menus->categoryKey($data['categories'] ?? []), 'price' => app(CatalogManagementService::class)->cents($data['price']), 'available' => $data['available'], 'visible' => $data['visible'], 'position' => $data['position'], 'menu_category_id' => $categoryId, 'version' => $entry->exists ? $entry->version + 1 : 1])->save();
             // The position is a rank within the formula's category.
             DisplayOrder::place(MenuRule::query()->where('menu_category_id', $categoryId), $entry, $data['position']);
+            // Steps are updated in place, so the menus already in a cart keep pointing at the same steps.
+            $kept = [];
+            if (! $keepSteps) {
+                foreach ($withSteps ? $steps : [] as $step) {
+                    $row = $step['id'] ? $entry->menuSteps()->whereKey($step['id'])->first() : null;
+                    unset($step['id']);
+                    $row = $row ? tap($row)->update($step) : $entry->menuSteps()->create($step);
+                    $kept[] = $row->id;
+                }
+                $entry->menuSteps()->whereNotIn('id', $kept)->delete();
+            }
 
             return $entry;
         });

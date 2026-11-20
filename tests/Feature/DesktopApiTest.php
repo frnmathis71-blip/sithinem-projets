@@ -137,7 +137,7 @@ test('card, formulas, slots and calendar are managed with the same validation as
     $this->withToken($token)->postJson(route('desktop.formulas.save', $this->rule->id), ['name' => 'Menu soir', 'categories' => ['main', 'dessert'], 'price' => '19,90', 'available' => true, 'visible' => false, 'position' => 2])->assertOk();
     expect($this->rule->fresh()->price)->toBe(1990)->and($this->rule->fresh()->version)->toBe(2);
     $this->withToken($token)->postJson(route('desktop.categories.save'), ['name' => 'Boissons', 'code' => 'drink', 'position' => 4])->assertOk();
-    $this->withToken($token)->deleteJson(route('desktop.categories.delete', Category::query()->where('code', 'side')->value('id')))->assertOk();
+    $this->withToken($token)->deleteJson(route('desktop.categories.delete', $this->side->getAttribute('category_id')))->assertOk();
     expect($this->side->fresh()->available)->toBeFalse();
     $this->withToken($token)->deleteJson(route('desktop.card.archive', ['product', $this->dessert->id]))->assertOk();
     expect(Product::find($this->dessert->id))->toBeNull();

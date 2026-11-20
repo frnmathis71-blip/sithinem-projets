@@ -47,10 +47,9 @@ class StoreController extends Controller
         if ($type === 'menu') {
             return app(DynamicMenuController::class)->index($request);
         }
-        $query = $catalog->model($type)::query()->where('available', true);
-        if ($type === 'product') {
-            $query->whereNull('parent_id')->where('offer_only', false)->with('variants');
-        }
+        // Neither the products reserved for offers nor those reserved for menus are sold on their own.
+        $query = $type === 'product' ? Product::query()->where('available', true)->whereNull('parent_id')->soldAlone()->with('variants')
+            : $catalog->model($type)::query()->where('available', true);
         if ($type === 'product' && $request->filled('category')) {
             // A dish is listed under the category chosen for display, otherwise under its own type's category.
             $category = $request->integer('category');
@@ -63,7 +62,7 @@ class StoreController extends Controller
         $items = $query->orderBy('name')->get();
         if ($request->routeIs('home') && $type === 'product') {
             // Current offers come first, limited-time ones ahead, then the most ordered dishes.
-            $items = $this->currentOffers($catalog)->concat(app(FeaturedProductService::class)->select($items->filter(fn ($item) => $item instanceof Product)));
+            $items = $this->currentOffers($catalog)->concat(app(FeaturedProductService::class)->select($items));
         }
         $categories = Category::query()->orderBy('position')->get();
         if ($request->routeIs('menu') && $type === 'product' && ! $request->filled('category')) {
@@ -125,8 +124,8 @@ class StoreController extends Controller
         foreach ($this->currentOffers($catalog)->take(3) as $offer) {
             $slides[] = ['label' => 'Offre du moment', 'days' => $offer->weekdayLabel(), 'name' => $offer->name, 'price' => $price($offer->price), 'image' => $image($offer->image), 'url' => route('offers').'#carte'];
         }
-        $chef = Category::query()->where('code', 'chef_main')->value('id');
-        $dishes = $chef ? Product::query()->where('available', true)->whereNull('parent_id')->where('offer_only', false)
+        $chef = Category::query()->where('code', 'chef_main')->where('menu_only', false)->orderBy('id')->value('id');
+        $dishes = $chef ? Product::query()->where('available', true)->whereNull('parent_id')->soldAlone()
             ->where('category_id', $chef)->with('variants')->orderBy('name')->get() : collect();
         foreach ($dishes as $dish) {
             $available = $dish->has_variants ? $dish->variants->contains(fn (Product $variant) => $catalog->available($variant)) : $catalog->available($dish);
@@ -331,7 +330,7 @@ class StoreController extends Controller
     {
         $catalog = app(CatalogService::class);
         $choices = [];
-        foreach (Product::query()->where('available', true)->where('offer_only', false)->where('has_variants', false)->with('parent')->orderBy('name')->orderBy('variant_label')->get() as $product) {
+        foreach (Product::query()->where('available', true)->soldAlone()->where('has_variants', false)->with('parent')->orderBy('name')->orderBy('variant_label')->get() as $product) {
             if ($catalog->productAvailable($product)) {
                 $choices[] = ['key' => 'product:'.$product->id, 'label' => $product->displayName().' · '.number_format($product->price / 100, 2, ',', ' ').' €'];
             }

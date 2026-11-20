@@ -422,6 +422,22 @@ const syncWeekdays = () => {
 };
 weekdayToggle?.addEventListener('change', syncWeekdays);
 syncWeekdays();
+// A dish placed in a category reserved for menus is sold only in menus: it is offered the sides reserved for menus.
+const productCategory = document.querySelector('[data-product-category]');
+const syncMenuOnly = () => {
+    if (!productCategory) return;
+    const menuOnly = productCategory.selectedOptions[0]?.dataset.menuOnly === '1';
+    document.querySelector('[data-menu-only-note]').hidden = !menuOnly;
+    document.querySelectorAll('[data-sides-classic]').forEach(element => { element.hidden = menuOnly; });
+    document.querySelector('[data-sides-menu-only]').hidden = !menuOnly;
+    document.querySelectorAll('[data-side-choice]').forEach(label => {
+        const shown = (label.dataset.menuOnly === '1') === menuOnly;
+        label.hidden = !shown;
+        label.querySelector('input').disabled = !shown;
+    });
+};
+productCategory?.addEventListener('change', syncMenuOnly);
+syncMenuOnly();
 
 // The home intro fills the rest of the window, whatever the height of the banner and header above it.
 const homeIntro = document.querySelector('[data-home-intro]');

@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 test('all six product types can be selected even after categories were removed', function () {
+    // The categories reserved for menus (kids' menu) are not product types of the card.
+    $reserved = Category::query()->where('menu_only', true)->count();
     $this->actingAs(User::factory()->create(['role' => 'admin']));
     $page = $this->get(route('admin.catalog.create', 'product'))->assertOk();
     foreach (Category::LABELS as $code => $label) {
@@ -25,7 +27,7 @@ test('all six product types can be selected even after categories were removed',
         $this->post(route('admin.catalog.save', 'product'), ['name' => $label, 'price' => '8', 'available' => 1, 'category_id' => 'type:'.$code])->assertSessionHasNoErrors();
         expect(Product::where('name', $label)->firstOrFail()->categoryCode())->toBe($code);
     }
-    expect(Category::count())->toBe(6);
+    expect(Category::count())->toBe(6 + $reserved);
 });
 
 test('product and variant photos accept large files and are resized without changing their proportions', function () {

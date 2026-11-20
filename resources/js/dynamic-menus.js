@@ -137,6 +137,95 @@ if (selection) {
     update();
 }
 
+// Menu made of steps (kids' menu…): one screen per step, a step following a dish only offers what that dish allows.
+const stepMenu = document.querySelector('[data-step-menu]');
+if (stepMenu) {
+    const screens = [...stepMenu.querySelectorAll('[data-step-screen]')];
+    const previous = stepMenu.querySelector('[data-story-previous]');
+    const next = stepMenu.querySelector('[data-story-next]');
+    const submit = stepMenu.querySelector('[data-formula-submit]');
+    const status = stepMenu.querySelector('[data-formula-status]');
+    const inputs = screen => [...screen.querySelectorAll('input[type="checkbox"]')];
+    const checked = screen => inputs(screen).filter(input => input.checked && !input.disabled);
+    const byRank = rank => screens.find(screen => screen.dataset.rank === String(rank));
+    let index = 0;
+    // Companions allowed by the dishes chosen at the step this one depends on (null: every product of the step).
+    const allowed = screen => {
+        if (!screen.dataset.dependsOn) return null;
+        const dishes = byRank(screen.dataset.dependsOn);
+        if (!dishes) return [];
+        return checked(dishes).flatMap(input => JSON.parse(input.closest('[data-step-option]').dataset.allows));
+    };
+    const valid = screen => {
+        const count = checked(screen).length;
+        return count === 0 ? screen.dataset.required !== '1' : count >= Number(screen.dataset.min) && count <= Number(screen.dataset.max);
+    };
+    const update = () => {
+        // Changing the dish drops the companions it does not allow.
+        screens.forEach(screen => {
+            const ids = allowed(screen);
+            inputs(screen).forEach(input => {
+                const shown = ids === null || ids.includes(Number(input.value));
+                input.disabled = !shown;
+                input.closest('[data-step-option]').hidden = !shown;
+                if (!shown) input.checked = false;
+            });
+            screen.querySelector('[data-step-empty]').hidden = inputs(screen).some(input => !input.disabled);
+        });
+        screens.forEach((screen, position) => { screen.hidden = position !== index; });
+        const screen = screens[index];
+        const last = index === screens.length - 1;
+        const complete = screens.every(valid);
+        previous.hidden = false;
+        previous.disabled = index === 0;
+        next.hidden = last;
+        next.disabled = !valid(screen);
+        submit.hidden = !last;
+        submit.disabled = !complete;
+        stepMenu.querySelector('[data-story-progress]').textContent = 'Étape ' + (index + 1) + ' / ' + screens.length;
+        stepMenu.querySelector('[data-story-bar]').value = index + 1;
+        const missing = screens.find(other => !valid(other));
+        status.textContent = last && complete ? 'Votre menu est prêt à être ajouté au panier.'
+            : !valid(screen) ? (screen.dataset.required === '1' || checked(screen).length ? 'Choisissez ' + (screen.dataset.min === screen.dataset.max ? screen.dataset.min : 'entre ' + screen.dataset.min + ' et ' + screen.dataset.max) + ' produit(s) pour continuer.' : '')
+            : last ? 'Complétez l’étape « ' + missing.dataset.title + ' » pour ajouter le menu.' : checked(screen).length ? 'Votre choix est enregistré. Passez à la suite.' : 'Étape facultative : vous pouvez passer à la suite.';
+        const parts = screens.flatMap(other => checked(other).map(input => {
+            const option = input.closest('[data-step-option]');
+            return option.dataset.name + (Number(option.dataset.supplement) > 0 ? ' (+' + money(Number(option.dataset.supplement)) + ')' : '');
+        }));
+        stepMenu.querySelector('[data-formula-summary]').textContent = parts.length ? parts.join(' · ') : 'Aucun produit sélectionné.';
+        const supplements = screens.flatMap(checked).reduce((sum, input) => sum + Number(input.closest('[data-step-option]').dataset.supplement), 0);
+        stepMenu.querySelector('[data-formula-total]').textContent = money(Number(stepMenu.dataset.basePrice) + supplements);
+    };
+    const move = direction => {
+        if (direction > 0 && !valid(screens[index])) return;
+        const destination = Math.max(0, Math.min(screens.length - 1, index + direction));
+        if (destination === index) return;
+        index = destination;
+        update();
+        const title = screens[index].querySelector('legend');
+        title.focus({preventScroll: true});
+        if (title.getBoundingClientRect().top < 0) title.scrollIntoView({block: 'start', behavior: reducedMotion.matches ? 'instant' : 'smooth'});
+    };
+    stepMenu.addEventListener('change', event => {
+        const input = event.target;
+        const screen = input.closest('[data-step-screen]');
+        if (input.checked && screen) {
+            const max = Number(screen.dataset.max);
+            // One choice: the new one replaces the previous. Several: no more than the maximum.
+            if (max === 1) inputs(screen).forEach(other => { if (other !== input) other.checked = false; });
+            else if (checked(screen).length > max) { input.checked = false; status.textContent = 'Vous avez déjà choisi ' + max + ' produits à cette étape.'; return; }
+        }
+        update();
+    });
+    previous.addEventListener('click', () => move(-1));
+    next.addEventListener('click', () => move(1));
+    stepMenu.addEventListener('submit', event => {
+        update();
+        if (!screens.every(valid)) event.preventDefault();
+    });
+    update();
+}
+
 const admin = document.querySelector('[data-formula-admin]');
 if (admin) {
     const categories = [...admin.querySelectorAll('[name="categories[]"]')];
@@ -150,6 +239,39 @@ if (admin) {
     };
     categories.forEach(input => input.addEventListener('change', () => update(input)));
     update();
+
+    // Formula by dish types, or made of steps (each one drawing from a category): only the chosen part is sent.
+    const modes = [...admin.querySelectorAll('[data-formula-mode]')];
+    const stepRows = admin.querySelector('[data-step-rows]');
+    const renumber = () => stepRows?.querySelectorAll('[data-step-row]').forEach((row, index) => {
+        row.querySelector('[data-step-number]').textContent = index + 1;
+        row.querySelector('[data-step-up]').disabled = index === 0;
+    });
+    const syncMode = () => {
+        const steps = modes.find(input => input.checked)?.value === 'steps';
+        const classic = admin.querySelector('[data-formula-categories]');
+        const stepPanel = admin.querySelector('[data-formula-steps]');
+        if (!classic || !stepPanel) return;
+        classic.hidden = steps;
+        stepPanel.hidden = !steps;
+        classic.querySelectorAll('input').forEach(input => { input.disabled = steps; });
+        stepPanel.querySelectorAll('[data-step-rows] input, [data-step-rows] select').forEach(input => { input.disabled = !steps; });
+    };
+    modes.forEach(input => input.addEventListener('change', syncMode));
+    admin.querySelector('[data-add-step]')?.addEventListener('click', () => {
+        const indices = [...stepRows.querySelectorAll('input[name]')].map(input => Number(input.name.match(/\[(\d+)\]/)?.[1] ?? -1));
+        stepRows.insertAdjacentHTML('beforeend', admin.querySelector('[data-step-template]').innerHTML.replaceAll('__INDEX__', String(Math.max(-1, ...indices) + 1)));
+        renumber();
+        syncMode();
+    });
+    stepRows?.addEventListener('click', event => {
+        const row = event.target.closest('[data-step-row]');
+        if (event.target.closest('[data-remove-step]') && stepRows.querySelectorAll('[data-step-row]').length > 1) row.remove();
+        if (event.target.closest('[data-step-up]') && row.previousElementSibling) row.previousElementSibling.before(row);
+        renumber();
+    });
+    renumber();
+    syncMode();
 
     // The position is a rank within the chosen menu category: the list follows the category.
     const categorySelect = admin.querySelector('[data-menu-category-select]');
