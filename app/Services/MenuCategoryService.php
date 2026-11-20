@@ -2,10 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Category;
 use App\Models\MenuCategory;
 use App\Models\MenuRule;
-use App\Support\CategoryCodes;
 use App\Support\DisplayOrder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -58,7 +56,6 @@ class MenuCategoryService
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:20480',
             'remove_image' => 'sometimes|boolean',
             'position' => 'sometimes|integer|min:0|max:999',
-            'product_categories' => 'sometimes|array', 'product_categories.*' => 'integer|distinct|exists:categories,id',
         ], [
             'name.required' => 'Donnez un nom à la catégorie.',
             'name.unique' => 'Une catégorie porte déjà ce nom.',
@@ -69,19 +66,7 @@ class MenuCategoryService
         ]);
         $image = $request->hasFile('image') ? app(CatalogImageService::class)->store($request->file('image')) : null;
 
-        $linked = $request->boolean('product_categories_sent') ? array_map('intval', $data['product_categories'] ?? []) : null;
-
-        return app(RestaurantLock::class)->run(function () use ($id, $data, $image, $request, $linked) {
-            $category = $this->write($id, trim($data['name']), $image, $request->boolean('remove_image'), $data['position'] ?? null);
-            if ($linked !== null) {
-                // Only categories reserved for menus can be the product categories of a menu category.
-                Category::query()->where('menu_category_id', $category->id)->whereNotIn('id', $linked)->update(['menu_category_id' => null]);
-                Category::query()->where('menu_only', true)->whereIn('id', $linked)->update(['menu_category_id' => $category->id]);
-                app(CategoryCodes::class)->forget();
-            }
-
-            return $category;
-        });
+        return app(RestaurantLock::class)->run(fn () => $this->write($id, trim($data['name']), $image, $request->boolean('remove_image'), $data['position'] ?? null));
     }
 
     /**

@@ -60,6 +60,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::post('/menus-personnalisables/categories/{category}', [DynamicMenuController::class, 'saveCategory'])->whereNumber('category')->name('menu-categories.save');
     Route::post('/menus-personnalisables/categories/{category}/deplacer', [DynamicMenuController::class, 'moveCategory'])->whereNumber('category')->name('menu-categories.move');
     Route::delete('/menus-personnalisables/categories/{category}', [DynamicMenuController::class, 'deleteCategory'])->whereNumber('category')->name('menu-categories.delete');
+    Route::post('/menus-personnalisables/types/{type?}', [DynamicMenuController::class, 'saveType'])->whereNumber('type')->name('menu-types.save');
+    Route::delete('/menus-personnalisables/types/{type}', [DynamicMenuController::class, 'deleteType'])->whereNumber('type')->name('menu-types.delete');
     Route::get('/archives', [ArchiveController::class, 'index'])->name('archives');
     Route::get('/archives/{kind}/{item}', [ArchiveController::class, 'show'])->whereIn('kind', ['product', 'offer', 'formula'])->whereNumber('item')->name('archives.show');
     Route::post('/archives/{kind}/{item}', [ArchiveController::class, 'restore'])->whereIn('kind', ['product', 'offer', 'formula'])->whereNumber('item')->name('archives.restore');

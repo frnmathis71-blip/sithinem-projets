@@ -427,11 +427,12 @@ const productCategory = document.querySelector('[data-product-category]');
 const syncMenuOnly = () => {
     if (!productCategory) return;
     const menuOnly = productCategory.selectedOptions[0]?.dataset.menuOnly === '1';
+    const menuType = productCategory.selectedOptions[0]?.dataset.menuType ?? '';
     document.querySelector('[data-menu-only-note]').hidden = !menuOnly;
     document.querySelectorAll('[data-sides-classic]').forEach(element => { element.hidden = menuOnly; });
     document.querySelector('[data-sides-menu-only]').hidden = !menuOnly;
     document.querySelectorAll('[data-side-choice]').forEach(label => {
-        const shown = (label.dataset.menuOnly === '1') === menuOnly;
+        const shown = (label.dataset.menuOnly === '1') === menuOnly && (!menuOnly || label.dataset.menuType === menuType);
         label.hidden = !shown;
         label.querySelector('input').disabled = !shown;
     });

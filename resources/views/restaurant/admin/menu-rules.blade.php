@@ -25,5 +25,25 @@
     <div class="order-list">@foreach($otherRules as $rule)@include('restaurant.admin.menu-rule-row')@endforeach</div>
 </section>
 @endif
+<section class="menu-category-admin" id="types-de-menus">
+    <div class="section-heading"><div><h2>Types de menus</h2><span class="muted">Menu enfant, menu étudiant… Chaque type a ses propres catégories, réservées aux menus : leurs articles ne se vendent jamais seuls. Dans une formule, choisissez le type : le client choisira un article de chaque catégorie, dans l’ordre.</span></div></div>
+    <div class="order-list">
+    @foreach($menuTypes as $menuType)
+        <div class="panel">
+            <form class="filter-form" method="post" action="{{ route('admin.menu-types.save', $menuType) }}">@csrf<label>Nom du type<input name="name" value="{{ $menuType->name }}" required maxlength="100"></label><button class="button small secondary">Renommer</button></form>
+            <p>{{ $menuType->categories->isEmpty() ? 'Aucune catégorie' : $menuType->categories->pluck('name')->implode(' → ') }}</p>
+            <p class="muted">Ajoutez les articles de ces catégories depuis la <a href="{{ route('admin.card') }}">carte</a> (« Ajouter un plat + », puis choisissez la catégorie).</p>
+            <details class="category-delete"><summary>Supprimer « {{ $menuType->name }} »</summary><p>Ses catégories et leurs articles restent réservés aux menus ; ses formules gardent leurs étapes.</p><form method="post" action="{{ route('admin.menu-types.delete', $menuType) }}">@csrf @method('DELETE')<button class="button small secondary">Confirmer la suppression</button></form></details>
+        </div>
+    @endforeach
+        <form class="panel" method="post" action="{{ route('admin.menu-types.save') }}">@csrf
+            <h3>Nouveau type de menu</h3>
+            <label>Nom<input name="name" required maxlength="100" placeholder="Menu midi"></label>
+            <fieldset><legend>Catégories créées avec lui</legend>@foreach(\App\Services\MenuTypeService::DEFAULT_CATEGORIES as $code => $label)<label class="checkbox-label"><input type="checkbox" name="categories[]" value="{{ $code }}" checked> {{ $label }}</label>@endforeach</fieldset>
+            <p class="muted">Pour « Menu midi », les catégories s’appellent « Plat midi », « Accompagnement midi »… Vous pourrez les renommer sur la page de la carte.</p>
+            <button class="button small">Créer le type de menu</button>
+        </form>
+    </div>
+</section>
 <p><a href="{{ route('admin.card') }}">← Retour à la carte</a></p>
 </x-restaurant-layout>

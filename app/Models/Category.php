@@ -4,13 +4,15 @@ namespace App\Models;
 
 use App\Support\CategoryCodes;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $id
  * @property string $name
  * @property string|null $code
  * @property bool $menu_only
- * @property int|null $menu_category_id
+ * @property int|null $menu_type_id
+ * @property-read MenuType|null $menuType
  */
 class Category extends Model
 {
@@ -23,7 +25,13 @@ class Category extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['menu_only' => 'boolean', 'menu_category_id' => 'integer'];
+        return ['menu_only' => 'boolean', 'menu_type_id' => 'integer'];
+    }
+
+    /** @return BelongsTo<MenuType, $this> */
+    public function menuType(): BelongsTo
+    {
+        return $this->belongsTo(MenuType::class);
     }
 
     protected static function booted(): void

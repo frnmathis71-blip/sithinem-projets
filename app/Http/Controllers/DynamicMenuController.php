@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\MenuCategory;
 use App\Models\MenuRule;
+use App\Models\MenuType;
 use App\Models\Product;
 use App\Services\AdminOperations;
 use App\Services\CatalogService;
 use App\Services\DynamicMenuService;
 use App\Services\MenuCategoryService;
+use App\Services\MenuTypeService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -153,7 +155,23 @@ class DynamicMenuController extends Controller
         $rules = MenuRule::query()->orderBy('position')->orderBy('id')->get();
         $byCategory = $rules->groupBy(fn (MenuRule $rule) => (int) $rule->menu_category_id);
 
-        return view('restaurant.admin.menu-rules', ['rules' => $rules, 'menuCategories' => $menuCategories->ordered(), 'byCategory' => $byCategory]);
+        return view('restaurant.admin.menu-rules', ['rules' => $rules, 'menuCategories' => $menuCategories->ordered(), 'byCategory' => $byCategory, 'menuTypes' => app(MenuTypeService::class)->ordered()]);
+    }
+
+    /** Creates a menu type with its categories ("Menu étudiant" → Plat étudiant…), or renames one. */
+    public function saveType(Request $request, MenuTypeService $types, ?int $type = null): RedirectResponse
+    {
+        $entry = $types->save($request, $type);
+
+        return redirect()->to(route('admin.menu-rules').'#types-de-menus')->with('success', $type ? 'Type de menu « '.$entry->name.' » renommé.' : 'Type de menu « '.$entry->name.' » créé avec ses catégories. Ajoutez-y vos articles depuis la carte, puis créez sa formule.');
+    }
+
+    public function deleteType(MenuTypeService $types, int $type): RedirectResponse
+    {
+        $name = MenuType::query()->findOrFail($type)->name;
+        $types->delete($type);
+
+        return redirect()->to(route('admin.menu-rules').'#types-de-menus')->with('success', 'Type de menu « '.$name.' » supprimé. Ses catégories et ses formules sont conservées.');
     }
 
     /** "?categorie=ID" preselects a category (link "Ajouter une formule" of a category on the formulas page). */

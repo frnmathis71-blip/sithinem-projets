@@ -58,7 +58,7 @@ class CatalogManagementService
                             throw ValidationException::withMessages(['compatible_side_ids' => 'Choisissez uniquement des accompagnements ou leurs déclinaisons.']);
                         }
                         // A dish reserved for menus is served with sides reserved for menus (and the other way round).
-                        if ($side->menuOnly() !== $entry->menuOnly()) {
+                        if ($side->menuOnly() !== $entry->menuOnly() || $side->menuTypeId() !== $entry->menuTypeId()) {
                             throw ValidationException::withMessages(['compatible_side_ids' => $entry->menuOnly() ? 'Ce plat est réservé aux menus : choisissez des accompagnements d’une catégorie réservée aux menus.' : 'Les accompagnements réservés aux menus ne s’associent qu’aux plats réservés aux menus.']);
                         }
                     }

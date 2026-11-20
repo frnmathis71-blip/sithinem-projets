@@ -101,6 +101,14 @@ class Product extends CatalogItem
         return app(CategoryCodes::class)->menuOnly($categoryId === null ? null : (int) $categoryId);
     }
 
+    /** Menu type (Menu enfant, Menu étudiant…) of the category of a product reserved for menus. */
+    public function menuTypeId(): ?int
+    {
+        $categoryId = ($this->parent ?? $this)->getAttribute('category_id');
+
+        return app(CategoryCodes::class)->menuType($categoryId === null ? null : (int) $categoryId);
+    }
+
     /**
      * Inside a step menu, may this product (a side, a sauce…) follow the dish? Products reserved for menus accept the
      * companions ticked on the dish (all of them when none is ticked); the other dishes follow their usual side restriction.
