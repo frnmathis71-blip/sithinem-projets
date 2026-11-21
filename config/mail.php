@@ -37,6 +37,11 @@ return [
 
     'mailers' => [
 
+        // Brevo transactional API (App\Mail\Transport\ApiMailTransport): MAIL_MAILER=brevo.
+        'brevo' => [
+            'transport' => 'brevo',
+        ],
+
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),

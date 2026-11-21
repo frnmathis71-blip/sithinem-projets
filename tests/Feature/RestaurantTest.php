@@ -468,7 +468,7 @@ test('capacity settings convert euros exactly and reject sub-cent precision', fu
 });
 
 test('customers can order and edit their phone without SMS when verification is disabled', function () {
-    config(['services.twilio.enabled' => false]);
+    config(['services.phone_verification.enabled' => false]);
     Http::preventStrayRequests();
     $this->client->forceFill(['phone' => null, 'phone_verified_at' => null])->save();
     $this->actingAs($this->client)->withSession(['cart' => $this->cart])->get(route('cart'))->assertOk()->assertSee('Téléphone pour le retrait')->assertSee('Confirmer ma commande')->assertDontSee('Vérifier mon téléphone');

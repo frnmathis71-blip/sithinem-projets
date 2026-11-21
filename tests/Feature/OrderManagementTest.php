@@ -89,8 +89,8 @@ test('only an order in progress can be edited, and only by the restaurant', func
 
 test('a new pickup time is emailed to the customer and texted when SMS is set up', function () {
     Mail::fake();
-    Http::fake(['api.twilio.com/*' => Http::response(['sid' => 'SM1'], 201)]);
-    config(['services.sms.enabled' => true, 'services.sms.from' => '+33700000000', 'services.twilio.account_sid' => 'AC1', 'services.twilio.auth_token' => 'token']);
+    Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 1], 201)]);
+    config(['services.sms.enabled' => true, 'services.brevo.api_key' => 'xkeysib-test', 'services.brevo.sms_sender' => 'Sithinem']);
 
     $this->actingAs($this->admin)->patch(route('admin.orders.reschedule', $this->order), ['slot_id' => $this->saturday->id])
         ->assertRedirect(route('admin.orders.show', $this->order))->assertSessionHasNoErrors();
@@ -98,7 +98,7 @@ test('a new pickup time is emailed to the customer and texted when SMS is set up
     expect($this->order->fresh()->time_slot_id)->toBe($this->saturday->id)
         ->and(DB::table('order_status_histories')->where('order_id', $this->order->id)->where('to_status', 'rescheduled')->exists())->toBeTrue();
     Mail::assertSent(PickupTimeChanged::class, fn (PickupTimeChanged $mail) => $mail->hasTo('client@example.com') && $mail->previous->is($this->friday));
-    Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), '/Accounts/AC1/Messages.json') && $request['To'] === '+33612345678' && str_contains($request['Body'], $this->saturday->date->format('d/m')));
+    Http::assertSent(fn (HttpRequest $request) => $request->url() === 'https://api.brevo.com/v3/transactionalSMS/sms' && $request->hasHeader('api-key', 'xkeysib-test') && $request['recipient'] === '33612345678' && $request['sender'] === 'Sithinem' && $request['type'] === 'transactional' && str_contains($request['content'], $this->saturday->date->format('d/m')));
 });
 
 test('without an SMS provider only the email is sent, and staff orders get no email', function () {

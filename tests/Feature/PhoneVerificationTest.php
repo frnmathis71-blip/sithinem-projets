@@ -12,11 +12,11 @@ use Illuminate\Validation\ValidationException;
 use Psr\Log\LoggerInterface;
 
 beforeEach(function () {
-    config(['services.twilio.enabled' => true]);
-    config(['services.twilio.simulate' => false]);
+    config(['services.phone_verification.enabled' => true]);
+    config(['services.phone_verification.simulate' => false]);
     Cache::flush();
     Http::preventStrayRequests();
-    config(['services.twilio.account_sid' => 'ACtest', 'services.twilio.auth_token' => 'secret', 'services.twilio.verify_service_sid' => 'VAtest']);
+    config(['services.brevo.api_key' => 'xkeysib-test', 'services.brevo.sms_sender' => 'Sithinem']);
     $this->user = User::factory()->create();
 });
 
@@ -26,40 +26,87 @@ test('phone verification requires authentication', function () {
     Http::assertNothingSent();
 });
 
-test('a pending phone is normalized and approved only by the provider', function () {
-    Http::fake(['*/Verifications' => Http::response(['status' => 'pending']), '*/VerificationCheck' => Http::response(['status' => 'approved'])]);
+/** The code of the last verification SMS faked through Brevo. */
+function sentCode(): string
+{
+    $codes = Http::recorded()->map(fn ($pair) => $pair[0])->filter(fn ($request) => str_ends_with($request->url(), '/transactionalSMS/sms'))->map(fn ($request) => preg_match('/\b(\d{6})\b/', (string) $request['content'], $m) ? $m[1] : null)->filter();
+
+    return (string) $codes->last();
+}
+
+test('a pending phone is normalized and approved only with the code sent by SMS', function () {
+    Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 1], 201)]);
     $this->actingAs($this->user)->get(route('phone.show'))->assertOk();
     $this->withSession(['cart' => ['product:1' => 2]])->post(route('phone.send'), ['phone' => '06 12 34 56 78'])->assertSessionHasNoErrors();
     expect($this->user->fresh()->pending_phone)->toBe('+33612345678');
     expect($this->user->fresh()->phone_verified_at)->toBeNull();
-    $this->post(route('phone.check'), ['code' => '123456', 'phone' => '+33799999999'])->assertRedirect(route('cart'))->assertSessionHas('cart', ['product:1' => 2]);
+    $code = sentCode();
+    expect($code)->toMatch('/^\d{6}$/');
+    Http::assertSent(fn ($request) => $request->url() === 'https://api.brevo.com/v3/transactionalSMS/sms' && $request->hasHeader('api-key', 'xkeysib-test')
+        && $request['recipient'] === '33612345678' && $request['sender'] === 'Sithinem' && $request['type'] === 'transactional');
+    $wrong = $code === '000000' ? '111111' : '000000';
+    $this->post(route('phone.check'), ['code' => $wrong])->assertSessionHasErrors('code');
+    $this->post(route('phone.check'), ['code' => $code, 'phone' => '+33799999999'])->assertRedirect(route('cart'))->assertSessionHas('cart', ['product:1' => 2]);
     $user = $this->user->fresh();
     expect($user->phone)->toBe('+33612345678')->and($user->phone_verified_at)->not->toBeNull()->and($user->pending_phone)->toBeNull();
-    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/VerificationCheck') && $request['To'] === '+33612345678' && $request['Code'] === '123456');
+    Http::assertSentCount(1);
 });
 
-test('wrong expired and exhausted codes never verify the phone', function ($status, $body) {
-    $this->user->forceFill(['pending_phone' => '+33612345678'])->save();
-    Http::fake(['*' => Http::response($body, $status)]);
-    $this->actingAs($this->user)->post(route('phone.check'), ['code' => '123456'])->assertSessionHasErrors('code');
+test('wrong expired and exhausted codes never verify the phone', function ($mode) {
+    Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 1], 201)]);
+    $this->actingAs($this->user)->post(route('phone.send'), ['phone' => '0612345678'])->assertSessionHasNoErrors();
+    $code = sentCode();
+    $wrong = $code === '000000' ? '111111' : '000000';
+    if ($mode === 'expired') {
+        $this->travel(PhoneVerificationService::CODE_TTL_MINUTES + 1)->minutes();
+    }
+    if ($mode === 'exhausted') {
+        $service = app(PhoneVerificationService::class);
+        for ($i = 0; $i < PhoneVerificationService::MAX_ATTEMPTS; $i++) {
+            expect($service->check('+33612345678', $wrong))->toBeFalse();
+        }
+    }
+    $this->post(route('phone.check'), ['code' => $mode === 'wrong' ? $wrong : $code])->assertSessionHasErrors('code');
     expect($this->user->fresh()->phone_verified_at)->toBeNull();
     expect(session()->getOldInput('code'))->toBeNull();
-})->with([[200, ['status' => 'pending']], [404, []], [429, []]]);
+})->with(['wrong', 'expired', 'exhausted']);
+
+test('codes are stored hashed and a new code replaces the previous one', function () {
+    Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 1], 201)]);
+    $service = app(PhoneVerificationService::class);
+    $service->send('+33612345678');
+    $first = sentCode();
+    $stored = Cache::get('phone-otp-code-'.hash('sha256', '+33612345678'));
+    expect($stored)->toBeString()->not->toContain($first)->and(strlen($stored))->toBe(64);
+    $service->send('+33612345678');
+    $second = sentCode();
+    if ($first !== $second) {
+        expect($service->check('+33612345678', $first))->toBeFalse();
+    }
+    expect($service->check('+33612345678', $second))->toBeTrue()
+        ->and($service->check('+33612345678', $second))->toBeFalse();
+});
 
 test('missing configuration and provider failures cannot mark or replace a phone', function ($mode) {
+    Log::spy();
     if ($mode === 'config') {
-        config(['services.twilio.auth_token' => null]);
+        config(['services.brevo.api_key' => null]);
+    } elseif ($mode === 'sender') {
+        config(['services.brevo.sms_sender' => 'Sithinem Restaurant']);
     } elseif ($mode === 'network') {
         Http::fake(['*' => Http::failedConnection()]);
     } else {
-        Http::fake(['*' => Http::response([], 500)]);
+        Http::fake(['*' => Http::response(['code' => 'invalid_parameter', 'message' => 'Invalid phone +33612345678'], 400)]);
     }
     $this->actingAs($this->user)->post(route('phone.send'), ['phone' => '0612345678'])->assertSessionHasErrors('phone');
     expect($this->user->fresh()->pending_phone)->toBeNull()->and($this->user->fresh()->phone_verified_at)->toBeNull();
-})->with(['config', 'network', 'provider']);
+    expect(Cache::get('phone-otp-code-'.hash('sha256', '+33612345678')))->toBeNull();
+    // Nothing personal reaches the logs: neither the number nor Brevo's message.
+    Log::shouldNotHaveReceived('warning', fn ($message, $context = []) => str_contains(json_encode([$message, $context]), '612345678'));
+})->with(['config', 'sender', 'network', 'provider']);
 
 test('resends are limited by account and number across accounts', function () {
-    Http::fake(['*' => Http::response(['status' => 'pending'])]);
+    Http::fake(['*' => Http::response(['messageId' => 1], 201)]);
     $this->actingAs($this->user)->post(route('phone.send'), ['phone' => '0612345678'])->assertSessionHasNoErrors();
     $this->post(route('phone.send'), ['phone' => '0677777777'])->assertSessionHasErrors('phone');
     Http::assertSentCount(1);
@@ -70,22 +117,26 @@ test('resends are limited by account and number across accounts', function () {
     Http::assertSentCount(5);
 });
 
-test('code attempts are limited and replay is rejected', function () {
-    $this->user->forceFill(['pending_phone' => '+33612345678'])->save();
-    Http::fake(['*' => Http::response(['status' => 'pending'])]);
-    for ($i = 0; $i < 6; $i++) {
-        $this->actingAs($this->user)->post(route('phone.check'), ['code' => '123456'])->assertSessionHasErrors();
+test('code attempts are limited by account', function () {
+    Http::fake(['*' => Http::response(['messageId' => 1], 201)]);
+    $this->actingAs($this->user)->post(route('phone.send'), ['phone' => '0612345678'])->assertSessionHasNoErrors();
+    $code = sentCode();
+    $wrong = $code === '000000' ? '111111' : '000000';
+    for ($i = 0; $i < 5; $i++) {
+        $this->post(route('phone.check'), ['code' => $wrong])->assertSessionHasErrors('code');
     }
-    Http::assertSentCount(5);
+    $this->post(route('phone.check'), ['code' => $code])->assertSessionHasErrors('phone');
+    expect($this->user->fresh()->phone_verified_at)->toBeNull();
 });
 
 test('an approved code cannot be replayed', function () {
+    Http::fake(['*' => Http::response(['messageId' => 1], 201)]);
+    $this->actingAs($this->user)->post(route('phone.send'), ['phone' => '0612345678'])->assertSessionHasNoErrors();
+    $code = sentCode();
+    $this->post(route('phone.check'), ['code' => $code])->assertSessionHasNoErrors();
+    $this->post(route('phone.check'), ['code' => $code])->assertSessionHasErrors('phone');
     $this->user->forceFill(['pending_phone' => '+33612345678'])->save();
-    $this->actingAs($this->user);
-    Http::fake(['*' => Http::response(['status' => 'approved'])]);
-    $this->post(route('phone.check'), ['code' => '123456'])->assertSessionHasNoErrors();
-    $this->post(route('phone.check'), ['code' => '123456'])->assertSessionHasErrors('phone');
-    Http::assertSentCount(1);
+    $this->post(route('phone.check'), ['code' => $code])->assertSessionHasErrors('code');
 });
 
 test('changing a profile phone keeps the verified number until approval', function () {
@@ -114,7 +165,7 @@ test('order verification uses persisted state instead of a stale authenticated m
 });
 
 test('send limits also apply to a shared IP with different accounts and numbers', function () {
-    Http::fake(['*' => Http::response(['status' => 'pending'])]);
+    Http::fake(['*' => Http::response(['messageId' => 1], 201)]);
     for ($i = 0; $i < 20; $i++) {
         $this->actingAs(User::factory()->create())->post(route('phone.send'), ['phone' => '+336123456'.str_pad((string) $i, 2, '0', STR_PAD_LEFT)])->assertSessionHasNoErrors();
     }
@@ -125,7 +176,7 @@ test('send limits also apply to a shared IP with different accounts and numbers'
 test('local simulation completes verification without sending SMS and rejects replay', function () {
     $this->withoutMiddleware(PreventRequestForgery::class);
     app()->instance('env', 'local');
-    config(['services.twilio.simulate' => true]);
+    config(['services.phone_verification.simulate' => true]);
     $logger = Mockery::mock(LoggerInterface::class);
     $code = null;
     $logger->shouldReceive('info')->once()->withArgs(function ($message, $context) use (&$code) {
@@ -137,9 +188,9 @@ test('local simulation completes verification without sending SMS and rejects re
     $this->actingAs($this->user)->post(route('phone.send'), ['phone' => '0612345678'])->assertSessionHasNoErrors();
     $this->user->refresh();
     $this->get(route('phone.show'))->assertOk()->assertSee($code);
-    config(['services.twilio.simulate' => false]);
+    config(['services.phone_verification.simulate' => false]);
     $this->get(route('phone.show'))->assertOk()->assertDontSee('verification-preview', false);
-    config(['services.twilio.simulate' => true]);
+    config(['services.phone_verification.simulate' => true]);
     $this->post(route('phone.check'), ['code' => '000000'])->assertSessionHasErrors('code');
     $this->post(route('phone.check'), ['code' => $code])->assertRedirect(route('cart'))->assertSessionHasNoErrors();
     expect($this->user->fresh()->phone_verified_at)->not->toBeNull();
@@ -150,7 +201,7 @@ test('local simulation completes verification without sending SMS and rejects re
 test('simulation codes expire and are bound to their phone number', function () {
     $this->withoutMiddleware(PreventRequestForgery::class);
     app()->instance('env', 'local');
-    config(['services.twilio.simulate' => true]);
+    config(['services.phone_verification.simulate' => true]);
     $codes = [];
     $logger = Mockery::mock(LoggerInterface::class);
     $logger->shouldReceive('info')->twice()->withArgs(function ($message, $context) use (&$codes) {
@@ -171,7 +222,7 @@ test('simulation codes expire and are bound to their phone number', function () 
 
 test('simulation is refused outside local even when explicitly enabled', function ($environment) {
     app()->instance('env', $environment);
-    config(['services.twilio.simulate' => true]);
+    config(['services.phone_verification.simulate' => true]);
     $service = app(PhoneVerificationService::class);
     expect($service->simulated())->toBeFalse();
     Cache::put('local-phone-preview-'.hash('sha256', '+33612345678'), '123456', 600);

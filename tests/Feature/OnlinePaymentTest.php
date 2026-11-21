@@ -91,7 +91,7 @@ class FakeSumUp
 
 beforeEach(function () {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:00:00', 'UTC'));
-    config(['services.twilio.enabled' => false, 'services.sumup.test' => ['api_key' => 'sup_sk_test_secret', 'merchant_code' => 'MTEST123'], 'services.sumup.live' => ['api_key' => null, 'merchant_code' => null]]);
+    config(['services.phone_verification.enabled' => false, 'services.sumup.test' => ['api_key' => 'sup_sk_test_secret', 'merchant_code' => 'MTEST123'], 'services.sumup.live' => ['api_key' => null, 'merchant_code' => null]]);
     PaymentSetting::query()->whereKey(1)->update(['online_enabled' => true, 'sumup_mode' => 'test', 'notification_emails' => 'gerant@exemple.fr', 'notify_success' => true, 'notify_failure' => true]);
     $this->sumup = new FakeSumUp;
     Http::fake(['*api.sumup.com/*' => fn (HttpRequest $request) => $this->sumup->handle($request)]);
@@ -279,7 +279,7 @@ test('who may pay how', function () {
     expect($service->allowedPaymentMethods(null)['onsite']['allowed'])->toBeTrue()
         ->and($service->allowedPaymentMethods(null)['online']['allowed'])->toBeFalse();
     // With SMS verification on, an account verifies its number first.
-    config(['services.twilio.enabled' => true]);
+    config(['services.phone_verification.enabled' => true]);
     expect($service->allowedPaymentMethods($unverified)['onsite']['allowed'])->toBeFalse()
         ->and($service->allowedPaymentMethods($verified)['onsite']['allowed'])->toBeTrue();
 
