@@ -519,3 +519,30 @@ test('the admin quick search finds orders by daily number, day, name and phone',
     $this->get(route('admin.search', ['q' => '1-180926']))->assertOk()->assertSee('N°1')->assertSee('1-180926');
     $this->actingAs($this->client)->getJson(route('admin.search', ['q' => '1']))->assertForbidden();
 });
+
+test('a slot nearly full is offered as « Bientôt complet »', function () {
+    // 4 orders of 13 € on 65 €: 13 € left (20 %), just enough for the cart.
+    $this->slot->update(['amount_capacity_override' => 6500]);
+    foreach (range(1, 4) as $order) {
+        restaurantPlace($this);
+    }
+    $this->actingAs($this->client)->withSession(['cart' => $this->cart]);
+    $html = $this->get(route('cart', ['date' => '2026-09-18']))->assertOk()->getContent();
+    expect($html)->toMatch('/class="slot-option almost-full" data-slot="'.$this->slot->id.'"/')
+        ->and(substr_count($html, 'Bientôt complet'))->toBe(1);
+});
+
+test('a customer can put a past order back in the cart, at today’s prices, without what is no longer sold', function () {
+    $other = Product::query()->create(['name' => 'Bobun', 'price' => 900, 'available' => true]);
+    $order = app(OrderService::class)->place($this->client, $this->slot->id, '0612345678', (string) Str::uuid(), [...$this->cart, 'product:'.$other->id => 1]);
+    $order->update(['status' => 'completed']);
+    $other->update(['available' => false]);
+    $this->product->update(['price' => 700]);
+
+    $this->actingAs($this->client)->get(route('orders.index'))->assertSee(route('orders.reorder', $order))->assertSee('Recommander');
+    $this->withSession(['cart' => ['product:'.$this->product->id => 1]])->post(route('orders.reorder', $order))
+        ->assertRedirect(route('cart'))->assertSessionHas('success', fn (string $message) => str_contains($message, 'Plus disponible : Bobun'));
+    expect(session('cart'))->toBe(['product:'.$this->product->id => 3]);
+
+    $this->actingAs(User::factory()->create())->post(route('orders.reorder', $order))->assertNotFound();
+});

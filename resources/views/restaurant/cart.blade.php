@@ -8,8 +8,8 @@
 @endif
 @unless($staffOrder)<div class="section-heading"><div><p class="eyebrow">ENCORE UN PEU AVANT DE SE RÉGALER</p><h1>Votre panier</h1></div><a href="{{ route('menu') }}">← Continuer mes achats</a></div>@endunless
 @if(!$lines)
-    @if($staffOrder)<div class="empty-state"><h2>Aucun article pour le moment</h2><p>Ajoutez les plats, menus et offres demandés par le client depuis la carte, puis revenez sur cette page.</p><a class="button" href="{{ route('menu') }}">Ajouter des articles</a></div>
-    @else<div class="empty-state"><span>♡</span><h2>Une petite faim ?</h2><p>Votre panier attend ses premières saveurs.</p><a class="button" href="{{ route('menu') }}">Découvrir la carte</a></div>@endif
+    @if($staffOrder)<div class="empty-state"><x-empty-art kind="bag"/><h2>Aucun article pour le moment</h2><p>Ajoutez les plats, menus et offres demandés par le client depuis la carte, puis revenez sur cette page.</p><a class="button" href="{{ route('menu') }}">Ajouter des articles</a></div>
+    @else<div class="empty-state"><x-empty-art kind="bag"/><h2>Une petite faim ?</h2><p>Votre panier attend ses premières saveurs.</p><a class="button" href="{{ route('menu') }}">Découvrir la carte</a></div>@endif
 @else
 <div class="checkout-grid"><section class="panel"><h2>{{ $staffOrder ? 'Articles de la commande' : 'Votre sélection' }}</h2>
 @foreach($lines as $line)
@@ -39,7 +39,7 @@
 @endif
 <fieldset class="slot-grid" data-slots-url="{{ route('slots', ['date' => $date]) }}"><legend class="sr-only">Heure de retrait</legend>
 {{-- Only the slots that can still be booked are offered; the others are not shown at all. --}}
-@forelse(collect($slots)->where('selectable', true) as $slot)<label class="slot-option" data-slot="{{ $slot['id'] }}"><input type="radio" name="slot_id" value="{{ $slot['id'] }}" @checked((string) old('slot_id') === (string) $slot['id']) required><strong>{{ $slot['start'] }}</strong><span data-slot-label>{{ $slot['reason'] ?? 'Disponible' }}</span></label>@empty<p class="notice" data-slot-empty>{{ $slots ? 'Plus aucun créneau disponible à cette date. Choisissez un autre jour.' : 'Le restaurant est fermé à cette date. Choisissez un autre jour.' }}</p>@endforelse
+@forelse(collect($slots)->where('selectable', true) as $slot)<label @class(['slot-option', 'almost-full' => $slot['status'] === 'Presque complet']) data-slot="{{ $slot['id'] }}"><input type="radio" name="slot_id" value="{{ $slot['id'] }}" @checked((string) old('slot_id') === (string) $slot['id']) required><strong>{{ $slot['start'] }}</strong><span data-slot-label>{{ $slot['status'] === 'Presque complet' ? 'Bientôt complet' : 'Disponible' }}</span></label>@empty<p class="notice" data-slot-empty>{{ $slots ? 'Plus aucun créneau disponible à cette date. Choisissez un autre jour.' : 'Le restaurant est fermé à cette date. Choisissez un autre jour.' }}</p>@endforelse
 </fieldset><p class="muted" data-slot-update aria-live="polite">La disponibilité est vérifiée à la validation.</p>
 @php($customer = auth()->user())
 @php($smsCheck = (bool) config('services.phone_verification.enabled'))

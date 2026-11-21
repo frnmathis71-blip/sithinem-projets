@@ -53,6 +53,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/mes-commandes', [StoreController::class, 'orders'])->name('orders.index');
     Route::get('/suivi-commandes', [StoreController::class, 'liveOrders'])->middleware('throttle:120,1')->name('orders.live');
     Route::get('/mes-commandes/{order}', [StoreController::class, 'show'])->name('orders.show');
+    Route::post('/mes-commandes/{order}/recommander', [StoreController::class, 'reorder'])->middleware('throttle:20,1')->name('orders.reorder');
     Route::get('/mes-commandes/{order}/suivi', [StoreController::class, 'tracking'])->middleware('throttle:60,1')->name('orders.tracking');
     Route::get('/mon-compte', [StoreController::class, 'account'])->name('account');
     Route::patch('/mon-compte', [StoreController::class, 'saveAccount'])->name('account.update');

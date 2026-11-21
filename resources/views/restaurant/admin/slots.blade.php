@@ -42,7 +42,7 @@
 <button class="button secondary full">Enregistrer</button></form>
 </details>
 </article>
-@empty<div class="empty-state"><h2>Pas de service ce jour-là</h2><p>Ouvrez exceptionnellement cette date dans le <a href="{{ route('admin.calendar') }}">calendrier</a> pour proposer des créneaux.</p></div>@endforelse
+@empty<div class="empty-state"><x-empty-art kind="calendar"/><h2>Pas de service ce jour-là</h2><p>Ouvrez exceptionnellement cette date dans le <a href="{{ route('admin.calendar') }}">calendrier</a> pour proposer des créneaux.</p></div>@endforelse
 </div>
 
 <div class="checkout-grid slots-settings">

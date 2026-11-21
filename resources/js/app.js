@@ -26,14 +26,15 @@ if (slotGrid) {
             const legend = slotGrid.querySelector('legend');
             slotGrid.replaceChildren(...(legend ? [legend] : []), ...open.map(slot => {
                 const label = document.createElement('label');
-                label.className = 'slot-option';
+                const almostFull = slot.status === 'Presque complet';
+                label.className = 'slot-option' + (almostFull ? ' almost-full' : '');
                 label.dataset.slot = slot.id;
                 const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'slot_id', value: slot.id, required: true, checked: String(slot.id) === chosen });
                 const time = document.createElement('strong');
                 time.textContent = slot.start;
                 const state = document.createElement('span');
                 state.dataset.slotLabel = '';
-                state.textContent = slot.reason ?? 'Disponible';
+                state.textContent = almostFull ? 'Bientôt complet' : 'Disponible';
                 label.append(input, time, state);
                 return label;
             }));

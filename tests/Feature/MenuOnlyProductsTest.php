@@ -346,3 +346,19 @@ test('a formula can have a photo, shown on its tile in the Menus tab', function 
     $this->post(route('admin.menu-rules.save', $this->menu), [...$base, 'remove_image' => 1])->assertSessionHasNoErrors();
     expect($this->menu->fresh()->image)->toBeNull();
 });
+
+test('« Recommander » rebuilds a menu made of steps with the same choices', function () {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:00:00', 'UTC'));
+    $client = User::factory()->create(['phone' => '+33612345678', 'phone_verified_at' => now()]);
+    $slot = app(SlotService::class)->forDate('2026-09-18')[0]['id'];
+    $order = app(OrderService::class)->place($client, $slot, '0612345678', (string) Str::uuid(), [($this->choice)([[$this->nouilles->id], [$this->nems->id], [], [$this->jus->id]]) => 2]);
+    $order->update(['status' => 'completed']);
+
+    $this->actingAs($client)->post(route('orders.reorder', $order))->assertRedirect(route('cart'));
+    $cart = session('cart');
+    expect($cart)->toHaveCount(1)->and(array_values($cart))->toBe([2]);
+    $line = app(CatalogService::class)->quote($cart)['lines'][0];
+    expect(collect($line['composition'])->pluck('product_id')->all())->toBe([$this->nouilles->id, $this->nems->id, $this->jus->id])
+        ->and($line['unit_price'])->toBe(850);
+    CarbonImmutable::setTestNow();
+});

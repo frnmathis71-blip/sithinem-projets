@@ -1227,3 +1227,22 @@ form:has([data-menu-category-select] option[value="new"]:checked) .menu-category
     .restaurant .admin-search-trigger kbd { display:none; }
 }
 .restaurant .admin-search-box input::-webkit-search-cancel-button, .restaurant .admin-search-trigger input::-webkit-search-cancel-button { -webkit-appearance:none; display:none; }
+
+/* Slot nearly full: still bookable, said in orange so the customer does not wait. */
+.restaurant .slot-option.almost-full span { color:var(--orange); font-weight:600; }
+.restaurant .slot-option.almost-full { border-color:#e6c6b1; }
+
+/* Past orders: "Recommander" beside the card, below it on phones. */
+.restaurant .order-row { position:relative; }
+.restaurant .order-row.can-reorder .order-summary { padding-right:190px; }
+.restaurant .order-reorder { position:absolute; top:50%; right:22px; margin:0; transform:translateY(-50%); }
+.restaurant .order-reorder .button { white-space:nowrap; }
+@media (max-width:800px) {
+    .restaurant .order-row.can-reorder .order-summary { padding-right:27px; padding-bottom:72px; }
+    .restaurant .order-reorder { top:auto; bottom:18px; left:27px; right:auto; transform:none; }
+}
+
+/* Empty pages: a small drawing above the message. */
+.restaurant .empty-state .empty-art { display:block; width:150px; height:auto; margin:0 auto 14px; }
+.restaurant .empty-state > .button { margin-top:6px; }
+@media (max-width:600px) { .restaurant .empty-state .empty-art { width:120px; } }

@@ -15,6 +15,7 @@ use App\Services\OrderService;
 use App\Services\PaymentService;
 use App\Services\PhoneVerificationService;
 use App\Services\PromotionService;
+use App\Services\ReorderService;
 use App\Services\SlotService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -316,6 +317,30 @@ class StoreController extends Controller
         abort_unless(($order->user_id !== null && $order->user_id === $request->user()?->id) || $request->user()?->role === 'admin', 404);
 
         return $this->orderPage($request, $order);
+    }
+
+    /** "Recommander": the past order's articles join the cart at today's prices; those no longer sold are listed. */
+    public function reorder(Request $request, Order $order, ReorderService $reorder): RedirectResponse
+    {
+        abort_unless($order->user_id !== null && $order->user_id === $request->user()?->id, 404);
+        ['cart' => $lines, 'missing' => $missing] = $reorder->cartFrom($order->load('items'));
+        if ($lines === []) {
+            return back()->withErrors(['cart' => 'Les articles de cette commande ne sont plus disponibles. Composez un nouveau panier depuis la carte.']);
+        }
+        /** @var array<string, int> $cart */
+        $cart = $request->session()->get('cart', []);
+        foreach ($lines as $key => $quantity) {
+            $cart[$key] = min(50, ($cart[$key] ?? 0) + $quantity);
+        }
+        abort_if(count($cart) > 50, 422, 'Le panier contient trop de références.');
+        $request->session()->put('cart', $cart);
+        $request->session()->put('checkout_key', (string) Str::uuid());
+        $message = 'Les articles de la commande '.$order->label().' sont dans votre panier, aux prix du jour.';
+        if ($missing !== []) {
+            $message .= ' Plus disponible'.(count($missing) > 1 ? 's' : '').' : '.implode(', ', array_unique($missing)).'.';
+        }
+
+        return redirect()->route('cart')->with('success', $message);
     }
 
     /** What a guest sees right after ordering: a summary, without tracking. */
