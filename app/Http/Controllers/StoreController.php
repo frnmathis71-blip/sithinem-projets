@@ -396,7 +396,7 @@ class StoreController extends Controller
         $phone = empty($data['phone']) ? null : app(PhoneVerificationService::class)->normalize($data['phone']);
         unset($data['phone']);
         $user->forceFill($data)->save();
-        if (! config('services.twilio.enabled')) {
+        if (! config('services.phone_verification.enabled')) {
             $user->forceFill(['phone' => $phone, 'pending_phone' => null, 'phone_verified_at' => $phone === $user->phone ? $user->phone_verified_at : null])->save();
 
             return back()->with('success', 'Vos informations ont été enregistrées.');

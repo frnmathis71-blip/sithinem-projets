@@ -59,7 +59,7 @@ class PaymentService
         if ($settings->online_enabled && ! $online) {
             Log::channel('sumup')->warning('Online payment is switched on but SumUp credentials are missing for mode '.$settings->sumup_mode);
         }
-        $verifiable = (bool) config('services.twilio.enabled');
+        $verifiable = (bool) config('services.phone_verification.enabled');
         $normalized = filled($phone) ? app(PhoneVerificationService::class)->normalize((string) $phone) : null;
         $verified = $user
             ? $user->phone_verified_at !== null && ($normalized === null || $normalized === $user->phone)

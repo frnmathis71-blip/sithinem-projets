@@ -14,7 +14,7 @@ Aucun traceur facultatif n’est intégré. Session, panier, CSRF et choix de co
 
 ## Secrets et appels navigateur
 
-Twilio, clé VAPID privée et jeton d’impression restent côté serveur, jamais dans une variable VITE_ ou les assets. La clé VAPID publique et le jeton CSRF doivent rester accessibles aux fonctions qui les utilisent. Les appels internes de créneaux, panier et administration restent nécessaires et protégés selon leur usage. Une URL d’API n’est pas un secret ; l’accès aux commandes et à l’administration repose sur l’authentification et les autorisations. Le jeton Twilio partagé dans la conversation doit être révoqué et remplacé avant usage réel.
+Clé d’API Brevo, clé VAPID privée et jeton d’impression restent côté serveur, jamais dans une variable VITE_ ou les assets. La clé VAPID publique et le jeton CSRF doivent rester accessibles aux fonctions qui les utilisent. Les appels internes de créneaux, panier et administration restent nécessaires et protégés selon leur usage. Une URL d’API n’est pas un secret ; l’accès aux commandes et à l’administration repose sur l’authentification et les autorisations.
 
 ## Anti-spam
 

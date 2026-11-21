@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 
 beforeEach(function () {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:00:00', 'UTC'));
-    config(['services.twilio.enabled' => false]);
+    config(['services.phone_verification.enabled' => false]);
     $this->product = Product::query()->create(['name' => 'Nems', 'price' => 650, 'available' => true]);
     $this->slot = TimeSlot::query()->findOrFail(app(SlotService::class)->forDate('2026-09-18')[0]['id']);
     $this->cart = ['product:'.$this->product->id => 2];
@@ -74,7 +74,7 @@ test('an account order keeps its tracking and has no guest confirmation page', f
 });
 
 test('without online payment, a guest cannot order while SMS verification is on', function () {
-    config(['services.twilio.enabled' => true]);
+    config(['services.phone_verification.enabled' => true]);
     $this->withSession(['cart' => $this->cart])->get(route('cart'))->assertOk()->assertDontSee('name="first_name"', false)->assertSee('Me connecter');
     $this->post(route('orders.store'), ($this->order)())->assertSessionHasErrors('payment_method');
     expect(Order::query()->count())->toBe(0);
@@ -96,10 +96,10 @@ test('placing the same guest checkout twice keeps one order', function () {
 });
 
 test('the pickup change text message sends a guest no tracking link', function () {
-    config(['services.sms.enabled' => true, 'services.sms.from' => '+33700000000', 'services.twilio.account_sid' => 'AC123', 'services.twilio.auth_token' => 'secret']);
+    config(['services.sms.enabled' => true, 'services.brevo.api_key' => 'xkeysib-test', 'services.brevo.sms_sender' => 'Sithinem']);
     Http::fake();
     $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)());
     $order = Order::query()->with('slot')->firstOrFail();
     app(CustomerNotifier::class)->pickupChanged($order, $this->slot);
-    Http::assertSent(fn ($request) => str_contains($request['Body'], $order->number) && ! str_contains($request['Body'], 'Suivi'));
+    Http::assertSent(fn ($request) => str_contains($request['content'], $order->number) && ! str_contains($request['content'], 'Suivi'));
 });

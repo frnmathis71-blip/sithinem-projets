@@ -5,6 +5,7 @@ use App\Concerns\ProfileValidationRules;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 /* @end-chisel-email-verification */
 use App\Mail\EmailAddressChanged;
+use App\Services\TransactionalMail;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
@@ -60,7 +61,9 @@ new #[Title('Profile settings')] class extends Component {
 
         if ($user->email !== $previous) {
             try {
-                Mail::to($previous)->send(new EmailAddressChanged(trim(($user->first_name ?? '').' '.$user->name), $user->email));
+                $name = $user->displayName();
+                app(TransactionalMail::class)->send('email_changed', $previous, $name, ['name' => $name, 'new_email' => $user->email],
+                    fn () => Mail::to($previous)->send(new EmailAddressChanged($name, $user->email)));
             } catch (\Throwable $exception) {
                 report($exception);
             }

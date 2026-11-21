@@ -2,18 +2,21 @@
 
 namespace App\Services;
 
-use Illuminate\Http\Client\ConnectionException;
+use App\Contracts\SmsSender;
+use App\Exceptions\MessagingException;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
+/** Phone numbers are verified with one-time codes generated, stored (hashed) and checked here; the provider only delivers the SMS. */
 class PhoneVerificationService
 {
+    public function __construct(private readonly SmsSender $sms) {}
+
     public function simulated(): bool
     {
-        return app()->environment('local') && config('services.twilio.simulate') === true;
+        return app()->environment('local') && config('services.phone_verification.simulate') === true;
     }
 
     public function previewCode(?string $phone): ?string
@@ -28,7 +31,7 @@ class PhoneVerificationService
 
     private function assertSimulationEnvironment(): void
     {
-        if (config('services.twilio.simulate') && ! app()->environment('local')) {
+        if (config('services.phone_verification.simulate') && ! app()->environment('local')) {
             throw ValidationException::withMessages(['phone' => 'La configuration du service SMS est invalide. Contactez le restaurant.']);
         }
     }
@@ -79,63 +82,86 @@ class PhoneVerificationService
         }
     }
 
+    /** Codes expire after this many minutes, and allow this many wrong attempts. */
+    public const CODE_TTL_MINUTES = 10;
+
+    public const MAX_ATTEMPTS = 5;
+
+    /**
+     * Sends a new one-time code: 6 digits, stored hashed only, replacing any previous code for this number.
+     */
     public function send(string $phone): void
     {
         $this->assertTextable($phone);
         $this->assertSimulationEnvironment();
-        if ($this->simulated()) {
-            $code = (string) random_int(100000, 999999);
-            Cache::put('local-phone-code-'.hash('sha256', $phone), hash('sha256', $code), now()->addMinutes(10));
-            Cache::put('local-phone-preview-'.hash('sha256', $phone), $code, now()->addMinutes(10));
+        $simulated = $this->simulated();
+        if (! $simulated && ! $this->sms->smsConfigured()) {
+            throw ValidationException::withMessages(['phone' => 'La vérification SMS est momentanément indisponible. Contactez le restaurant.']);
+        }
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $expires = now()->addMinutes(self::CODE_TTL_MINUTES);
+        Cache::put($this->key('code', $phone), $this->digest($phone, $code), $expires);
+        Cache::put($this->key('attempts', $phone), 0, $expires);
+        if ($simulated) {
+            Cache::put('local-phone-preview-'.hash('sha256', $phone), $code, $expires);
             Log::channel('single')->info('Simulation SMS locale', ['phone' => $phone, 'code' => $code]);
 
             return;
         }
-        if ($this->request('Verifications', ['To' => $phone, 'Channel' => 'sms', 'Locale' => 'fr']) !== 'pending') {
-            throw ValidationException::withMessages(['phone' => 'Le SMS n’a pas pu être envoyé. Réessayez plus tard.']);
+        try {
+            $this->sms->sendSms($phone, 'Sithinem : votre code de vérification est '.$code.'. Il expire dans '.self::CODE_TTL_MINUTES.' minutes. Ne le communiquez à personne.', 'phone-verification');
+        } catch (MessagingException $exception) {
+            $this->forget($phone);
+            report($exception);
+
+            throw ValidationException::withMessages(['phone' => 'Le SMS n’a pas pu être envoyé. Vérifiez le numéro ou réessayez plus tard.']);
         }
     }
 
+    /** True only once for the right code: a used, expired or exhausted code is gone. */
     public function check(string $phone, string $code): bool
     {
         $this->assertSimulationEnvironment();
-        if ($this->simulated()) {
-            $key = 'local-phone-code-'.hash('sha256', $phone);
-            $expected = Cache::get($key);
-            if (! is_string($expected) || ! hash_equals($expected, hash('sha256', $code))) {
+
+        return (bool) Cache::lock($this->key('lock', $phone), 10)->block(5, function () use ($phone, $code) {
+            $expected = Cache::get($this->key('code', $phone));
+            if (! is_string($expected)) {
                 return false;
             }
-            Cache::forget($key);
-            Cache::forget('local-phone-preview-'.hash('sha256', $phone));
+            $attempts = (int) Cache::increment($this->key('attempts', $phone));
+            if ($attempts > self::MAX_ATTEMPTS) {
+                $this->forget($phone);
+
+                return false;
+            }
+            if (! hash_equals($expected, $this->digest($phone, $code))) {
+                if ($attempts >= self::MAX_ATTEMPTS) {
+                    $this->forget($phone);
+                }
+
+                return false;
+            }
+            $this->forget($phone);
 
             return true;
-        }
-
-        return $this->request('VerificationCheck', ['To' => $phone, 'Code' => $code]) === 'approved';
+        });
     }
 
-    /** @param array<string, string> $data */
-    private function request(string $endpoint, array $data): string
+    private function forget(string $phone): void
     {
-        $sid = config('services.twilio.account_sid');
-        $token = config('services.twilio.auth_token');
-        $service = config('services.twilio.verify_service_sid');
-        if (! $sid || ! $token || ! $service) {
-            throw ValidationException::withMessages(['phone' => 'La vérification SMS est momentanément indisponible. Contactez le restaurant.']);
-        }
-        try {
-            $response = Http::asForm()->withBasicAuth($sid, $token)->connectTimeout(5)->timeout(15)
-                ->post('https://verify.twilio.com/v2/Services/'.$service.'/'.$endpoint, $data);
-        } catch (ConnectionException) {
-            throw ValidationException::withMessages(['phone' => 'Le service SMS ne répond pas. Réessayez plus tard.']);
-        }
-        if ($endpoint === 'VerificationCheck' && in_array($response->status(), [400, 404, 429], true)) {
-            return 'invalid';
-        }
-        if (! $response->successful()) {
-            throw ValidationException::withMessages(['phone' => 'Le service SMS est indisponible ou le numéro ne peut pas recevoir de SMS. Réessayez plus tard.']);
-        }
+        Cache::forget($this->key('code', $phone));
+        Cache::forget($this->key('attempts', $phone));
+        Cache::forget('local-phone-preview-'.hash('sha256', $phone));
+    }
 
-        return (string) $response->json('status', 'invalid');
+    private function key(string $kind, string $phone): string
+    {
+        return 'phone-otp-'.$kind.'-'.hash('sha256', $phone);
+    }
+
+    /** Keyed hash: a leaked cache table does not reveal the codes, even by trying the million combinations. */
+    private function digest(string $phone, string $code): string
+    {
+        return hash_hmac('sha256', $phone.'|'.$code, (string) config('app.key'));
     }
 }

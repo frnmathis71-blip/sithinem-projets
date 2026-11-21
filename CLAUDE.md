@@ -8,7 +8,7 @@ L’utilisateur et l’interface sont **en français** ; le code, les noms et le
 - **Laravel 13**, PHP **8.4 obligatoire** (le `composer.lock` refuse 8.3), Livewire 4, Flux, Blade, Tailwind 4, Vite (via `vite-plus` 1.7, commande `vp` ; `vite` y est un alias de `@voidzero-dev/vite-plus-core`, posé par `vp migrate` dans `package.json`, à garder).
 - Auth : **Laravel Fortify** (inscription, connexion, mot de passe oublié, 2FA TOTP, passkeys, confirmation de mot de passe).
 - Base : SQLite en développement/tests, **PostgreSQL en production**. Sessions, cache et file d’attente en base (`database`).
-- Web Push (`minishlink/web-push`), Twilio Verify (SMS, désactivé par défaut). **Paiement en ligne : SumUp** (page de paiement hébergée, `SumUpService` + `PaymentService`, voir `docs/paiement-sumup.md`). Identifiants dans `.env` (`SUMUP_API_KEY`, `SUMUP_MERCHANT_CODE`, `SUMUP_TEST_*`), réglages dans l’onglet admin « Encaissement » (`/admin/paiements`, table `payment_settings`, désactivé par défaut). `stripe_session_id` ne sert plus (anciennes commandes Stripe).
+- Web Push (`minishlink/web-push`). **E-mails et SMS : Brevo** (API v3, seule classe concernée : `BrevoService`, derrière `App\Contracts\EmailSender`/`SmsSender` ; templates `BREVO_TEMPLATE_*`, repli sur les e-mails Laravel sans template ; `MAIL_MAILER=brevo` facultatif ; voir `docs/brevo.md`). Le code de vérification SMS (6 chiffres, haché, 10 min, 5 essais, usage unique) est géré par `PhoneVerificationService` (désactivé par défaut). **Paiement en ligne : SumUp** (page de paiement hébergée, `SumUpService` + `PaymentService`, voir `docs/paiement-sumup.md`). Identifiants dans `.env` (`SUMUP_API_KEY`, `SUMUP_MERCHANT_CODE`, `SUMUP_TEST_*`), réglages dans l’onglet admin « Encaissement » (`/admin/paiements`, table `payment_settings`, désactivé par défaut). `stripe_session_id` ne sert plus (anciennes commandes Stripe).
 - L’ancienne application Windows (Electron, `desktop/`, `/api/desktop/*`) a été **supprimée** (table `desktop_tokens` supprimée par migration). Seul reste l’agent d’impression PowerShell (`scripts/Start-OrderPrinter.ps1`, voir `docs/impression-commandes.md`).
 
 ## Commandes utiles
@@ -83,7 +83,7 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 - Textes visibles en français soigné (apostrophes typographiques ’, espaces avant « : »), messages d’erreur explicites pour le client.
 - Tests Pest dans `tests/Feature` (base SQLite en mémoire, `RefreshDatabase`). Ajouter un test pour chaque correction de bug.
 - Pint + PHPStan (larastan) doivent rester verts.
-- Ne pas versionner `.env`, clés VAPID, secrets Twilio, jeton d’impression.
+- Ne pas versionner `.env`, clés VAPID, clé d’API Brevo, jeton d’impression.
 - Fichier de reprise de session historique : `CONTEXTE-CLAUDE.md` (environnement Windows/Herd de l’utilisateur). Documentation détaillée dans `docs/`.
 
 ## Environnement cloud (sessions Claude)

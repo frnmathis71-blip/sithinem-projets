@@ -29,7 +29,7 @@ class PaymentSettingsController extends Controller
             'settings' => PaymentSetting::current(),
             'credentials' => ['test' => $this->sumup->configured('test'), 'live' => $this->sumup->configured('live')],
             'webhookUrl' => route('payments.sumup.webhook'),
-            'verificationAvailable' => (bool) config('services.twilio.enabled'),
+            'verificationAvailable' => (bool) config('services.phone_verification.enabled'),
             'changes' => DB::table('payment_setting_changes')->leftJoin('users', 'users.id', '=', 'payment_setting_changes.user_id')
                 ->orderByDesc('payment_setting_changes.id')->limit(30)
                 ->get(['payment_setting_changes.*', 'users.first_name', 'users.name', 'users.email']),

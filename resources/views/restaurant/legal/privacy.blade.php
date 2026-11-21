@@ -15,11 +15,10 @@
 @if(app(\App\Services\PaymentService::class)->onlineAvailable())
 <p>SumUp (SumUp Payments Limited, Irlande) traite les paiements par carte en ligne, les remboursements et les informations nécessaires à la lutte contre la fraude.</p>
 @endif
-@if(config('services.twilio.enabled') || config('services.sms.enabled'))
-<p>Twilio (Twilio Inc., États-Unis) traite votre numéro de téléphone pour {{ config('services.twilio.enabled') ? 'la vérification par SMS' : '' }}{{ config('services.twilio.enabled') && config('services.sms.enabled') ? ' et ' : '' }}{{ config('services.sms.enabled') ? 'vous prévenir par SMS d’un changement d’heure de retrait' : '' }}.</p>
-@endif
-@if(config('services.twilio.enabled') || config('services.sms.enabled'))
-<p>Ces prestataires peuvent transférer des données vers les États-Unis. Ces transferts reposent sur le cadre de protection des données UE–États-Unis (Data Privacy Framework) auquel ils adhèrent, ou à défaut sur les clauses contractuelles types de la Commission européenne.</p>
+@php($brevoSms = config('services.phone_verification.enabled') || config('services.sms.enabled'))
+@php($brevoMail = config('mail.default') === 'brevo' || collect(config('services.brevo.templates'))->filter()->isNotEmpty())
+@if($brevoSms || $brevoMail)
+<p>Brevo (Sendinblue SAS, France) envoie {{ $brevoMail ? 'les e-mails liés à votre compte et à vos commandes' : '' }}{{ $brevoMail && $brevoSms ? ' et ' : '' }}{{ $brevoSms ? 'les SMS' : '' }}@if($brevoSms) : votre numéro de téléphone lui est transmis pour {{ config('services.phone_verification.enabled') ? 'la vérification par SMS' : '' }}{{ config('services.phone_verification.enabled') && config('services.sms.enabled') ? ' et ' : '' }}{{ config('services.sms.enabled') ? 'vous prévenir par SMS d’un changement d’heure de retrait' : '' }}@endif. Les données sont hébergées dans l’Union européenne.</p>
 @endif
 <h2>Conservation</h2>
 <p>Le nom, le téléphone et le message des commandes sont anonymisés automatiquement {{ config('site.retention_orders_months') }} mois après la commande ; les montants et articles restent conservés pour les obligations comptables. Un compte client sans connexion ni commande pendant {{ config('site.retention_accounts_months') }} mois est supprimé automatiquement. Lorsque vous supprimez votre compte, vos données de compte et les coordonnées figurant sur vos commandes sont effacées immédiatement.</p>

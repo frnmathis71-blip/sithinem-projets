@@ -21,7 +21,7 @@ use PragmaRX\Google2FA\Google2FA;
 
 beforeEach(function () {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:00:00', 'UTC'));
-    config(['services.twilio.enabled' => false]);
+    config(['services.phone_verification.enabled' => false]);
     $this->product = Product::query()->create(['name' => 'Nems', 'price' => 1000, 'available' => true]);
     $this->slot = TimeSlot::query()->findOrFail(app(SlotService::class)->forDate('2026-09-18')[0]['id']);
     $this->guest = fn (array $data = []) => ['slot_id' => $this->slot->id, 'first_name' => 'Marie', 'last_name' => 'Dupont', 'phone' => '06 12 34 56 78', 'idempotency_key' => (string) Str::uuid(), ...$data];
@@ -63,7 +63,7 @@ test('changing only the name does not ask for the password', function () {
 });
 
 test('verification codes are only sent to French numbers', function () {
-    config(['services.twilio.enabled' => true, 'services.twilio.simulate' => false, 'services.twilio.account_sid' => 'ACtest', 'services.twilio.auth_token' => 'secret', 'services.twilio.verify_service_sid' => 'VAtest']);
+    config(['services.phone_verification.enabled' => true, 'services.phone_verification.simulate' => false, 'services.brevo.api_key' => 'xkeysib-test', 'services.brevo.sms_sender' => 'Sithinem']);
     Http::fake(['*' => Http::response(['status' => 'pending'])]);
     $user = User::factory()->create();
 

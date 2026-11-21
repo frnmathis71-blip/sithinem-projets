@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Contracts\EmailSender;
+use App\Contracts\SmsSender;
+use App\Mail\Transport\ApiMailTransport;
 use App\Models\User;
+use App\Services\BrevoService;
 use App\Services\PromotionService;
 use App\Support\CategoryCodes;
 use Carbon\CarbonImmutable;
@@ -14,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\NotPwnedVerifier;
@@ -28,6 +33,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(CategoryCodes::class);
         $this->app->scoped(PromotionService::class);
+        // E-mail and SMS provider: changing it only means binding another implementation here.
+        $this->app->singleton(BrevoService::class);
+        $this->app->bind(EmailSender::class, BrevoService::class);
+        $this->app->bind(SmsSender::class, BrevoService::class);
         // The production password rule asks api.pwnedpasswords.com whether a password leaked. Laravel waits
         // up to 30 s: on a host with slow or filtered outgoing traffic, sign-up then outlasted the web
         // server's limit (503) while PHP still created the account. The check is skipped on failure anyway.
@@ -42,6 +51,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        Mail::extend('brevo', fn () => new ApiMailTransport($this->app->make(EmailSender::class)));
         // Inactive accounts are erased after the retention period, counted from the last sign-in.
         Event::listen(Login::class, function (Login $event) {
             if ($event->user instanceof User) {

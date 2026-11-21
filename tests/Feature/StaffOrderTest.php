@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:00:00', 'UTC'));
-    config(['services.twilio.enabled' => true]);
+    config(['services.phone_verification.enabled' => true]);
     $this->admin = User::factory()->create(['role' => 'admin', 'phone' => '+33699999999', 'phone_verified_at' => null]);
     $this->product = Product::create(['name' => 'Curry de poulet', 'price' => 1200]);
     $this->cart = ['product:'.$this->product->id => 2];

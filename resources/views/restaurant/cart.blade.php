@@ -42,7 +42,7 @@
 @forelse(collect($slots)->where('selectable', true) as $slot)<label class="slot-option" data-slot="{{ $slot['id'] }}"><input type="radio" name="slot_id" value="{{ $slot['id'] }}" @checked((string) old('slot_id') === (string) $slot['id']) required><strong>{{ $slot['start'] }}</strong><span data-slot-label>{{ $slot['reason'] ?? 'Disponible' }}</span></label>@empty<p class="notice" data-slot-empty>{{ $slots ? 'Plus aucun créneau disponible à cette date. Choisissez un autre jour.' : 'Le restaurant est fermé à cette date. Choisissez un autre jour.' }}</p>@endforelse
 </fieldset><p class="muted" data-slot-update aria-live="polite">La disponibilité est vérifiée à la validation.</p>
 @php($customer = auth()->user())
-@php($smsCheck = (bool) config('services.twilio.enabled'))
+@php($smsCheck = (bool) config('services.phone_verification.enabled'))
 {{-- How the customer may pay comes from PaymentService::allowedPaymentMethods: card for anyone, on site with a verified phone. --}}
 @php($methods = $staffOrder ? [] : $paymentMethods)
 @php($canPay = $staffOrder || collect($methods)->contains('allowed', true))
