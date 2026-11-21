@@ -116,3 +116,9 @@ test('an account whose password was hashed outside Laravel can still sign in, or
         $this->assertGuest();
     }
 });
+
+test('a signed-in session lasts a full day of inactivity by default', function () {
+    // Staff were signed out after 2 hours idle; a session must now survive a whole day.
+    expect(config('session.lifetime'))->toBeGreaterThanOrEqual(1440)
+        ->and(config('session.expire_on_close'))->toBeFalse();
+});
