@@ -856,3 +856,37 @@ document.querySelectorAll('[data-copy-hours]').forEach(button => button.addEvent
     button.textContent = 'Copié ✓ · pensez à enregistrer';
     setTimeout(() => { button.textContent = 'Copier sur les autres jours'; }, 2500);
 }));
+
+// Service board: "Prochain retrait" counts down every 20 seconds (the board itself is re-rendered by the feed).
+const updateCountdowns = () => document.querySelectorAll('[data-next-pickup]').forEach(block => {
+    const minutes = Math.round((new Date(block.dataset.nextPickup) - Date.now()) / 60000);
+    const label = block.querySelector('[data-countdown]');
+    label.textContent = minutes > 0 ? 'dans ' + minutes + ' min' : minutes === 0 ? 'maintenant' : 'depuis ' + -minutes + ' min';
+    block.classList.toggle('is-soon', minutes <= 10 && minutes >= 0);
+    block.classList.toggle('is-late', minutes < 0);
+});
+if (document.querySelector('[data-board-orders]')) {
+    updateCountdowns();
+    setInterval(updateCountdowns, 20000);
+    new MutationObserver(updateCountdowns).observe(document.querySelector('[data-board-orders]'), { childList: true });
+}
+
+// Kitchen screen: high contrast, large type, nothing but the orders. Remembered on this device.
+const kitchenButton = document.querySelector('[data-kitchen-screen]');
+if (kitchenButton) {
+    const set = on => {
+        document.documentElement.classList.toggle('kitchen-screen', on);
+        kitchenButton.setAttribute('aria-pressed', String(on));
+        kitchenButton.textContent = on ? 'Quitter l’écran cuisine' : 'Écran cuisine';
+        try { localStorage.setItem('sithinem-kitchen-screen', on ? '1' : '0'); } catch { /* not remembered */ }
+    };
+    let saved = false;
+    try { saved = localStorage.getItem('sithinem-kitchen-screen') === '1'; } catch { /* default off */ }
+    set(saved);
+    kitchenButton.addEventListener('click', () => {
+        const on = !document.documentElement.classList.contains('kitchen-screen');
+        set(on);
+        if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+        else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    });
+}

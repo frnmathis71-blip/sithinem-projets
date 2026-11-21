@@ -42,7 +42,7 @@ class AdminController extends Controller
     {
         $board = $this->boardQuery($request);
         $orders = $board['query']->get();
-        $html = view('restaurant.admin.order-cards', ['orders' => $orders, 'scope' => $board['scope']])->render();
+        $html = view('restaurant.admin.order-cards', ['orders' => $orders, 'scope' => $board['scope'], 'date' => $board['date']])->render();
         $day = CarbonImmutable::parse($board['date']);
         $day->locale('fr');
 

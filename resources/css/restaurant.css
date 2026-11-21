@@ -1331,3 +1331,38 @@ html.cart-drawer-open { overflow:hidden; }
 .restaurant .toast::before { content:'✓'; display:grid; place-items:center; flex:none; width:24px; height:24px; border-radius:50%; background:#4f8a5b; color:#fff; font-size:.75rem; font-weight:700; }
 .restaurant .toast button { flex:none; margin-left:auto; padding:0 4px; border:0; background:none; color:var(--muted); font-size:1.2rem; line-height:1; cursor:pointer; }
 .restaurant .toast.is-leaving { opacity:0; transform:translateY(8px); transition:opacity .25s ease-out, transform .25s ease-out; }
+
+/* Service board: the next pickup in large, above the order cards. */
+.restaurant .next-pickup { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:14px 28px; padding:18px 22px; border-radius:18px; background:var(--ink); color:#eef2ea; box-shadow:var(--shadow-md); }
+.restaurant .next-pickup-time { display:flex; flex-direction:column; line-height:1.1; }
+.restaurant .next-pickup-time span { color:#b9c7bb; font-size:.72rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
+.restaurant .next-pickup-time strong { color:#fff; font-size:2.6rem; letter-spacing:-.05em; font-variant-numeric:tabular-nums; }
+.restaurant .next-pickup-time em { color:#d8e4d3; font-style:normal; font-weight:600; }
+.restaurant .next-pickup.is-soon .next-pickup-time em { color:#f5c26b; }
+.restaurant .next-pickup.is-late .next-pickup-time em { color:#ffb199; }
+.restaurant .next-pickup-orders { display:flex; flex:1; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
+.restaurant .next-pickup-orders a { display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:12px; background:#ffffff14; color:#fff; text-decoration:none; font-size:.9rem; }
+.restaurant .next-pickup-orders a:hover { background:#ffffff26; color:#fff; }
+.restaurant .next-pickup-orders strong { font-size:1.05rem; }
+
+/* ==========================================================================
+   Kitchen screen (service board): dark, high contrast, large type, orders only.
+   ========================================================================== */
+html.kitchen-screen body.restaurant { --ink:#f4f7f1; --muted:#b9c7bb; --surface:#1b2922; --paper:#0f1813; --line:#33473c; --soft:#24362c; background:var(--paper); color:var(--ink); }
+html.kitchen-screen body.restaurant.admin-body { display:block; }
+html.kitchen-screen .restaurant :is(.admin-header, .board-side, .admin-footer, .admin-toolbar, .cookie-banner, .live-strip .sound-control) { display:none!important; }
+html.kitchen-screen .restaurant .admin-shell { max-width:none; padding:14px 18px 30px; }
+html.kitchen-screen .restaurant .admin-page-head { margin-bottom:12px; }
+html.kitchen-screen .restaurant .admin-page-head h1 { font-size:1.6rem; }
+html.kitchen-screen .restaurant .board-layout { display:block; }
+html.kitchen-screen .restaurant .rush-board { grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:14px; }
+html.kitchen-screen .restaurant .rush-order { border-color:var(--line); background:var(--surface); box-shadow:none; font-size:1.12rem; }
+html.kitchen-screen .restaurant .rush-order h2 { font-size:1.5rem; }
+html.kitchen-screen .restaurant .rush-order .pickup-clock { font-size:2.4rem; }
+html.kitchen-screen .restaurant .rush-items { font-size:1.15rem; line-height:1.45; }
+html.kitchen-screen .restaurant .rush-items b { color:#f5c26b; }
+html.kitchen-screen .restaurant .next-pickup { background:#24362c; border:1px solid #3b5446; }
+html.kitchen-screen .restaurant .button { background:#f4f7f1; color:#0f1813; }
+html.kitchen-screen .restaurant .button.secondary { background:transparent; border-color:#56705f; color:#f4f7f1; }
+html.kitchen-screen .restaurant .notice { background:#24362c; border-color:#3b5446; color:var(--ink); }
+html.kitchen-screen .restaurant .kitchen-toggle { border-color:#f5c26b; color:#f5c26b; }

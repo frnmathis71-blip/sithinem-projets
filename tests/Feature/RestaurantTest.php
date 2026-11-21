@@ -599,3 +599,12 @@ test('one click closes or opens a single date, back to the usual hours without l
     $this->get(route('admin.calendar', ['month' => '2026-09']))->assertSee(route('admin.calendar.toggle', '2026-09-25'), false)->assertDontSee(route('admin.calendar.toggle', '2026-09-17'), false);
     $this->post('/admin/calendrier/2026-02-31/basculer')->assertNotFound();
 });
+
+test('the service board shows the next pickup in large with its orders', function () {
+    $order = restaurantPlace($this);
+    $this->actingAs($this->admin)->get(route('admin.orders'))->assertOk()
+        ->assertSee('data-next-pickup="2026-09-18T18:00:00+02:00"', false)->assertSee('Prochain retrait')->assertSee('dans 60 min')->assertSee($order->label())
+        ->assertSee('data-kitchen-screen', false);
+    $this->getJson(route('admin.feed'))->assertOk()->assertJsonPath('html', fn (string $html) => str_contains($html, 'Prochain retrait'));
+    $this->get(route('admin.orders', ['date' => '2026-09-19']))->assertDontSee('Prochain retrait');
+});
