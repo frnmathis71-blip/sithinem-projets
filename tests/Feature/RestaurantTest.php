@@ -546,3 +546,16 @@ test('a customer can put a past order back in the cart, at today’s prices, wit
 
     $this->actingAs(User::factory()->create())->post(route('orders.reorder', $order))->assertNotFound();
 });
+
+test('adding from the menu card answers with the side panel instead of a new page', function () {
+    $other = Product::query()->create(['name' => 'Bobun', 'price' => 900, 'available' => true]);
+    $this->withSession(['cart' => $this->cart]);
+    $response = $this->postJson(route('cart.update'), ['type' => 'product', 'id' => $other->id, 'quantity' => 1, 'mode' => 'add'])->assertOk();
+    expect($response->json('count'))->toBe(3)->and($response->json('added'))->toBe('Bobun')
+        ->and($response->json('html'))->toContain('Ajouté à votre panier')->toContain('Bobun')->toContain('22,00 €')->toContain('class="just-added"');
+    expect(session('cart'))->toBe([...$this->cart, 'product:'.$other->id => 1]);
+
+    $other->update(['available' => false]);
+    $this->postJson(route('cart.update'), ['type' => 'product', 'id' => $other->id, 'quantity' => 1, 'mode' => 'add'])->assertStatus(422)->assertJson(['message' => 'Cet article n’est plus disponible.']);
+    $this->get(route('menu'))->assertSee('data-cart-drawer', false);
+});

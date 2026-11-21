@@ -727,3 +727,62 @@ if (searchDialog) {
         }
     });
 }
+
+// Adding to the cart from the menu card: the page stays put and a side panel shows the cart.
+const cartDrawer = document.querySelector('[data-cart-drawer]');
+if (cartDrawer) {
+    const content = cartDrawer.querySelector('[data-cart-drawer-content]');
+    let lastFocus = null;
+    const close = () => {
+        cartDrawer.classList.remove('is-open');
+        setTimeout(() => { cartDrawer.hidden = true; }, 220);
+        document.documentElement.classList.remove('cart-drawer-open');
+        lastFocus?.focus?.();
+    };
+    const open = html => {
+        content.innerHTML = html;
+        cartDrawer.hidden = false;
+        requestAnimationFrame(() => cartDrawer.classList.add('is-open'));
+        document.documentElement.classList.add('cart-drawer-open');
+        content.focus();
+    };
+    const updateCounts = count => {
+        document.querySelectorAll('.cart-link').forEach(link => {
+            link.classList.toggle('has-items', count > 0);
+            link.setAttribute('aria-label', 'Mon panier, ' + count + ' article(s)');
+            const badge = link.querySelector('span');
+            if (badge) {
+                badge.textContent = count;
+                badge.animate?.([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+            }
+        });
+        const mobile = document.querySelector('.mobile-cart-count');
+        if (mobile) mobile.textContent = count;
+    };
+    cartDrawer.addEventListener('click', event => {
+        if (event.target === cartDrawer || event.target.closest('[data-cart-drawer-close]')) close();
+    });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !cartDrawer.hidden) close(); });
+    document.addEventListener('submit', async event => {
+        const form = event.target;
+        if (event.defaultPrevented || !(form instanceof HTMLFormElement) || form.closest('[data-cart-drawer]')) return;
+        if (form.elements.mode?.value !== 'add' || new URL(form.action, location.href).pathname !== new URL(cartDrawer.dataset.url, location.href).pathname) return;
+        event.preventDefault();
+        const button = event.submitter ?? form.querySelector('button');
+        lastFocus = button;
+        button?.setAttribute('aria-busy', 'true');
+        try {
+            const response = await fetch(form.action, { method: 'POST', body: new FormData(form, event.submitter), headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            const data = await response.json().catch(() => ({}));
+            if (data.redirect) { location.href = data.redirect; return; }
+            if (!response.ok || !data.html) { form.submit(); return; }
+            updateCounts(data.count);
+            open(data.html);
+        } catch {
+            form.submit();
+        } finally {
+            button?.removeAttribute('aria-busy');
+            delete form.dataset.chosen;
+        }
+    });
+}

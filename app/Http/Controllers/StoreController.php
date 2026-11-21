@@ -193,7 +193,7 @@ class StoreController extends Controller
         return view('restaurant.cart', ['lines' => $lines, 'discounts' => $discounts, 'hints' => $hints, 'total' => $total, 'date' => $date, 'slots' => $date ? $slots->forDate($date, $total) : [], 'settings' => $settings, 'bookingDates' => $bookingDates, 'weekdays' => $weekdays, 'paymentMethods' => $paymentMethods]);
     }
 
-    public function updateCart(Request $request, CatalogService $catalog): RedirectResponse
+    public function updateCart(Request $request, CatalogService $catalog): RedirectResponse|JsonResponse
     {
         if ($request->filled('key')) {
             $data = $request->validate(['key' => 'required|string|max:3000', 'quantity' => 'required|integer|min:0|max:50']);
@@ -213,10 +213,10 @@ class StoreController extends Controller
         $data = $request->validate(['type' => 'required|in:product,menu,offer', 'id' => 'required|integer|min:1', 'quantity' => 'required|integer|min:0|max:50', 'mode' => 'sometimes|in:add,set']);
         $item = $catalog->model($data['type'])::withTrashed()->whereKey($data['id'])->firstOrFail();
         if ($data['type'] === 'menu' && (int) $data['quantity'] > 0) {
-            return redirect()->route('menus.index');
+            return $request->wantsJson() ? response()->json(['redirect' => route('menus.index')]) : redirect()->route('menus.index');
         }
         if ((int) $data['quantity'] > 0 && ! $catalog->available($item)) {
-            return back()->withErrors(['cart' => 'Cet article n’est plus disponible.']);
+            return $request->wantsJson() ? response()->json(['message' => 'Cet article n’est plus disponible.'], 422) : back()->withErrors(['cart' => 'Cet article n’est plus disponible.']);
         }
         /** @var array<string, int> $cart */
         $cart = $request->session()->get('cart', []);
@@ -235,8 +235,46 @@ class StoreController extends Controller
         abort_if(count($cart) > 50, 422, 'Le panier contient trop de références.');
         $request->session()->put('cart', $cart);
         $request->session()->put('checkout_key', (string) Str::uuid());
+        if ($request->wantsJson()) {
+            // Added from the menu card: the page stays, a side panel shows the cart.
+            return response()->json(['count' => array_sum($cart), 'added' => $item instanceof Product ? $item->displayName() : $item->name,
+                'html' => view('restaurant.cart-drawer', ['summary' => $this->cartSummary($cart, $catalog), 'added' => $key])->render()]);
+        }
 
         return back()->with('success', 'Panier mis à jour.');
+    }
+
+    /**
+     * Short view of the cart for the side panel: names, quantities and prices before promotional offers.
+     *
+     * @param  array<string, int>  $cart
+     * @return array{lines: list<array{key: string, name: string, quantity: int, price: int}>, total: int}
+     */
+    private function cartSummary(array $cart, CatalogService $catalog): array
+    {
+        $lines = [];
+        $total = 0;
+        foreach ($cart as $key => $quantity) {
+            try {
+                if (str_starts_with($key, 'composed:')) {
+                    $quoted = app(DynamicMenuService::class)->quote($key, $quantity);
+                    [$name, $price] = [$quoted['name'], $quoted['unit_price']];
+                } else {
+                    [$type, $id] = explode(':', $key);
+                    $item = $catalog->model($type)::query()->find($id);
+                    if (! $item) {
+                        continue;
+                    }
+                    [$name, $price] = [$item instanceof Product ? $item->displayName() : $item->name, $item->price];
+                }
+            } catch (ValidationException) {
+                continue;
+            }
+            $lines[] = ['key' => $key, 'name' => $name, 'quantity' => $quantity, 'price' => $price];
+            $total += $price * $quantity;
+        }
+
+        return ['lines' => $lines, 'total' => $total];
     }
 
     public function slots(Request $request, SlotService $slots): JsonResponse

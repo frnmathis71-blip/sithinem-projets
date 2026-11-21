@@ -1246,3 +1246,35 @@ form:has([data-menu-category-select] option[value="new"]:checked) .menu-category
 .restaurant .empty-state .empty-art { display:block; width:150px; height:auto; margin:0 auto 14px; }
 .restaurant .empty-state > .button { margin-top:6px; }
 @media (max-width:600px) { .restaurant .empty-state .empty-art { width:120px; } }
+
+/* ==========================================================================
+   Cart side panel, opened after adding an article from the menu card.
+   ========================================================================== */
+.restaurant .cart-drawer { position:fixed; inset:0; z-index:80; display:flex; justify-content:flex-end; background:rgb(24 43 33 / 0%); transition:background-color .22s ease-out; }
+.restaurant .cart-drawer.is-open { background:rgb(24 43 33 / 40%); }
+.restaurant .cart-drawer[hidden] { display:none; }
+.restaurant .cart-drawer-panel { display:flex; flex-direction:column; width:min(420px, 100%); height:100%; padding:22px 22px max(18px, env(safe-area-inset-bottom)); background:var(--paper); box-shadow:-12px 0 40px #182b2133; overflow-y:auto; outline:none; transform:translateX(100%); transition:transform .28s var(--motion-ease); }
+.restaurant .cart-drawer.is-open .cart-drawer-panel { transform:none; }
+.restaurant .cart-drawer-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.restaurant .cart-drawer-added { display:flex; align-items:center; gap:10px; margin:0; font-size:1.05rem; font-weight:600; }
+.restaurant .cart-drawer-added span { display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:#4f8a5b; color:#fff; font-size:.9rem; }
+.restaurant .cart-drawer-close { display:grid; place-items:center; width:40px; height:40px; border:1px solid var(--line); border-radius:50%; background:var(--surface); color:var(--ink); font-size:1.4rem; line-height:1; cursor:pointer; }
+.restaurant .cart-drawer-lines { margin:0; padding:0; list-style:none; border-top:1px solid var(--line); }
+.restaurant .cart-drawer-lines li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:baseline; padding:12px 6px; border-bottom:1px solid var(--line); font-size:.9rem; }
+.restaurant .cart-drawer-lines li.just-added { background:#edf1e4; border-radius:10px; animation:card-rise .35s var(--motion-ease) both; }
+.restaurant .cart-drawer-qty { color:var(--muted); font-variant-numeric:tabular-nums; }
+.restaurant .cart-drawer-lines strong { font-variant-numeric:tabular-nums; }
+.restaurant .cart-drawer .menu-proposal { margin:16px 0 0; padding:16px; font-size:.85rem; }
+.restaurant .cart-drawer .menu-proposal h2 { font-size:1.05rem; }
+.restaurant .cart-drawer-foot { margin-top:auto; padding-top:18px; }
+.restaurant .cart-drawer-total { display:flex; justify-content:space-between; margin:0 0 4px; font-size:1.15rem; }
+.restaurant .cart-drawer-foot .button.full { margin-top:10px; min-height:48px; }
+.restaurant [aria-busy=true] { opacity:.65; cursor:progress; }
+html.cart-drawer-open { overflow:hidden; }
+@media (max-width:600px) {
+    /* Phones: a sheet rising from the bottom, as tall as its content. */
+    .restaurant .cart-drawer { align-items:flex-end; }
+    .restaurant .cart-drawer-panel { width:100%; height:auto; max-height:85vh; padding:18px 16px max(16px, env(safe-area-inset-bottom)); border-radius:22px 22px 0 0; transform:translateY(100%); }
+    .restaurant .cart-drawer-panel::before { content:''; align-self:center; width:42px; height:4px; margin:-6px 0 12px; border-radius:4px; background:#d5dbcb; }
+    .restaurant .cart-drawer-lines { max-height:30vh; overflow-y:auto; }
+}
