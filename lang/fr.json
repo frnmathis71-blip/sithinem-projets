@@ -42,5 +42,8 @@
     "Continue": "Continuer",
     "Sign in with a passkey": "Se connecter avec une clé d’accès",
     "Authenticating...": "Vérification…",
-    "Or continue with email": "Ou continuer avec votre e-mail"
+    "Or continue with email": "Ou continuer avec votre e-mail",
+    "Confirm with passkey": "Confirmer avec une clé d’accès",
+    "Or confirm with password": "Ou confirmez avec votre mot de passe",
+    "Confirming...": "Confirmation…"
 }

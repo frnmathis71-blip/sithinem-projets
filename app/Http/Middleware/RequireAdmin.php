@@ -14,10 +14,11 @@ class RequireAdmin
         $user = $request->user();
         abort_unless($user?->role === 'admin', 403);
         // A stolen password alone must not open the back-office: two-factor authentication is required first.
-        if (config('site.admin_two_factor') && ! $user->hasEnabledTwoFactorAuthentication()) {
+        // Its own setup page (admin.security*) stays open, of course.
+        if (config('site.admin_two_factor') && ! $user->hasEnabledTwoFactorAuthentication() && ! $request->routeIs('admin.security*')) {
             abort_if($request->expectsJson(), 403, 'Activez la double authentification pour accéder à l’administration.');
 
-            return redirect()->to(route('security.edit').'#double-authentification');
+            return redirect()->route('admin.security');
         }
 
         return $next($request);

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PragmaRX\Google2FA\Google2FA;
 
 // Regression tests for the security audit of November 2026.
 
@@ -133,25 +134,66 @@ test('the back-office requires a confirmed two-factor authentication', function 
     config(['site.admin_two_factor' => true]);
     $admin = adminWithTwoFactor(false);
 
-    $this->actingAs($admin)->get('/admin')->assertRedirect(route('security.edit').'#double-authentification');
-    $this->actingAs($admin)->get('/admin/paiements')->assertRedirect(route('security.edit').'#double-authentification');
+    $this->actingAs($admin)->get('/admin')->assertRedirect(route('admin.security'));
+    $this->actingAs($admin)->get('/admin/paiements')->assertRedirect(route('admin.security'));
     $this->actingAs($admin)->getJson(route('admin.feed'))->assertForbidden();
 
     // Set up but not confirmed yet: still closed.
     $admin->forceFill(['two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP')])->save();
-    $this->actingAs($admin)->get('/admin')->assertRedirect();
+    $this->actingAs($admin)->get('/admin')->assertRedirect(route('admin.security'));
 
     $this->actingAs(adminWithTwoFactor(true))->get('/admin')->assertOk();
-    // Customers are still simply refused.
+    // Customers are still simply refused, the security page included.
     $this->actingAs(User::factory()->create())->get('/admin')->assertForbidden();
+    $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => time()])->get(route('admin.security'))->assertForbidden();
 });
 
-test('an administrator without two-factor authentication is told why on the security page', function () {
+test('an administrator enables two-factor authentication from the back-office', function () {
     config(['site.admin_two_factor' => true]);
-    $this->actingAs(adminWithTwoFactor(false))->withSession(['auth.password_confirmed_at' => time()])
-        ->get(route('security.edit'))->assertOk()->assertSee('Double authentification obligatoire pour l’administration');
-    $this->actingAs(adminWithTwoFactor(true))->withSession(['auth.password_confirmed_at' => time()])
-        ->get(route('security.edit'))->assertOk()->assertDontSee('Double authentification obligatoire pour l’administration');
+    $admin = adminWithTwoFactor(false);
+    $this->actingAs($admin);
+
+    // The page asks for the password first, like Fortify's own routes.
+    $this->get(route('admin.security'))->assertRedirect(route('password.confirm'));
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+
+    $this->get(route('admin.security'))->assertOk()->assertSee('Obligatoire pour accéder à l’administration')->assertSee('Commencer l’activation');
+    $this->post(route('admin.security.enable'))->assertRedirect(route('admin.security'));
+    $secret = decrypt($admin->fresh()->two_factor_secret);
+    $this->get(route('admin.security'))->assertOk()->assertSee('<svg', false)->assertSee(trim(chunk_split($secret, 4, ' ')));
+
+    $this->post(route('admin.security.confirm'), ['code' => '000000'])->assertSessionHasErrors('code');
+    expect($admin->fresh()->hasEnabledTwoFactorAuthentication())->toBeFalse();
+
+    $code = app(Google2FA::class)->getCurrentOtp($secret);
+    $this->post(route('admin.security.confirm'), ['code' => $code])->assertRedirect(route('admin.security'));
+    expect($admin->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
+    // The recovery codes are shown once, right after the activation.
+    $codes = $admin->fresh()->recoveryCodes();
+    $this->get(route('admin.security'))->assertOk()->assertSee($codes[0])->assertSee('Double authentification active');
+    $this->get(route('admin.security'))->assertOk()->assertDontSee($codes[0]);
+    $this->get('/admin')->assertOk();
+
+    $this->post(route('admin.security.codes'))->assertRedirect(route('admin.security'));
+    $fresh = $admin->fresh()->recoveryCodes();
+    expect($fresh)->not->toBe($codes);
+    $this->get(route('admin.security'))->assertSee($fresh[0]);
+
+    $this->delete(route('admin.security.disable'))->assertRedirect(route('admin.security'));
+    expect($admin->fresh()->two_factor_secret)->toBeNull();
+    $this->get('/admin')->assertRedirect(route('admin.security'));
+});
+
+test('the account security page sends administrators to the back-office for two-factor authentication', function () {
+    $admin = adminWithTwoFactor(true);
+    $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('security.edit'))->assertOk()->assertSee('Gérer la double authentification')->assertSee(route('admin.security'));
+    Livewire::actingAs($admin)->test('pages::settings.security')->call('disable')->assertForbidden();
+    expect($admin->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
+
+    // Customers keep managing it on that page.
+    $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('security.edit'))->assertOk()->assertDontSee('Gérer la double authentification');
 });
 
 test('granting the admin role reminds that two-factor authentication is required', function () {

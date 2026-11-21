@@ -30,6 +30,7 @@ $adminLinks = [
     ['route' => 'admin.calendar', 'label' => 'Calendrier', 'active' => ['admin.calendar'], 'icon' => 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'],
     ['route' => 'admin.statistics', 'label' => 'Statistiques', 'active' => ['admin.statistics'], 'icon' => 'M5 20V11M10 20V5M15 20v-8M20 20v-4'],
     ['route' => 'admin.payments', 'label' => 'Encaissement', 'active' => ['admin.payments*'], 'icon' => 'M3 6h18v12H3zM3 10h18M7 15h4'],
+    ['route' => 'admin.security', 'label' => 'Sécurité', 'active' => ['admin.security*'], 'icon' => 'M12 3l7 3v5c0 4.5-3 8.5-7 10c-4-1.5-7-5.5-7-10V6zM9 12l2 2l4-4'],
     ['route' => 'admin.contact', 'label' => 'Contact', 'active' => ['admin.contact*'], 'icon' => 'M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z'],
 ];
 @endphp
