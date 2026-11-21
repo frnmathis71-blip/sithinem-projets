@@ -3,11 +3,11 @@
 @php($paymentNote = implode(' · ', $payment['lines']).'.')
 @php($money = fn (int $cents) => number_format($cents / 100, 2, ',', ' ').' €')
 @php($editable = $admin && $order->isActive())
-<x-restaurant-layout :title="'Commande #'.$order->id" :admin="$admin">
+<x-restaurant-layout :title="'Commande '.$order->label()" :admin="$admin">
 @if($admin)
 <a class="back-link" href="{{ route('admin.orders', ['date' => $order->slot->date->format('Y-m-d')]) }}">← Commandes du {{ $order->slot->date->format('d/m/Y') }}</a>
 <div class="admin-page-head">
-    <div><p class="eyebrow">{{ $order->number }}</p><h1>Commande #{{ $order->id }}</h1>
+    <div><p class="eyebrow">{{ $order->number }}</p><h1>Commande {{ $order->label() }}</h1>
         <p class="order-pills"><span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span><span @class(['badge', 'paid' => $payment['settled'] && $order->paid_at])>{{ $payment['label'] }}</span><span class="badge">{{ ['phone' => 'Téléphone', 'counter' => 'Comptoir'][$order->source] ?? 'Site internet' }}</span></p></div>
 </div>
 @include('restaurant.customer-message')
@@ -48,7 +48,7 @@
                 <section class="order-reschedule"><h3>Heure de retrait</h3>
                 <p class="muted">Le client est prévenu par email{{ app(\App\Services\CustomerNotifier::class)->smsEnabled() ? ' et par SMS' : '' }} de la nouvelle heure.</p>
                 <form method="get" action="{{ route('admin.orders.show', $order) }}" class="inline-form"><label class="sr-only" for="reschedule-day">Jour</label><select id="reschedule-day" name="jour">@foreach($rescheduleDates as $day)<option value="{{ $day['date'] }}" @selected($day['date'] === $rescheduleDate)>{{ $day['label'] }}</option>@endforeach</select><button class="button secondary small">Afficher</button></form>
-                <form method="post" action="{{ route('admin.orders.reschedule', $order) }}" data-confirm="Déplacer le retrait de la commande #{{ $order->id }} ? Le client recevra la nouvelle heure.">@csrf @method('PATCH')
+                <form method="post" action="{{ route('admin.orders.reschedule', $order) }}" data-confirm="Déplacer le retrait de la commande {{ $order->label() }} ? Le client recevra la nouvelle heure.">@csrf @method('PATCH')
                     <fieldset class="slot-grid"><legend class="sr-only">Nouveau créneau</legend>
                         @forelse($rescheduleSlots as $slot)<label @class(['slot-option', 'current-slot' => $slot['id'] === $order->time_slot_id])><input type="radio" name="slot_id" value="{{ $slot['id'] }}" required @checked($slot['id'] === $order->time_slot_id)><strong>{{ $slot['start'] }}</strong><span>{{ $slot['id'] === $order->time_slot_id ? 'Heure actuelle' : 'Reste '.$money((int) $slot['remaining']) }}</span></label>@empty<p class="notice">Aucun créneau à venir ce jour-là.</p>@endforelse
                     </fieldset>
@@ -84,7 +84,7 @@
 @php($guest = $order->isGuest())
 <div data-live-region="order" @if($order->isFollowed() && !$guest) data-order-tracking="{{ route('orders.live') }}" data-signature="{{ \App\Models\Order::liveSignature((int) auth()->id()) }}" @endif>
 @include('restaurant.customer-message')
-<div class="section-heading"><div><p class="eyebrow">{{ $order->number }}</p><h1>{{ $guest && $order->isActive() ? 'Merci, votre commande #'.$order->id.' est enregistrée' : ($guest && $order->status === 'awaiting_payment' ? 'Commande #'.$order->id.' · paiement en attente' : 'Commande #'.$order->id) }}</h1></div>@unless($guest && $order->isActive())<span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span>@endunless</div>
+<div class="section-heading"><div><p class="eyebrow">{{ $order->number }}</p><h1>{{ $guest && $order->isActive() ? 'Merci, votre commande '.$order->label().' est enregistrée' : ($guest && $order->status === 'awaiting_payment' ? 'Commande '.$order->label().' · paiement en attente' : 'Commande '.$order->label()) }}</h1></div>@unless($guest && $order->isActive())<span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span>@endunless</div>
 @if($order->status === 'awaiting_payment' && !$order->paid_at)
 <div class="notice payment-pending" role="status"><p>Votre commande attend son paiement en ligne. Votre créneau reste réservé jusqu’à {{ app(\App\Services\PaymentService::class)->deadline($order)->timezone('Europe/Paris')->format('H:i') }} ; sans paiement, la commande sera annulée.</p><form method="post" action="{{ route('orders.pay', $order) }}">@csrf<button class="button">Payer maintenant · {{ $money($order->total) }}</button></form></div>
 @endif

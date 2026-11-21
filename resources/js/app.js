@@ -185,7 +185,7 @@ function createOrderMode(refresh) {
     document.addEventListener('visibilitychange', keepAwake);
 
     const fill = order => {
-        $('[data-order-alert-number]').textContent = `#${order.id}`;
+        $('[data-order-alert-number]').textContent = order.label ?? `#${order.id}`;
         $('[data-order-alert-customer]').textContent = order.customer_name ?? '';
         $('[data-order-alert-source]').textContent = order.source_label;
         $('[data-order-alert-time]').textContent = order.slot.start;

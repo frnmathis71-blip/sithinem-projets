@@ -46,7 +46,7 @@ test('agent requires its own secret and automatically claims each eligible order
     $this->actingAs($this->admin)->postJson('/api/printing/claim')->assertUnauthorized();
     $this->withToken(str_repeat('a', 64));
     $job = $this->postJson('/api/printing/claim')->assertOk()->json('job');
-    expect($job['text'])->toContain('COMMANDE #'.$order->id, '2 x Curry — Poulet', 'Sans oignons');
+    expect($job['text'])->toContain('COMMANDE '.$order->label(), '2 x Curry — Poulet', 'Sans oignons');
     $this->postJson('/api/printing/claim')->assertJsonPath('job', null);
     $this->postJson('/api/printing/jobs/'.$job['id'].'/acknowledge', ['token' => (string) Str::uuid(), 'success' => true])->assertOk();
     expect(DB::table('order_print_jobs')->value('status'))->toBe('printing');

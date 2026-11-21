@@ -13,7 +13,6 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class OrderService
@@ -80,7 +79,7 @@ class OrderService
             if ($expectedTotal !== null && $expectedTotal !== $quote['total']) {
                 throw ValidationException::withMessages(['cart' => 'Le tarif a changé. Consultez votre panier avant de confirmer à nouveau.']);
             }
-            $order = Order::query()->create(['number' => 'SN-'.strtoupper((string) Str::ulid()), 'user_id' => $user?->id, 'time_slot_id' => $slot->id, 'customer_name' => $customerName ?? trim($user?->first_name.' '.$user?->name), 'source' => $source, 'phone' => $phone, 'total' => $quote['total'], 'status' => $online ? 'awaiting_payment' : 'received', 'payment_method' => $paymentMethod, 'idempotency_key' => $key]);
+            $order = Order::query()->create([...$this->dailyNumber($slot), 'user_id' => $user?->id, 'time_slot_id' => $slot->id, 'customer_name' => $customerName ?? trim($user?->first_name.' '.$user?->name), 'source' => $source, 'phone' => $phone, 'total' => $quote['total'], 'status' => $online ? 'awaiting_payment' : 'received', 'payment_method' => $paymentMethod, 'idempotency_key' => $key]);
             $order->update(['customer_message' => $customerMessage === '' ? null : $customerMessage, 'phone_verified_at' => $user ? null : $guestPhoneVerifiedAt]);
             $order->items()->createMany($quote['lines']);
             if ($user && $source === 'online' && $user->phone !== $phone) {
@@ -94,6 +93,19 @@ class OrderService
 
             return $order;
         });
+    }
+
+    /**
+     * Next number of the slot's day, from 1 each day: "12-221126". Runs inside RestaurantLock, so two orders cannot share it.
+     *
+     * @return array{number: string, number_date: string, daily_number: int}
+     */
+    private function dailyNumber(TimeSlot $slot): array
+    {
+        $date = $slot->date->format('Y-m-d');
+        $next = (int) Order::query()->where('number_date', $date)->max('daily_number') + 1;
+
+        return ['number' => $next.'-'.$slot->date->format('dmy'), 'number_date' => $date, 'daily_number' => $next];
     }
 
     /**

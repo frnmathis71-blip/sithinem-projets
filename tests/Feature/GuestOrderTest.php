@@ -41,11 +41,11 @@ test('a guest can order with their name and phone and gets a confirmation withou
         ->and(DB::table('notification_outbox')->where('order_id', $order->id)->exists())->toBeTrue();
     $response->assertRedirect(route('orders.confirmation', $order));
     $this->get(route('orders.confirmation', $order))->assertOk()
-        ->assertSee('votre commande #'.$order->id.' est enregistrée')->assertSee('Marie Dupont')->assertSee('Nems')
+        ->assertSee('votre commande '.$order->label().' est enregistrée')->assertSee('Marie Dupont')->assertSee('Nems')
         ->assertSee('ne peut pas être suivie en ligne')
         ->assertDontSee('SUIVI EN DIRECT')->assertDontSee('data-order-tracking', false)->assertDontSee('Historique');
     // No banner on the home page either.
-    $this->get(route('home'))->assertOk()->assertDontSee('Commande #'.$order->id);
+    $this->get(route('home'))->assertOk()->assertDontSee('Commande '.$order->label());
 });
 
 test('first name, last name and phone are required to order without an account', function (string $field) {

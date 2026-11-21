@@ -72,7 +72,7 @@ class OrderPrintingService
                     'status' => 'printing', 'claim_token' => $token, 'claimed_at' => now(), 'updated_at' => now(),
                 ]);
 
-                return ['id' => (int) $job->id, 'token' => $token, 'title' => 'Sithinem #'.$order->id, 'text' => $this->text($order)];
+                return ['id' => (int) $job->id, 'token' => $token, 'title' => 'Sithinem '.$order->label(), 'text' => $this->text($order)];
             }
 
             return null;
@@ -96,7 +96,7 @@ class OrderPrintingService
 
     public function text(Order $order): string
     {
-        $lines = ['SITHINEM', 'COMMANDE #'.$order->id, $order->number,
+        $lines = ['SITHINEM', 'COMMANDE '.$order->label(), $order->number,
             $order->slot->date->format('d/m/Y').' - Retrait '.substr($order->slot->starts_at, 0, 5),
             $order->customer_name, Order::STATUSES[$order->status], str_repeat('-', 24)];
         // How the order is paid, or still has to be: read by the counter at pickup.

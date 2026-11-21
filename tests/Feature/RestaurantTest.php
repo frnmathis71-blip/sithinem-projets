@@ -488,3 +488,16 @@ test('the cart shows only bookable slots and says when none is left that day', f
         ->get(route('cart', ['date' => '2026-09-18']))->assertOk()->assertDontSee('class="slot-option', false)
         ->assertSee('Plus aucun créneau disponible à cette date. Choisissez un autre jour.');
 });
+
+test('orders are numbered from 1 each pickup day and keep their number when rescheduled', function () {
+    $first = restaurantPlace($this);
+    $second = restaurantPlace($this);
+    $tomorrow = app(SlotService::class)->forDate('2026-09-19')[0]['id'];
+    $nextDay = app(OrderService::class)->place($this->client, $tomorrow, '0612345678', (string) Str::uuid(), $this->cart);
+    expect($first->number)->toBe('1-180926')->and($second->number)->toBe('2-180926')->and($nextDay->number)->toBe('1-190926');
+
+    app(OrderService::class)->reschedule($first, $this->admin, $tomorrow);
+    expect($first->fresh()->number)->toBe('1-180926');
+    $later = app(OrderService::class)->place($this->client, $tomorrow, '0612345678', (string) Str::uuid(), $this->cart);
+    expect($later->number)->toBe('2-190926');
+});
