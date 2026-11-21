@@ -57,7 +57,8 @@ new #[Title('Security settings')] class extends Component {
         $this->canManageTwoFactor = Features::canManageTwoFactorAuthentication();
 
         if ($this->canManageTwoFactor) {
-            if (Fortify::confirmsTwoFactorAuthentication() && is_null(auth()->user()->two_factor_confirmed_at)) {
+            // An administrator's setup in progress belongs to the back-office page: left untouched here.
+            if (Fortify::confirmsTwoFactorAuthentication() && is_null(auth()->user()->two_factor_confirmed_at) && auth()->user()->role !== 'admin') {
                 $disableTwoFactorAuthentication(auth()->user());
             }
 
@@ -178,6 +179,8 @@ new #[Title('Security settings')] class extends Component {
      */
     public function disable(DisableTwoFactorAuthentication $disableTwoFactorAuthentication): void
     {
+        // Administrators manage it in the back-office (admin.security).
+        abort_if(auth()->user()->role === 'admin', 403);
         $disableTwoFactorAuthentication(auth()->user());
 
         $this->twoFactorEnabled = false;
@@ -227,15 +230,17 @@ new #[Title('Security settings')] class extends Component {
         </form>
 
         {{-- @chisel-2fa --}}
-        @if ($canManageTwoFactor)
-            <section class="mt-12" id="double-authentification">
+        @if ($canManageTwoFactor && auth()->user()->role === 'admin')
+            {{-- Administrators manage their two-factor authentication in the back-office. --}}
+            <section class="mt-12">
+                <flux:heading>{{ __('Two-factor authentication') }}</flux:heading>
+                <flux:text class="mt-2">{{ $twoFactorEnabled ? 'Active.' : 'Pas encore activée.' }} Elle se gère depuis l’administration.</flux:text>
+                <flux:button class="mt-4" variant="primary" :href="route('admin.security')">Gérer la double authentification</flux:button>
+            </section>
+        @elseif ($canManageTwoFactor)
+            <section class="mt-12">
                 <flux:heading>{{ __('Two-factor authentication') }}</flux:heading>
                 <flux:subheading>{{ __('Manage your two-factor authentication settings') }}</flux:subheading>
-
-                @if (auth()->user()->role === 'admin' && config('site.admin_two_factor') && ! $twoFactorEnabled)
-                    <flux:callout class="mt-4" variant="warning" icon="shield-exclamation" heading="Double authentification obligatoire pour l’administration"
-                        text="Pour protéger les commandes et les données de vos clients, l’administration ne s’ouvre qu’une fois la double authentification activée. Activez-la ci-dessous avec une application comme Google Authenticator, Microsoft Authenticator ou 1Password." />
-                @endif
 
                 <div class="flex flex-col w-full mx-auto space-y-6 text-sm" wire:cloak>
                     @if ($twoFactorEnabled)
@@ -244,15 +249,10 @@ new #[Title('Security settings')] class extends Component {
                                 {{ __('You will be prompted for a secure, random pin during login, which you can retrieve from the TOTP-supported application on your phone.') }}
                             </flux:text>
 
-                            @if (auth()->user()->role === 'admin' && config('site.admin_two_factor'))
-                                <flux:text variant="subtle">Sans double authentification, vous n’aurez plus accès à l’administration.</flux:text>
-                            @endif
-
                             <div class="flex justify-start">
                                 <flux:button
                                     variant="danger"
                                     wire:click="disable"
-                                    wire:confirm="Désactiver la double authentification ?"
                                 >
                                     {{ __('Disable 2FA') }}
                                 </flux:button>

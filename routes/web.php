@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminSecurityController;
 use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\DynamicMenuController;
 use App\Http\Controllers\OrderPrintController;
@@ -58,6 +59,14 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class])->group(function () {
+    // Two-factor authentication of the administrator: the only admin page reachable before it is enabled.
+    Route::middleware('password.confirm')->group(function () {
+        Route::get('/securite', [AdminSecurityController::class, 'show'])->name('security');
+        Route::post('/securite/activer', [AdminSecurityController::class, 'enable'])->name('security.enable');
+        Route::post('/securite/confirmer', [AdminSecurityController::class, 'confirm'])->middleware('throttle:10,1')->name('security.confirm');
+        Route::post('/securite/codes-de-secours', [AdminSecurityController::class, 'recoveryCodes'])->name('security.codes');
+        Route::delete('/securite', [AdminSecurityController::class, 'disable'])->name('security.disable');
+    });
     Route::get('/menus-personnalisables', [DynamicMenuController::class, 'admin'])->name('menu-rules');
     Route::get('/menus-personnalisables/nouveau', [DynamicMenuController::class, 'editRule'])->name('menu-rules.create');
     Route::get('/menus-personnalisables/{rule}', [DynamicMenuController::class, 'editRule'])->whereNumber('rule')->name('menu-rules.edit');
