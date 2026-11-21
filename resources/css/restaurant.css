@@ -1004,3 +1004,184 @@ form:has([data-menu-category-select] option[value="new"]:checked) .menu-category
 .menu-category-new { border:1px dashed #c9cfbe; border-radius:8px; padding:16px 16px 4px; margin:0 0 17px; background:#f7f8f1; }
 .restaurant .menu-tile-preview { max-width:360px; margin:0 0 18px; pointer-events:none; }
 .allergen-page{max-width:1100px;min-width:0;width:100%;box-sizing:border-box}.allergen-scroll{position:relative;overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;margin:12px 0 8px}.allergen-scroll:focus-visible{outline:2px solid var(--ink);outline-offset:2px}.allergen-table{width:100%;border-collapse:collapse;font-size:.88rem;line-height:1.35}.allergen-table th,.allergen-table td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:center}.allergen-table thead th{background:var(--ink);color:#fff8e9;font-weight:600;font-size:.78rem;white-space:nowrap}.allergen-table tbody th{text-align:left;font-weight:600;min-width:150px;position:sticky;left:0;background:#fff;z-index:1}.allergen-table thead th:first-child{position:sticky;left:0;z-index:2;text-align:left}.allergen-table tbody tr:nth-child(even) th,.allergen-table tbody tr:nth-child(even) td{background:#f7f5ee}.allergen-table tbody tr:last-child>*{border-bottom:0}.allergen-yes{color:var(--orange);font-size:1.05rem}.allergen-no{color:#a3a79c}.allergen-page .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ==========================================================================
+   Admin forms: switches, choice cards, units, key figures, settings groups.
+   ========================================================================== */
+/* Switch: a checkbox drawn as a toggle, its title and explanation beside it. */
+.restaurant .switch-row { display:flex!important; align-items:flex-start; gap:14px; margin:0 0 10px; padding:14px 16px; border:1px solid var(--line); border-radius:12px; background:var(--surface); font-weight:400; cursor:pointer; }
+.restaurant .switch-row:hover { border-color:#c9d1bd; }
+.restaurant .switch-row > span { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.restaurant .switch-row strong { font-size:.88rem; font-weight:600; line-height:1.35; }
+.restaurant .switch-row small { color:var(--muted); font-size:.78rem; line-height:1.45; }
+.restaurant .switch-row:has(input:checked) { border-color:#bcd0bb; background:#f3f7ef; }
+.restaurant input[role=switch] { appearance:none; -webkit-appearance:none; position:relative; flex:none; width:42px; height:24px; margin:0; border-radius:999px; background:#cfd3c6; cursor:pointer; transition:background-color var(--motion-fast) ease-out; }
+.restaurant input[role=switch]::before { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:0 1px 3px #0003; transition:transform var(--motion-fast) var(--motion-ease); }
+.restaurant input[role=switch]:checked { background:#4f8a5b; }
+.restaurant input[role=switch]:checked::before { transform:translateX(18px); }
+.restaurant input[role=switch]:focus-visible { outline:3px solid #c56136; outline-offset:2px; }
+.restaurant .switch-row.compact { align-items:center; gap:10px; margin:0; padding:0; border:0; background:none; }
+.restaurant .switch-state { font-size:.85rem; color:var(--muted); }
+.restaurant .switch-state .when-on, .restaurant .switch-row:has(input:checked) .when-off { display:none; }
+.restaurant .switch-row:has(input:checked) .when-on { display:inline; color:#2f6b3c; font-weight:600; }
+
+/* Radio choices drawn as cards. */
+.restaurant .choice-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0 0 18px; padding:0; border:0; }
+.restaurant .choice-cards legend { margin-bottom:10px; padding:0; font-size:.82rem; font-weight:600; }
+.restaurant .choice-cards > p { grid-column:1 / -1; margin:2px 0 0; }
+.restaurant .choice-card { display:flex!important; align-items:flex-start; gap:12px; padding:14px 16px; border:1px solid var(--line); border-radius:12px; background:var(--surface); cursor:pointer; }
+.restaurant .choice-card:hover { border-color:#b5c1aa; }
+.restaurant .choice-card input { flex:none; margin-top:4px; }
+.restaurant .choice-card > span { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.restaurant .choice-card strong { font-size:.9rem; font-weight:600; }
+.restaurant .choice-card small { color:var(--muted); font-size:.76rem; line-height:1.4; }
+.restaurant .choice-card:has(input:checked) { border-color:var(--ink); background:var(--soft); box-shadow:inset 0 0 0 1px var(--ink); }
+
+/* Formula categories as toggle chips: a chosen category reads at a glance. */
+.restaurant .menu-category { gap:10px; padding:12px 18px; border-color:var(--line); background:var(--surface); font-weight:500; cursor:pointer; }
+.restaurant .menu-category:hover { border-color:#9baa91; }
+.restaurant .menu-category:has(input:checked) { border-color:var(--ink); background:var(--ink); color:#fff; }
+.restaurant .menu-category:has(input:checked) input { accent-color:#4f8a5b; }
+
+.restaurant .form-subtitle { margin:26px 0 12px; padding-top:20px; border-top:1px solid var(--line); font-size:1.05rem; letter-spacing:-.02em; }
+.restaurant input[type=file] { padding:10px; border:1px dashed #c3cab6; border-radius:10px; background:#f7f8f1; cursor:pointer; }
+.restaurant input[type=file]:hover { border-color:var(--ink); }
+.restaurant input[type=file]::file-selector-button { margin-right:12px; padding:8px 14px; border:1px solid var(--line); border-radius:999px; background:var(--surface); color:var(--ink); font:inherit; font-size:.8rem; font-weight:600; cursor:pointer; }
+
+/* A field with its unit (€, min) written inside. */
+.restaurant .with-unit { position:relative; display:block; margin:7px 0 17px; }
+.restaurant .with-unit input { margin:0!important; padding-right:46px!important; -moz-appearance:textfield; }
+.restaurant .with-unit input::-webkit-inner-spin-button, .restaurant .with-unit input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+.restaurant .with-unit::after { content:attr(data-unit); position:absolute; right:14px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:.85rem; font-weight:600; pointer-events:none; }
+
+/* Save button that stays in reach at the bottom of long forms. */
+.restaurant .form-savebar { position:sticky; bottom:12px; z-index:5; margin-top:22px; padding:10px; border:1px solid var(--line); border-radius:16px; background:rgb(255 253 248 / 92%); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); box-shadow:var(--shadow-md); }
+.restaurant .form-savebar .button { width:100%; margin:0; }
+
+/* Key figures and status pills. */
+.restaurant .kpi-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin:0 0 22px; }
+.restaurant .kpi { display:flex; flex-direction:column; gap:2px; padding:16px 18px; border:1px solid var(--line); border-left:4px solid #b9c4ad; border-radius:14px; background:var(--surface); box-shadow:var(--shadow-sm); }
+.restaurant .kpi > span { color:var(--muted); font-size:.7rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+.restaurant .kpi strong { font-size:1.55rem; line-height:1.25; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+.restaurant .kpi small { color:var(--muted); font-size:.78rem; }
+.restaurant .kpi.is-ok { border-left-color:#4f8a5b; }
+.restaurant .kpi.is-off { border-left-color:var(--orange); }
+.restaurant .kpi.is-warn { border-left-color:#c98a2c; }
+.restaurant .status-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 11px; border-radius:999px; background:#ecebe4; color:var(--muted); font-size:.75rem; font-weight:600; white-space:nowrap; }
+.restaurant .status-pill::before { content:''; width:7px; height:7px; border-radius:50%; background:currentColor; }
+.restaurant .status-pill.ok { background:#e3efdf; color:#2f6b3c; }
+.restaurant .status-pill.off { background:#f6e3da; color:#8b432c; }
+.restaurant .badge.status-payment-paid { background:#e3efdf; color:#2f6b3c; }
+.restaurant .badge.status-payment-pending { background:#e5ecf6; color:#2f4f7a; }
+.restaurant .badge.status-payment-failed, .restaurant .badge.status-payment-expired { background:#f3e0d7; color:#8b432c; }
+.restaurant .table-scroll { overflow-x:auto; }
+
+/* Time slots: one bar for the day, then compact cards whose settings fold away. */
+.restaurant .day-bar { display:flex; flex-wrap:wrap; align-items:center; gap:14px 20px; margin-bottom:16px; padding:16px 20px; }
+.restaurant .day-bar-title { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; flex:1 1 300px; }
+.restaurant .day-bar .admin-date { color:var(--ink); font-size:1.3rem; font-weight:600; letter-spacing:-.03em; }
+.restaurant .day-bar .day-links { margin:0; }
+.restaurant .day-picker { display:flex; align-items:center; gap:8px; margin:0; }
+.restaurant .day-picker input { width:auto!important; margin:0!important; padding:8px 10px!important; }
+.restaurant .slot-card { display:flex; flex-direction:column; }
+.restaurant .slot-card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:4px; }
+.restaurant .slot-card-head h2 { margin:0; font-variant-numeric:tabular-nums; }
+.restaurant .slot-card .slot-meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 10px; margin:8px 0 0; color:var(--muted); }
+.restaurant .slot-meta a { color:var(--ink); font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.restaurant .slot-card.closed { border-style:dashed; box-shadow:none; }
+.restaurant .slot-card.closed .capacity-count strong { color:var(--muted); }
+.restaurant .slot-card .notice { margin:10px 0 0; padding:10px 12px; font-size:.76rem; }
+.restaurant .slot-edit { margin-top:auto; padding-top:8px; }
+.restaurant .slot-edit summary { display:flex; align-items:center; gap:8px; margin-top:8px; padding:8px 0 0; border-top:1px solid var(--line); font-size:.8rem; font-weight:600; list-style:none; }
+.restaurant .slot-edit summary::-webkit-details-marker { display:none; }
+.restaurant .slot-edit summary::after { content:''; width:7px; height:7px; margin:0 4px 3px auto; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); transition:transform var(--motion-fast) ease-out; }
+.restaurant .slot-edit[open] summary::after { transform:rotate(-135deg); margin-bottom:-3px; }
+.restaurant .slot-edit .badge { padding:3px 8px; font-size:.65rem; }
+.restaurant .slot-edit .slot-form { margin-top:4px; padding-top:6px; border-top:0; }
+.restaurant .slot-form .with-unit { margin:4px 0 2px; }
+.restaurant .slot-form .with-unit input { margin:0!important; }
+.restaurant .slot-form .switch-row { margin:8px 0 4px; padding:10px 12px; }
+.restaurant .slots-settings { margin-top:28px; }
+.restaurant .hint-list { display:grid; gap:10px; margin:0; padding:0; list-style:none; font-size:.86rem; }
+.restaurant .hint-list li { position:relative; padding-left:22px; color:var(--muted); }
+.restaurant .hint-list li::before { content:''; position:absolute; left:4px; top:.6em; width:7px; height:7px; border-radius:50%; background:#9bba80; }
+
+/* Opening hours: one switch per day; a closed day greys its times out. */
+.restaurant .panel-head p { margin:-10px 0 6px; }
+.restaurant .weekly-hours .hours-row { grid-template-columns:140px 120px minmax(0,1fr) auto; gap:16px; padding:12px 0; }
+.restaurant .weekly-hours .hours-row:last-child { border-bottom:0; }
+.restaurant .hours-times { display:flex; align-items:center; gap:10px; color:var(--muted); }
+.restaurant .hours-times label { flex:1; max-width:170px; }
+.restaurant .hours-row:has(input[role=switch]:not(:checked)) .hours-times { opacity:.4; }
+.restaurant .hours-row:has(input[role=switch]:not(:checked)) > strong { color:var(--muted); }
+.restaurant .segmented-choice { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 17px; padding:0; border:0; }
+.restaurant .segmented-choice legend { margin-bottom:7px; padding:0; font-size:.82rem; font-weight:500; }
+.restaurant .segmented-choice label { display:flex; align-items:center; gap:8px; flex:1 1 170px; padding:11px 14px; border:1px solid var(--line); border-radius:10px; background:var(--surface); cursor:pointer; }
+.restaurant .segmented-choice label:has(input:checked) { border-color:var(--ink); background:var(--soft); box-shadow:inset 0 0 0 1px var(--ink); font-weight:600; }
+.restaurant .exception-form:has(input[name=is_open][value="0"]:checked) .exception-times { display:none; }
+.restaurant .exception-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; }
+.restaurant .exception-row form { margin-left:auto; }
+.restaurant .exception-row .text-button { margin:0; }
+.restaurant .exception-info { display:flex; flex:1 1 160px; flex-direction:column; align-items:flex-start; gap:4px; }
+.restaurant .exception-info p { margin:0; }
+.restaurant .date-chip { display:flex; flex:none; flex-direction:column; align-items:center; width:58px; padding:6px 0; border-radius:12px; background:var(--cream); color:var(--ink); line-height:1.15; text-decoration:none; }
+.restaurant .date-chip strong { font-size:1.4rem; letter-spacing:-.04em; }
+.restaurant .date-chip small { color:var(--muted); font-size:.62rem; letter-spacing:.08em; text-transform:uppercase; }
+.restaurant .date-chip:hover, .restaurant .date-chip:hover small { background:var(--ink); color:#fff; }
+
+/* Payment settings: grouped sections, SumUp status at a glance, change log as a timeline. */
+.restaurant .settings-group { margin:0 0 22px; padding:0 0 22px; border:0; border-bottom:1px solid var(--line); }
+.restaurant .settings-group:last-of-type { margin-bottom:0; padding-bottom:0; border-bottom:0; }
+.restaurant .settings-group legend { margin-bottom:14px; padding:0; font-size:1.25rem; font-weight:600; letter-spacing:-.04em; }
+.restaurant .payment-preview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.restaurant .payment-preview-card { padding:14px 16px 2px; border:1px solid var(--line); border-radius:12px; background:#fbfaf4; }
+.restaurant .payment-preview-card .eyebrow { margin-bottom:8px; color:var(--orange); }
+.restaurant .payment-preview-card input { margin-bottom:12px!important; }
+.restaurant .side-stack { display:grid; align-content:start; gap:20px; }
+.restaurant .check-list { margin:0 0 16px; padding:0; list-style:none; }
+.restaurant .check-list li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:.85rem; }
+.restaurant .field-caption { margin:14px 0 6px!important; font-size:.8rem; font-weight:600; }
+.restaurant .copy-field { display:flex; align-items:center; gap:8px; padding:6px 6px 6px 12px; border:1px solid var(--line); border-radius:10px; background:#f5f4ee; }
+.restaurant .copy-field code { flex:1; min-width:0; font-size:.76rem; overflow-wrap:anywhere; }
+.restaurant .change-log { display:grid; gap:14px; margin:0; padding:0; list-style:none; }
+.restaurant .change-log li { display:flex; flex-direction:column; gap:2px; padding-left:16px; border-left:2px solid #cad4ba; font-size:.84rem; }
+.restaurant .change-log s { color:var(--muted); }
+.restaurant .change-log small { font-size:.74rem; }
+
+@media (max-width:800px) {
+    .restaurant .weekly-hours .hours-row { grid-template-columns:minmax(0,1fr) auto; gap:10px; }
+    .restaurant .weekly-hours .hours-row > strong { grid-column:auto; }
+    .restaurant .weekly-hours .hours-times, .restaurant .weekly-hours .hours-row > .button { grid-column:1 / -1; }
+    .restaurant .hours-times label { max-width:none; }
+}
+@media (max-width:600px) {
+    .restaurant .choice-cards, .restaurant .payment-preview { grid-template-columns:minmax(0,1fr); }
+    .restaurant .day-picker, .restaurant .day-picker label { width:100%; }
+    .restaurant .day-picker input { width:100%!important; }
+}
+
+/* ==========================================================================
+   Cookie notice: a floating card in the site's colours, both choices equal.
+   ========================================================================== */
+.restaurant .cookie-banner { position:fixed; left:auto; right:24px; bottom:24px; z-index:60; width:min(430px, calc(100% - 32px)); margin:0; padding:20px 20px 16px; border:1px solid var(--line); border-radius:22px; background:var(--surface); box-shadow:0 4px 12px #263f3214, 0 24px 48px #263f322e; animation:cookie-in .45s var(--motion-ease) both; }
+@keyframes cookie-in { from { opacity:0; transform:translateY(16px); } }
+.restaurant .cookie-head { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.restaurant .cookie-icon { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:14px; background:var(--cream); color:var(--orange); }
+.restaurant .cookie-icon svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; }
+.restaurant .cookie-icon circle { fill:currentColor; stroke:none; }
+.restaurant .cookie-banner .cookie-eyebrow { margin:0 0 2px; color:var(--orange); font-size:.66rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+.restaurant .cookie-banner h2 { margin:0; font-size:1.15rem; letter-spacing:-.03em; }
+.restaurant .cookie-banner > p { max-width:none; margin:0 0 14px; color:var(--muted); font-size:.84rem; line-height:1.5; }
+.restaurant .cookie-banner .cookie-form { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 10px; }
+.restaurant .cookie-banner .cookie-form .button { width:100%; min-height:46px; padding:10px 12px; border-radius:999px; font-size:.86rem; }
+.restaurant .cookie-banner .cookie-extra { display:none; }
+.restaurant .cookie-form .cookie-refuse { border:1.5px solid var(--ink); color:var(--ink); }
+.restaurant .cookie-form .cookie-refuse:hover { background:var(--soft); color:var(--ink); }
+.restaurant .cookie-banner > .cookie-details { color:var(--muted); font-size:.8rem; text-decoration:underline; text-underline-offset:3px; }
+.restaurant .cookie-banner > .cookie-details:hover { color:var(--ink); }
+@media (max-width:600px) {
+    .restaurant .cookie-banner { left:8px; right:8px; bottom:max(8px, env(safe-area-inset-bottom)); width:auto; padding:16px 16px 12px; border-radius:18px; }
+    .restaurant .cookie-icon { width:38px; height:38px; border-radius:12px; }
+    .restaurant .cookie-banner > p { margin-bottom:12px; font-size:.78rem; }
+    .restaurant .cookie-banner .cookie-form .button { min-height:44px; }
+}

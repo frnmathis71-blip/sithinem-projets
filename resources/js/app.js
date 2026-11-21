@@ -643,3 +643,17 @@ if (promotionForm) {
     promotionForm.addEventListener('change', refresh);
     refresh();
 }
+
+// Admin: "Copier" buttons put their value on the clipboard and confirm for a moment.
+document.addEventListener('click', async event => {
+    const button = event.target.closest('[data-copy]');
+    if (!button) return;
+    try {
+        await navigator.clipboard.writeText(button.dataset.copy);
+        const label = button.textContent;
+        button.textContent = 'Copié ✓';
+        setTimeout(() => { button.textContent = label; }, 1800);
+    } catch {
+        window.prompt('Copiez cette adresse :', button.dataset.copy);
+    }
+});

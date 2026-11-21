@@ -161,7 +161,7 @@ test('a kids menu is created in the back office then ordered from start to finis
             ['category_id' => $this->kids['Dessert enfant']->id, 'required' => 0, 'min_choices' => 1, 'max_choices' => 1],
             ['category_id' => $this->kids['Boisson enfant']->id, 'required' => 1, 'min_choices' => 1, 'max_choices' => 1],
         ]];
-        $this->actingAs($this->admin)->get(route('admin.menu-rules.create'))->assertOk()->assertSee('Étapes personnalisées (avancé)');
+        $this->actingAs($this->admin)->get(route('admin.menu-rules.create'))->assertOk()->assertSee('Étapes personnalisées');
         $this->post(route('admin.menu-rules.save'), [...$form, 'steps' => [...$form['steps'], ['category_id' => $this->kids['Dessert enfant']->id, 'required' => 1, 'min_choices' => 1, 'max_choices' => 1, 'depends_on' => 5]]])->assertSessionHasErrors('steps');
         $this->post(route('admin.menu-rules.save'), $form)->assertSessionHasNoErrors();
         $menu = MenuRule::query()->where('name', 'Menu Petit Dragon')->firstOrFail();
@@ -225,7 +225,7 @@ test('the type of a formula is chosen on the formula and gives one article of ea
     $kids = MenuType::query()->where('name', 'Menu enfant')->firstOrFail();
     $group = MenuCategory::create(['name' => 'Nos menus', 'position' => 0]);
     $this->actingAs($this->admin)->get(route('admin.menu-rules.create'))->assertOk()
-        ->assertSee('Classique : un produit par type')->assertSee('value="type:'.$kids->id.'"', false)->assertSee('Menu étudiant');
+        ->assertSee('Un produit par type : entrée, plat, dessert')->assertSee('value="type:'.$kids->id.'"', false)->assertSee('Menu étudiant');
 
     // Any menu category, or none: the type decides the composition.
     $base = ['name' => 'Menu Enfant', 'price' => '7,50', 'available' => 1, 'visible' => 1, 'position' => 0, 'menu_category' => (string) $group->id];
