@@ -163,6 +163,9 @@ class AdminOperations
             }];
             $rules['display_category_id'] = 'nullable|integer|exists:categories,id';
             $rules['veggie'] = 'sometimes|boolean';
+            $rules['allergens_known'] = 'sometimes|boolean';
+            $rules['allergens'] = 'nullable|array|max:14';
+            $rules['allergens.*'] = 'string|distinct|in:'.implode(',', array_keys(Product::ALLERGENS));
             $rules['has_variants'] = 'sometimes|boolean';
             $rules['offer_only'] = 'sometimes|boolean';
             $rules['menu_supplement'] = ['nullable', $money];
@@ -198,6 +201,11 @@ class AdminOperations
         $days = $request->boolean('limit_weekdays') ? array_map('intval', $data['available_weekdays'] ?? []) : [];
         sort($days);
         unset($data['limit_weekdays'], $data['available_weekdays']);
+        if ($kind === 'product') {
+            // Not ticked as filled in: unknown, so the dish is hidden by the allergen filters of the menu card.
+            $data['allergens'] = $request->boolean('allergens_known') ? array_values($data['allergens'] ?? []) : null;
+            unset($data['allergens_known']);
+        }
         if (in_array($kind, ['product', 'offer'], true)) {
             $data['available_weekdays'] = $days === [] ? null : $days;
         }

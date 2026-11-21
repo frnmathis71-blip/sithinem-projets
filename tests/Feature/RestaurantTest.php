@@ -559,3 +559,23 @@ test('adding from the menu card answers with the side panel instead of a new pag
     $this->postJson(route('cart.update'), ['type' => 'product', 'id' => $other->id, 'quantity' => 1, 'mode' => 'add'])->assertStatus(422)->assertJson(['message' => 'Cet article n’est plus disponible.']);
     $this->get(route('menu'))->assertSee('data-cart-drawer', false);
 });
+
+test('allergens are filled in on the dish, shown on the menu card and used by its filters', function () {
+    $this->product->update(['allergens' => ['soy', 'gluten']]);
+    $unknown = Product::query()->create(['name' => 'Bobun', 'price' => 900, 'available' => true]);
+    $html = $this->get(route('menu'))->assertOk()->getContent();
+    expect($html)->toContain('data-catalog-filters')->toContain('Sans gluten')->toContain('Sans soja')->not->toContain('Sans lait')
+        ->toContain('data-allergens="gluten soy"')->toContain('Allergènes : gluten, soja');
+    // The second card (no information) carries no data-allergens attribute: the filters hide it.
+    expect(substr_count($html, 'data-allergens='))->toBe(1);
+
+    $this->actingAs($this->admin)->get(route('admin.catalog.edit', ['product', $unknown->id]))->assertOk()->assertSee('Allergènes renseignés pour ce plat');
+    $form = ['name' => 'Bobun', 'price' => '9,00', 'available' => 1];
+    $this->post(route('admin.catalog.save', ['product', $unknown->id]), [...$form, 'allergens_known' => 1, 'allergens' => ['peanuts', 'gluten']])->assertSessionHasNoErrors();
+    expect($unknown->fresh()->allergenCodes())->toBe(['gluten', 'peanuts']);
+    $this->post(route('admin.catalog.save', ['product', $unknown->id]), [...$form, 'allergens_known' => 1])->assertSessionHasNoErrors();
+    expect($unknown->fresh()->allergens)->toBe([]);
+    $this->post(route('admin.catalog.save', ['product', $unknown->id]), [...$form, 'allergens_known' => 0, 'allergens' => ['gluten']])->assertSessionHasNoErrors();
+    expect($unknown->fresh()->allergens)->toBeNull();
+    $this->post(route('admin.catalog.save', ['product', $unknown->id]), [...$form, 'allergens_known' => 1, 'allergens' => ['tomate']])->assertSessionHasErrors('allergens.0');
+});

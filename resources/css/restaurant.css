@@ -1278,3 +1278,31 @@ html.cart-drawer-open { overflow:hidden; }
     .restaurant .cart-drawer-panel::before { content:''; align-self:center; width:42px; height:4px; margin:-6px 0 12px; border-radius:4px; background:#d5dbcb; }
     .restaurant .cart-drawer-lines { max-height:30vh; overflow-y:auto; }
 }
+
+/* Allergens: chips in the product form, a filter bar and a short line on the menu card. */
+.restaurant .allergen-fields { margin:18px 0; padding:0; border:0; }
+.restaurant .allergen-fields legend { margin-bottom:8px; padding:0; font-size:.95rem; font-weight:600; }
+.restaurant .allergen-chips { display:flex; flex-wrap:wrap; gap:8px; }
+.restaurant .allergen-chip { display:inline-flex!important; align-items:center; gap:7px; padding:8px 13px; border:1px solid var(--line); border-radius:999px; background:var(--surface); font-size:.82rem; cursor:pointer; }
+.restaurant .allergen-chip:has(input:checked) { border-color:var(--orange); background:#fbeee8; color:#8b432c; font-weight:600; }
+.restaurant .allergen-chip input { accent-color:var(--orange); }
+.restaurant .allergen-fields:has([name=allergens_known]:not(:checked)) .allergen-chips { opacity:.45; }
+.restaurant .catalog-filters { margin:-8px 0 22px; }
+.restaurant .catalog-filter-chips { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.restaurant .filter-chip { display:inline-flex!important; align-items:center; gap:7px; min-height:38px; padding:7px 14px; border:1px dashed #c3cab6; border-radius:999px; background:transparent; font-size:.82rem; font-weight:500; cursor:pointer; }
+.restaurant .filter-chip input { position:absolute; opacity:0; pointer-events:none; }
+.restaurant .filter-chip:has(input:focus-visible) { outline:3px solid #c56136; outline-offset:2px; }
+.restaurant .filter-chip:has(input:checked) { border-style:solid; border-color:var(--ink); background:var(--ink); color:#fff; }
+.restaurant .filter-chip:has(input:checked)::before { content:'✓'; font-weight:700; }
+.restaurant .filter-chip.veggie img { width:1.2em; height:1.2em; }
+.restaurant .catalog-filters .text-button { margin:0 4px; }
+.restaurant .catalog-filter-status { margin:8px 0 0; font-size:.8rem; }
+.restaurant .catalog-filter-status:empty { display:none; }
+.restaurant .product-card[hidden] { display:none; }
+.restaurant .allergen-line { margin:-4px 0 10px!important; color:var(--muted); font-size:.74rem!important; }
+@media (max-width:800px) {
+    .restaurant .catalog-filter-chips { flex-wrap:nowrap; overflow-x:auto; margin:0 -16px; padding:2px 16px 6px; scrollbar-width:none; -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image:linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+    .restaurant .catalog-filter-chips::-webkit-scrollbar { display:none; }
+    .restaurant .filter-chip, .restaurant .catalog-filter-chips .text-button { flex:none; white-space:nowrap; }
+    .restaurant .filter-chip { min-height:36px; padding:6px 12px; font-size:.78rem; }
+}

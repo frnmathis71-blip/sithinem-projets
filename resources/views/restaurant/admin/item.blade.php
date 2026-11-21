@@ -27,6 +27,13 @@
                 <input type="hidden" name="veggie" value="0">
                 <label class="checkbox-label"><input type="checkbox" name="veggie" value="1" @checked(old('veggie', $item->veggie ?? false))> <img class="veggie-logo" src="{{ asset('images/veggie.svg') }}" alt=""> Plat veggie</label>
                 <p class="muted">Le logo veggie s’affiche dans la description du plat sur la carte. Pour un plat à déclinaisons, cochez plutôt les déclinaisons concernées.</p>
+                @php($allergensKnown = (bool) old('allergens_known', $item->exists ? $item->allergens !== null : false))
+                @php($allergenChoice = old('allergens', $item->allergens ?? []))
+                <fieldset class="allergen-fields">
+                    <legend>Allergènes</legend>
+                    <input type="hidden" name="allergens_known" value="0"><label class="switch-row"><input type="checkbox" role="switch" name="allergens_known" value="1" @checked($allergensKnown)><span><strong>Allergènes renseignés pour ce plat</strong><small>Cochez ci-dessous ceux qui entrent dans la recette (aucun coché = aucun des 14). Tant que ce n’est pas activé, le plat est masqué quand un client filtre la carte par allergène. Les déclinaisons suivent le plat.</small></span></label>
+                    <div class="allergen-chips">@foreach(\App\Models\Product::ALLERGENS as $code => $label)<label class="allergen-chip"><input type="checkbox" name="allergens[]" value="{{ $code }}" @checked(in_array($code, $allergenChoice, true))> {{ $label }}</label>@endforeach</div>
+                </fieldset>
             @endif
             @php($limitDays = (bool) old('limit_weekdays', $item->weekdays() !== null))
             <input type="hidden" name="limit_weekdays" value="0">

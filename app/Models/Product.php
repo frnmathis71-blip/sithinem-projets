@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $offer_only
  * @property int|null $display_category_id
  * @property bool $veggie
+ * @property list<string>|null $allergens codes of self::ALLERGENS; null when not filled in yet
  * @property int $menu_supplement
  * @property-read Product|null $parent
  */
@@ -24,7 +25,7 @@ class Product extends CatalogItem
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return [...parent::casts(), 'has_variants' => 'boolean', 'offer_only' => 'boolean', 'restricted_sides' => 'boolean', 'compatible_side_ids' => 'array', 'display_category_id' => 'integer', 'veggie' => 'boolean', 'menu_supplement' => 'integer'];
+        return [...parent::casts(), 'has_variants' => 'boolean', 'offer_only' => 'boolean', 'restricted_sides' => 'boolean', 'compatible_side_ids' => 'array', 'display_category_id' => 'integer', 'veggie' => 'boolean', 'menu_supplement' => 'integer', 'allergens' => 'array'];
     }
 
     /** @return BelongsTo<Product, $this> */
@@ -64,6 +65,27 @@ class Product extends CatalogItem
         $categoryId = $owner->getAttribute('display_category_id') ?? $owner->getAttribute('category_id');
 
         return $categoryId === null ? null : (int) $categoryId;
+    }
+
+    /** The 14 allergens to declare (EU regulation 1169/2011), in the usual order. */
+    public const ALLERGENS = ['gluten' => 'Gluten', 'crustaceans' => 'Crustacés', 'eggs' => 'Œufs', 'fish' => 'Poisson', 'peanuts' => 'Arachides', 'soy' => 'Soja', 'milk' => 'Lait',
+        'nuts' => 'Fruits à coque', 'celery' => 'Céleri', 'mustard' => 'Moutarde', 'sesame' => 'Sésame', 'sulphites' => 'Sulfites', 'lupin' => 'Lupin', 'molluscs' => 'Mollusques'];
+
+    /**
+     * Allergens shown and filtered on the menu card: a variant follows its parent dish, a dish with variants gathers those of its variants.
+     *
+     * @return list<string>|null null when not filled in
+     */
+    public function allergenCodes(): ?array
+    {
+        if ($this->allergens !== null) {
+            return array_values(array_intersect(array_keys(self::ALLERGENS), $this->allergens));
+        }
+        if ($this->parent_id !== null) {
+            return $this->parent?->allergenCodes();
+        }
+
+        return null;
     }
 
     /** A dish with variants is veggie when ticked itself, or when every one of its variants is. */

@@ -22,6 +22,18 @@
         <p class="muted">Ces offres s’appliquent automatiquement dans votre panier sur les plats commandés à la carte.</p>
     </div>
     @endif
+    @if(!$home && $type !== 'offer' && $items->isNotEmpty())
+    @php($presentAllergens = $items->filter(fn ($item) => $item instanceof \App\Models\Product)->flatMap(fn ($item) => $item->allergenCodes() ?? [])->unique())
+    @php($hasVeggie = $items->contains(fn ($item) => $item instanceof \App\Models\Product && $item->isVeggie()))
+    @if($presentAllergens->isNotEmpty() || $hasVeggie)
+    <div class="catalog-filters" data-catalog-filters role="group" aria-label="Filtrer les plats"><div class="catalog-filter-chips">
+        @if($hasVeggie)<label class="filter-chip veggie"><input type="checkbox" value="veggie" data-filter-veggie> <img class="veggie-logo" src="{{ asset('images/veggie.svg') }}" alt=""> Végétarien</label>@endif
+        @foreach(array_keys(\App\Models\Product::ALLERGENS) as $code)@if($presentAllergens->contains($code))<label class="filter-chip"><input type="checkbox" value="{{ $code }}" data-filter-allergen> Sans {{ mb_strtolower(\App\Models\Product::ALLERGENS[$code]) }}</label>@endif @endforeach
+        <button type="button" class="text-button" data-filter-reset hidden>Tout afficher</button></div>
+        <p class="muted catalog-filter-status" aria-live="polite" data-filter-status></p>
+    </div>
+    @endif
+    @endif
     <div class="product-grid">
     @php($promotions = app(\App\Services\PromotionService::class))
     @forelse($items as $item)
@@ -29,10 +41,12 @@
         @php($variants = $kind === 'product' && $item->has_variants)
         @php($sale = $kind === 'product' ? $promotions->cardPrice($item) : null)
         @php($available = $variants ? $item->variants->contains(fn($variant) => $catalog->available($variant)) : $catalog->available($item))
-        <article class="product-card" @if($kind === 'product') data-catalog-card @endif>
+        @php($allergenCodes = $kind === 'product' ? $item->allergenCodes() : null)
+        <article class="product-card" @if($kind === 'product') data-catalog-card @endif data-filter-card @if($allergenCodes !== null) data-allergens="{{ implode(' ', $allergenCodes) }}" @endif @if($item instanceof \App\Models\Product && $item->isVeggie()) data-veggie @endif>
             @php($photo = $item->image ?: ($variants ? $item->variants->first(fn($v) => $v->available && $v->image)?->image : null))
             @if($photo)<img class="product-image" src="{{ Storage::disk('public')->url($photo) }}" alt="{{ $item->name }}" loading="lazy">@else<img class="product-image" src="{{ asset('images/product-placeholder.svg') }}" alt="Illustration — photo à venir" loading="lazy">@endif
             <div class="product-content"><span class="eyebrow">{{ ['product' => 'À LA CARTE', 'menu' => 'LE BON ACCORD', 'offer' => 'ÉDITION GOURMANDE'][$kind] }}</span><h3>{{ $item->name }}</h3>@if($sale && $sale['promotion'])<span class="badge promo">{{ $sale['promotion']->valueLabel() }} · {{ $sale['promotion']->name }}</span>@endif @if($kind === 'product')@foreach($promotions->badges($item) as $badge)<span class="badge promo">{{ $badge }}</span>@endforeach @endif@if($item->weekdayLabel())<span class="badge weekday">{{ $item->weekdayLabel() }}</span>@endif@php($veggie = $item instanceof \App\Models\Product && $item->isVeggie())@if($item->description && trim($item->description) !== trim($item->name))<p class="product-description" data-description>@if($veggie)<img class="veggie-logo" src="{{ asset('images/veggie.svg') }}" alt="Veggie" title="Plat veggie"> @endif{{ $item->description }}<button type="button" class="description-toggle" data-description-toggle aria-expanded="false" aria-label="Lire toute la description" hidden><span>plus</span></button></p>@elseif($veggie)<p class="product-description"><img class="veggie-logo" src="{{ asset('images/veggie.svg') }}" alt=""> Veggie</p>@endif
+            @if($allergenCodes !== null)<p class="allergen-line">{{ $allergenCodes === [] ? 'Aucun des 14 allergènes majeurs' : 'Allergènes : '.collect($allergenCodes)->map(fn ($code) => mb_strtolower(\App\Models\Product::ALLERGENS[$code]))->join(', ') }}</p>@endif
             @if($kind !== 'product')<p class="composition">@foreach($catalog->composition($item) as $part){{ $part['quantity'] }} × {{ $part['name'] }}{{ !$loop->last ? ' · ' : '' }}@endforeach</p>@endif
             @if($kind === 'offer' && $item->ends_at)<small>Jusqu’au {{ $item->ends_at->timezone('Europe/Paris')->format('d/m/Y à H:i') }}</small>@endif
             @php($withSide = $kind === 'product' && !$variants && $item->requiresSide() && $available)

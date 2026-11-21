@@ -786,3 +786,33 @@ if (cartDrawer) {
         }
     });
 }
+
+// Menu card filters: vegetarian, without an allergen. Dishes whose allergens are not filled in are hidden as soon as an allergen is excluded.
+const catalogFilters = document.querySelector('[data-catalog-filters]');
+if (catalogFilters) {
+    const cards = [...document.querySelectorAll('[data-filter-card]')];
+    const status = catalogFilters.querySelector('[data-filter-status]');
+    const reset = catalogFilters.querySelector('[data-filter-reset]');
+    const inputs = [...catalogFilters.querySelectorAll('input')];
+    const storageKey = 'sithinem-menu-filters';
+    try { const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]'); inputs.forEach(input => { input.checked = saved.includes(input.value); }); } catch { /* private browsing: filters start empty */ }
+    const apply = () => {
+        const veggie = catalogFilters.querySelector('[data-filter-veggie]')?.checked;
+        const excluded = inputs.filter(input => input.matches('[data-filter-allergen]') && input.checked).map(input => input.value);
+        let shown = 0;
+        cards.forEach(card => {
+            const known = card.hasAttribute('data-allergens');
+            const allergens = (card.dataset.allergens ?? '').split(' ').filter(Boolean);
+            const visible = (!veggie || card.hasAttribute('data-veggie')) && (!excluded.length || (known && !excluded.some(code => allergens.includes(code))));
+            card.hidden = !visible;
+            if (visible) shown++;
+        });
+        const active = veggie || excluded.length > 0;
+        reset.hidden = !active;
+        status.textContent = !active ? '' : shown === 0 ? 'Aucun plat ne correspond à ces filtres dans cette rubrique.' : shown + ' plat' + (shown > 1 ? 's' : '') + ' correspond' + (shown > 1 ? 'ent' : '') + (excluded.length ? ' (les plats sans information sur les allergènes sont masqués).' : '.');
+        try { sessionStorage.setItem(storageKey, JSON.stringify(inputs.filter(input => input.checked).map(input => input.value))); } catch { /* not saved */ }
+    };
+    inputs.forEach(input => input.addEventListener('change', apply));
+    reset.addEventListener('click', () => { inputs.forEach(input => { input.checked = false; }); apply(); });
+    apply();
+}
