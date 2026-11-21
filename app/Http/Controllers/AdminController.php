@@ -160,6 +160,17 @@ class AdminController extends Controller
         return view('restaurant.admin.calendar', ['weekly' => DB::table('opening_hours')->orderBy('weekday')->get(), 'exceptions' => DB::table('opening_exceptions')->orderByDesc('date')->get(), ...$calendar]);
     }
 
+    public function toggleDay(string $date): RedirectResponse
+    {
+        $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $date);
+        abort_unless($parsed && $parsed->format('Y-m-d') === $date, 404);
+        $open = app(AdminOperations::class)->toggleDay($date);
+        $parsed->locale('fr');
+        $label = $parsed->translatedFormat('l j F');
+
+        return back()->with('success', ucfirst($label).($open ? ' : restaurant ouvert.' : ' : restaurant fermé. Les commandes déjà passées sont conservées.'));
+    }
+
     public function saveHours(Request $request): RedirectResponse
     {
         app(AdminOperations::class)->saveHours($request);

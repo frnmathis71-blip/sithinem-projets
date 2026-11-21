@@ -579,3 +579,23 @@ test('allergens are filled in on the dish, shown on the menu card and used by it
     expect($unknown->fresh()->allergens)->toBeNull();
     $this->post(route('admin.catalog.save', ['product', $unknown->id]), [...$form, 'allergens_known' => 1, 'allergens' => ['tomate']])->assertSessionHasErrors('allergens.0');
 });
+
+test('the week of opening hours is saved in one form', function () {
+    $days = collect(range(1, 7))->mapWithKeys(fn (int $day) => [$day => ['is_open' => $day >= 5 ? '1' : '0', 'starts_at' => '18:30', 'ends_at' => '22:30']])->all();
+    $this->actingAs($this->admin)->post(route('admin.hours'), ['days' => $days])->assertSessionHasNoErrors();
+    expect(DB::table('opening_hours')->orderBy('weekday')->pluck('is_open')->map(fn ($open) => (bool) $open)->all())->toBe([false, false, false, false, true, true, true])
+        ->and(DB::table('opening_hours')->where('weekday', 6)->value('starts_at'))->toStartWith('18:30');
+    $days[3]['ends_at'] = '17:00';
+    $this->post(route('admin.hours'), ['days' => $days])->assertSessionHasErrors('days.3.ends_at');
+    $this->get(route('admin.calendar'))->assertOk()->assertSee('name="days[7][is_open]"', false)->assertSee('Copier sur les autres jours')->assertSee('data-unsaved-warning', false);
+});
+
+test('one click closes or opens a single date, back to the usual hours without leaving an exception', function () {
+    // 18/09/2026 is a Friday, open by default.
+    $this->actingAs($this->admin)->post(route('admin.calendar.toggle', '2026-09-18'))->assertSessionHas('success', fn ($message) => str_contains($message, 'restaurant fermé'));
+    expect(app(SlotService::class)->hours('2026-09-18')['open'])->toBeFalse();
+    $this->post(route('admin.calendar.toggle', '2026-09-18'));
+    expect(app(SlotService::class)->hours('2026-09-18')['open'])->toBeTrue()->and(DB::table('opening_exceptions')->count())->toBe(0);
+    $this->get(route('admin.calendar', ['month' => '2026-09']))->assertSee(route('admin.calendar.toggle', '2026-09-25'), false)->assertDontSee(route('admin.calendar.toggle', '2026-09-17'), false);
+    $this->post('/admin/calendrier/2026-02-31/basculer')->assertNotFound();
+});

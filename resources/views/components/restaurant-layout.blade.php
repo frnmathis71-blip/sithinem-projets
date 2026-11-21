@@ -80,7 +80,7 @@ $adminLinks = [
 @endif
 <main id="content" @class(['page-shell', 'admin-shell' => $admin])>
     @if(config('restaurant.demo'))<p class="muted">Carte de démonstration · Produits et tarifs d’exemple.</p>@endif
-    @if(session('success'))<div class="notice success" role="status">{{ session('success') }}</div>@endif
+    @if(session('success'))@if($admin)<div class="toast" role="status" data-toast><span>{{ session('success') }}</span><button type="button" aria-label="Fermer le message" data-toast-close>×</button></div>@else<div class="notice success" role="status">{{ session('success') }}</div>@endif @endif
     @if(session('error'))<div class="notice error" role="alert">{{ session('error') }}</div>@endif
     @if($errors->any())<div class="notice error" role="alert"><strong>Vérifiez ces informations :</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     @if(!$admin && request()->routeIs('home', 'menu', 'menus.*', 'offers', 'cart', 'checkout'))@include('restaurant.menu-proposal')@endif

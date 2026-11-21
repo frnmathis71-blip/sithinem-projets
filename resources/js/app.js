@@ -816,3 +816,43 @@ if (catalogFilters) {
     reset.addEventListener('click', () => { inputs.forEach(input => { input.checked = false; }); apply(); });
     apply();
 }
+
+// Back office: confirmation messages leave by themselves (later when long, never while hovered or focused).
+document.querySelectorAll('[data-toast]').forEach(toast => {
+    let timer;
+    const leave = () => { toast.classList.add('is-leaving'); setTimeout(() => toast.remove(), 260); };
+    const start = () => { clearTimeout(timer); timer = setTimeout(leave, Math.min(10000, 4000 + toast.textContent.length * 40)); };
+    toast.querySelector('[data-toast-close]')?.addEventListener('click', leave);
+    toast.addEventListener('mouseenter', () => clearTimeout(timer));
+    toast.addEventListener('mouseleave', start);
+    toast.addEventListener('focusin', () => clearTimeout(timer));
+    start();
+});
+
+// Forms marked data-unsaved-warning: leaving the page with unsaved changes asks for confirmation.
+const watchedForms = [...document.querySelectorAll('form[data-unsaved-warning]')];
+if (watchedForms.length) {
+    const snapshot = form => JSON.stringify([...new FormData(form)].filter(([name]) => name !== '_token').map(([name, value]) => [name, value instanceof File ? value.name : value]));
+    const initial = new Map(watchedForms.map(form => [form, snapshot(form)]));
+    let submitting = false;
+    watchedForms.forEach(form => form.addEventListener('submit', () => { submitting = true; }));
+    window.addEventListener('beforeunload', event => {
+        if (submitting || !watchedForms.some(form => snapshot(form) !== initial.get(form))) return;
+        event.preventDefault();
+        event.returnValue = '';
+    });
+}
+
+// Opening hours: "Copier sur les autres jours" applies a day's state and hours to the whole week.
+document.querySelectorAll('[data-copy-hours]').forEach(button => button.addEventListener('click', () => {
+    const row = button.closest('[data-hours-row]');
+    const [open, start, end] = ['input[role=switch]', 'input[name$="[starts_at]"]', 'input[name$="[ends_at]"]'].map(selector => row.querySelector(selector));
+    document.querySelectorAll('[data-hours-row]').forEach(other => {
+        if (other === row) return;
+        other.querySelector('input[role=switch]').checked = open.checked;
+        other.querySelector('input[name$="[starts_at]"]').value = start.value;
+        other.querySelector('input[name$="[ends_at]"]').value = end.value;
+    });
+    button.textContent = 'Copié ✓ · pensez à enregistrer';
+    setTimeout(() => { button.textContent = 'Copier sur les autres jours'; }, 2500);
+}));

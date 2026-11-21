@@ -111,6 +111,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::get('/contact', [AdminController::class, 'contact'])->name('contact');
     Route::patch('/contact', [AdminController::class, 'saveContact'])->name('contact.update');
     Route::post('/horaires', [AdminController::class, 'saveHours'])->name('hours');
+    Route::post('/calendrier/{date}/basculer', [AdminController::class, 'toggleDay'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('calendar.toggle');
     Route::post('/exceptions', [AdminController::class, 'saveException'])->name('exceptions');
     Route::delete('/exceptions/{exception}', [AdminController::class, 'deleteException'])->name('exceptions.delete');
     Route::get('/categories', [AdminController::class, 'categories'])->name('categories');

@@ -103,8 +103,23 @@ class AdminOperations
         return ['month' => $month, 'days' => $days];
     }
 
+    /** The whole week at once (days[weekday][is_open|starts_at|ends_at]), or one day (weekday, is_open…) as before. */
     public function saveHours(Request $request): void
     {
+        if ($request->has('days')) {
+            $data = $request->validate([
+                'days' => 'required|array|min:1|max:7', 'days.*' => 'array', 'days.*.is_open' => 'required|boolean',
+                'days.*.starts_at' => 'required|date_format:H:i', 'days.*.ends_at' => 'required|date_format:H:i|after:days.*.starts_at',
+            ], ['days.*.ends_at.after' => 'La fermeture doit être après l’ouverture.']);
+            $days = array_filter($data['days'], fn ($day, $weekday) => is_int($weekday) && $weekday >= 1 && $weekday <= 7, ARRAY_FILTER_USE_BOTH);
+            app(RestaurantLock::class)->run(function () use ($days) {
+                foreach ($days as $weekday => $day) {
+                    DB::table('opening_hours')->where('weekday', $weekday)->update(['is_open' => (bool) $day['is_open'], 'starts_at' => $day['starts_at'], 'ends_at' => $day['ends_at'], 'updated_at' => now()]);
+                }
+            });
+
+            return;
+        }
         $data = $request->validate(['weekday' => 'required|integer|between:1,7', 'is_open' => 'required|boolean', 'starts_at' => 'required|date_format:H:i', 'ends_at' => 'required|date_format:H:i|after:starts_at']);
         app(RestaurantLock::class)->run(fn () => DB::table('opening_hours')->where('weekday', $data['weekday'])->update([...$data, 'updated_at' => now()]));
     }
@@ -113,6 +128,28 @@ class AdminOperations
     {
         $data = $request->validate(['date' => 'required|date_format:Y-m-d', 'is_open' => 'required|boolean', 'starts_at' => 'required|date_format:H:i', 'ends_at' => 'required|date_format:H:i|after:starts_at', 'reason' => 'nullable|string|max:255']);
         app(RestaurantLock::class)->run(fn () => DB::table('opening_exceptions')->updateOrInsert(['date' => $data['date']], [...$data, 'created_at' => now(), 'updated_at' => now()]));
+    }
+
+    /**
+     * One click on a day of the month: an open day is closed, a closed day is opened (with the usual hours of that weekday).
+     * Going back to the usual state removes the exception instead of adding one. Existing orders are kept.
+     *
+     * @return bool whether the day is now open
+     */
+    public function toggleDay(string $date): bool
+    {
+        return app(RestaurantLock::class)->run(function () use ($date) {
+            $target = ! app(SlotService::class)->hours($date)['open'];
+            $usual = DB::table('opening_hours')->where('weekday', CarbonImmutable::parse($date)->isoWeekday())->first();
+            if ((bool) ($usual->is_open ?? false) === $target) {
+                DB::table('opening_exceptions')->where('date', $date)->delete();
+            } else {
+                DB::table('opening_exceptions')->updateOrInsert(['date' => $date], ['is_open' => $target, 'starts_at' => substr($usual->starts_at ?? '18:00', 0, 5), 'ends_at' => substr($usual->ends_at ?? '23:00', 0, 5),
+                    'reason' => $target ? 'Ouverture exceptionnelle' : 'Fermeture exceptionnelle', 'created_at' => now(), 'updated_at' => now()]);
+            }
+
+            return $target;
+        });
     }
 
     public function deleteException(int $exception): void

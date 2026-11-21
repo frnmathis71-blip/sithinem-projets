@@ -25,7 +25,7 @@
 </div>
 
 <div class="checkout-grid payment-settings">
-<form class="panel settings-form" method="post" action="{{ route('admin.payments.update') }}">@csrf @method('PATCH')
+<form class="panel settings-form" method="post" action="{{ route('admin.payments.update') }}" data-unsaved-warning>@csrf @method('PATCH')
     <fieldset class="settings-group"><legend>Moyens de paiement</legend>
     <input type="hidden" name="online_enabled" value="0"><label class="switch-row"><input type="checkbox" role="switch" name="online_enabled" value="1" @checked(old('online_enabled', $settings->online_enabled))><span><strong>Paiement en ligne par carte (SumUp)</strong><small>Coupe-circuit : désactivé, le bouton de paiement en ligne disparaît immédiatement du site. Les paiements déjà commencés restent suivis.</small></span></label>
     <input type="hidden" name="onsite_enabled" value="0"><label class="switch-row"><input type="checkbox" role="switch" name="onsite_enabled" value="1" @checked(old('onsite_enabled', $settings->onsite_enabled))><span><strong>Paiement sur place au retrait</strong><small>Le client règle au comptoir en venant chercher sa commande.</small></span></label>

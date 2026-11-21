@@ -1306,3 +1306,28 @@ html.cart-drawer-open { overflow:hidden; }
     .restaurant .filter-chip, .restaurant .catalog-filter-chips .text-button { flex:none; white-space:nowrap; }
     .restaurant .filter-chip { min-height:36px; padding:6px 12px; font-size:.78rem; }
 }
+
+/* Month calendar: the day opens its slots, a small button closes or opens that date. */
+.restaurant .month-day { position:relative; padding:0; }
+.restaurant .month-day-link { display:flex; flex-direction:column; gap:3px; height:100%; padding:10px; color:inherit; text-decoration:none; border-radius:inherit; }
+.restaurant .month-day-link:hover { color:var(--ink); background:#ffffff80; }
+.restaurant .month-day.today { box-shadow:inset 0 0 0 2px var(--ink); }
+.restaurant .month-day.past { opacity:.6; }
+.restaurant .month-day-toggle { position:absolute; right:6px; bottom:6px; margin:0; }
+.restaurant .month-day-toggle button { padding:3px 8px; border:1px solid var(--line); border-radius:999px; background:var(--surface); color:var(--ink); font:inherit; font-size:.66rem; font-weight:600; cursor:pointer; opacity:0; transition:opacity var(--motion-fast) ease-out; }
+.restaurant .month-day:hover .month-day-toggle button, .restaurant .month-day-toggle button:focus-visible { opacity:1; }
+.restaurant .month-day.open .month-day-toggle button:hover { border-color:var(--orange); color:var(--orange); }
+.restaurant .month-day:not(.open) .month-day-toggle button:hover { border-color:#4f8a5b; color:#2f6b3c; }
+@media (hover:none) { .restaurant .month-day-toggle button { opacity:1; } }
+@media (max-width:600px) { .restaurant .month-day-link { padding:5px 2px; } .restaurant .month-day-toggle { position:static; display:flex; justify-content:center; padding-bottom:4px; } .restaurant .month-day-toggle button { padding:2px 5px; font-size:.55rem; } }
+
+/* Hours of the week: one form, a copy link per day. */
+.restaurant .weekly-hours .hours-row { grid-template-columns:140px 120px minmax(0,1fr) auto; }
+.restaurant .hours-row .text-button { margin:0; font-size:.75rem; white-space:nowrap; }
+.restaurant .hours-error { grid-column:1 / -1; margin:0; color:#873d28; font-size:.8rem; }
+
+/* Back-office confirmations: a short message in the corner, gone after a few seconds. */
+.restaurant .toast { position:fixed; right:20px; bottom:20px; z-index:90; display:flex; align-items:flex-start; gap:12px; max-width:min(420px, calc(100% - 32px)); margin:0; padding:14px 14px 14px 16px; border:1px solid #cad9b8; border-radius:14px; background:#f3f7ef; color:var(--ink); box-shadow:var(--shadow-md); font-size:.86rem; animation:cookie-in .35s var(--motion-ease) both; }
+.restaurant .toast::before { content:'✓'; display:grid; place-items:center; flex:none; width:24px; height:24px; border-radius:50%; background:#4f8a5b; color:#fff; font-size:.75rem; font-weight:700; }
+.restaurant .toast button { flex:none; margin-left:auto; padding:0 4px; border:0; background:none; color:var(--muted); font-size:1.2rem; line-height:1; cursor:pointer; }
+.restaurant .toast.is-leaving { opacity:0; transform:translateY(8px); transition:opacity .25s ease-out, transform .25s ease-out; }

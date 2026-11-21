@@ -2,15 +2,20 @@
 <div class="section-heading"><div><p class="eyebrow">LE RYTHME DU RESTAURANT</p><h1>Calendrier d’ouverture</h1></div><a href="{{ route('admin.slots') }}">Consulter les créneaux →</a></div>
 <div class="notice">Les exceptions remplacent les horaires habituels. La fermeture d’une journée ne supprime aucune commande.</div>
 @include('restaurant.admin.month')
-<section class="panel weekly-hours"><div class="panel-head"><div><h2>Horaires habituels</h2><p class="muted">Activez les jours de service puis réglez l’heure d’ouverture et de fermeture. Chaque jour s’enregistre séparément.</p></div></div>
+<form class="panel weekly-hours" method="post" action="{{ route('admin.hours') }}" data-unsaved-warning>@csrf
+<div class="panel-head"><div><h2>Horaires habituels</h2><p class="muted">Activez les jours de service puis réglez l’heure d’ouverture et de fermeture. Un seul enregistrement pour toute la semaine.</p></div></div>
 @foreach($weekly as $day)
-<form class="hours-row" method="post" action="{{ route('admin.hours') }}">@csrf<input type="hidden" name="weekday" value="{{ $day->weekday }}">
+@php($old = old('days.'.$day->weekday))
+<div class="hours-row" data-hours-row>
 <strong>{{ [1 => 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'][$day->weekday] }}</strong>
-<input type="hidden" name="is_open" value="0"><label class="switch-row compact"><input type="checkbox" role="switch" name="is_open" value="1" @checked($day->is_open)><span class="switch-state"><span class="when-on">Ouvert</span><span class="when-off">Fermé</span></span></label>
-<div class="hours-times"><label><span class="sr-only">Heure d’ouverture</span><input name="starts_at" type="time" value="{{ substr($day->starts_at, 0, 5) }}" required></label><span aria-hidden="true">→</span><label><span class="sr-only">Heure de fermeture</span><input name="ends_at" type="time" value="{{ substr($day->ends_at, 0, 5) }}" required></label></div>
-<button class="button small secondary">Enregistrer</button></form>
+<input type="hidden" name="days[{{ $day->weekday }}][is_open]" value="0"><label class="switch-row compact"><input type="checkbox" role="switch" name="days[{{ $day->weekday }}][is_open]" value="1" @checked($old ? ($old['is_open'] ?? '0') === '1' : $day->is_open)><span class="switch-state"><span class="when-on">Ouvert</span><span class="when-off">Fermé</span></span></label>
+<div class="hours-times"><label><span class="sr-only">Heure d’ouverture</span><input name="days[{{ $day->weekday }}][starts_at]" type="time" value="{{ $old['starts_at'] ?? substr($day->starts_at, 0, 5) }}" required></label><span aria-hidden="true">→</span><label><span class="sr-only">Heure de fermeture</span><input name="days[{{ $day->weekday }}][ends_at]" type="time" value="{{ $old['ends_at'] ?? substr($day->ends_at, 0, 5) }}" required></label></div>
+<button type="button" class="text-button" data-copy-hours title="Appliquer ces horaires et cet état aux autres jours">Copier sur les autres jours</button>
+@error('days.'.$day->weekday.'.ends_at')<p class="hours-error">{{ $message }}</p>@enderror
+</div>
 @endforeach
-</section>
+<div class="form-savebar"><button class="button">Enregistrer les horaires de la semaine</button></div>
+</form>
 <div class="checkout-grid mt-6">
 <form class="panel exception-form" method="post" action="{{ route('admin.exceptions') }}">@csrf<h2>Ouverture ou fermeture exceptionnelle</h2>
 <label>Date<input type="date" name="date" value="{{ old('date') }}" required></label>

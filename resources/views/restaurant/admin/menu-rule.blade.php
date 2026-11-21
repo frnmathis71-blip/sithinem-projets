@@ -2,7 +2,7 @@
 <x-restaurant-layout :title="$archived ? 'Restaurer la formule' : ($rule->exists ? 'Modifier la formule' : 'Créer une formule')" :admin="true">
 <div class="section-heading"><div><p class="eyebrow">{{ $archived ? 'RETOUR SUR LA CARTE' : 'UNE FORMULE À VOTRE IMAGE' }}</p><h1>{{ $archived ? 'Restaurer '.$rule->label() : ($rule->exists ? 'Modifier '.$rule->label() : 'Créer une formule') }}</h1></div>@if($archived)<a href="{{ route('admin.archives') }}">← Retour aux archives</a>@else<a href="{{ route('admin.menu-rules') }}">← Les formules</a>@endif</div>
 @if($archived)<p class="notice">Cette formule est archivée depuis le {{ $rule->deleted_at?->timezone('Europe/Paris')->format('d/m/Y') }}. Vérifiez ou modifiez son prix et ses catégories, puis restaurez-la : elle sera de nouveau proposée si elle est active.</p>@endif
-<form method="post" action="{{ $archived ? route('admin.archives.restore', ['formula', $rule->id]) : route('admin.menu-rules.save', $rule->exists ? $rule->id : null) }}" enctype="multipart/form-data" class="checkout-grid" data-formula-admin>@csrf
+<form method="post" action="{{ $archived ? route('admin.archives.restore', ['formula', $rule->id]) : route('admin.menu-rules.save', $rule->exists ? $rule->id : null) }}" enctype="multipart/form-data" class="checkout-grid" data-formula-admin data-unsaved-warning>@csrf
 <section class="panel"><h2>Présentation et prix</h2>
 @php($menuCategories = app(\App\Services\MenuCategoryService::class)->ordered())
 @php($categoryChoice = (string) old('menu_category', $rule->menu_category_id ?? ''))
