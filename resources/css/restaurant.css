@@ -1185,3 +1185,45 @@ form:has([data-menu-category-select] option[value="new"]:checked) .menu-category
     .restaurant .cookie-banner > p { margin-bottom:12px; font-size:.78rem; }
     .restaurant .cookie-banner .cookie-form .button { min-height:44px; }
 }
+
+/* ==========================================================================
+   Admin quick search (Ctrl+K): field in the sidebar, window with live results.
+   ========================================================================== */
+.restaurant .admin-search-trigger { position:relative; display:flex; align-items:center; margin:0; }
+.restaurant .admin-search-trigger svg, .restaurant .admin-search-box svg { position:absolute; left:12px; width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; pointer-events:none; }
+.restaurant .admin-search-trigger svg { color:#b9c7bb; }
+.restaurant .admin-search-trigger input { margin:0!important; padding:9px 64px 9px 38px!important; border:1px solid #ffffff2e!important; border-radius:10px!important; background:#ffffff12!important; color:#fff!important; font-size:.84rem!important; cursor:pointer; }
+.restaurant .admin-search-trigger input::placeholder { color:#b9c7bb; }
+.restaurant .admin-search-trigger kbd { position:absolute; right:8px; padding:2px 6px; border:1px solid #ffffff33; border-radius:6px; color:#b9c7bb; font:600 .66rem/1.4 inherit; pointer-events:none; }
+.restaurant .admin-search { width:min(640px, calc(100% - 24px)); max-height:min(560px, calc(100vh - 80px)); margin:10vh auto auto; padding:0; border:1px solid var(--line); border-radius:20px; background:var(--surface); color:var(--ink); box-shadow:0 24px 64px #182b2147; overflow:hidden; }
+.restaurant .admin-search[open] { display:flex; flex-direction:column; }
+.restaurant .admin-search::backdrop { background:rgb(24 43 33 / 45%); -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px); }
+.restaurant .admin-search-box { position:relative; display:flex; align-items:center; margin:0; padding:12px 14px; border-bottom:1px solid var(--line); }
+.restaurant .admin-search-box svg { left:28px; color:var(--muted); }
+.restaurant .admin-search-box input { margin:0!important; padding:12px 70px 12px 42px!important; border:0!important; box-shadow:none!important; background:transparent!important; font-size:1.05rem!important; }
+.restaurant .admin-search-box kbd { position:absolute; right:22px; padding:2px 7px; border:1px solid var(--line); border-radius:6px; color:var(--muted); font:600 .68rem/1.4 inherit; }
+.restaurant .search-results { margin:0; padding:6px; list-style:none; overflow:auto; }
+.restaurant .search-results a { display:grid; grid-template-columns:62px minmax(0,1fr) auto auto; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; color:var(--ink); text-decoration:none; }
+.restaurant .search-results a:hover, .restaurant .search-results a[aria-selected=true] { background:var(--soft); color:var(--ink); }
+.restaurant .search-label { font-size:1.05rem; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.restaurant .search-results a > span:nth-child(2) { display:flex; flex-direction:column; min-width:0; }
+.restaurant .search-results b { overflow:hidden; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+.restaurant .search-results small { color:var(--muted); font-size:.76rem; }
+.restaurant .search-total { font-weight:600; font-variant-numeric:tabular-nums; }
+.restaurant .search-empty { padding:18px 12px; color:var(--muted); text-align:center; }
+.restaurant .admin-search-help { margin:0; padding:14px 18px 16px; color:var(--muted); font-size:.8rem; line-height:1.5; }
+.restaurant .search-page-form .inline-form input { flex:1; min-width:200px; }
+.restaurant ul.panel.search-results { margin-top:18px; padding:8px; }
+@media (max-width:600px) {
+    .restaurant .search-results a { grid-template-columns:52px minmax(0,1fr) auto; }
+    .restaurant .search-total { display:none; }
+    .restaurant .admin-search { margin-top:12px; }
+}
+@media (min-width:1025px) { .restaurant .admin-search-trigger { margin:2px 0 4px; } }
+@media (max-width:1024px) {
+    .restaurant .admin-search-trigger { flex:none; }
+    .restaurant .admin-search-trigger input { width:44px; min-height:40px; padding:9px 0 9px 40px!important; }
+    .restaurant .admin-search-trigger input::placeholder { color:transparent; }
+    .restaurant .admin-search-trigger kbd { display:none; }
+}
+.restaurant .admin-search-box input::-webkit-search-cancel-button, .restaurant .admin-search-trigger input::-webkit-search-cancel-button { -webkit-appearance:none; display:none; }

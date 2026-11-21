@@ -13,6 +13,7 @@ use App\Models\TimeSlot;
 use App\Services\AdminOperations;
 use App\Services\CatalogService;
 use App\Services\OrderPrintingService;
+use App\Services\OrderSearch;
 use App\Services\OrderService;
 use App\Services\SlotService;
 use App\Services\StatisticsService;
@@ -52,6 +53,18 @@ class AdminController extends Controller
         }
 
         return response()->json($data)->header('Cache-Control', 'no-store');
+    }
+
+    /** Quick search: JSON for the search window (Ctrl+K), a results page otherwise. */
+    public function search(Request $request, OrderSearch $search): View|JsonResponse
+    {
+        $term = mb_substr((string) $request->query('q', ''), 0, 100);
+        $orders = $search->find($term);
+        if ($request->wantsJson()) {
+            return response()->json(['results' => $orders->map(fn (Order $order) => OrderSearch::present($order))->values()->all()])->header('Cache-Control', 'no-store');
+        }
+
+        return view('restaurant.admin.search', ['term' => $term, 'results' => $orders->map(fn (Order $order) => OrderSearch::present($order))]);
     }
 
     public function orders(Request $request): View

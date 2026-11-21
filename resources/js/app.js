@@ -657,3 +657,72 @@ document.addEventListener('click', async event => {
         window.prompt('Copiez cette adresse :', button.dataset.copy);
     }
 });
+
+// Admin quick search: Ctrl+K (or ⌘K, or "/") opens a window that finds orders as you type.
+const searchDialog = document.querySelector('[data-admin-search]');
+if (searchDialog) {
+    const input = searchDialog.querySelector('[data-admin-search-input]');
+    const list = searchDialog.querySelector('[data-admin-search-results]');
+    const help = searchDialog.querySelector('[data-admin-search-help]');
+    const trigger = document.querySelector('[data-admin-search-trigger]');
+    let timer, controller, active = -1;
+    const items = () => [...list.querySelectorAll('a')];
+    const highlight = index => {
+        const links = items();
+        active = links.length ? (index + links.length) % links.length : -1;
+        links.forEach((link, i) => link.setAttribute('aria-selected', String(i === active)));
+        links[active]?.scrollIntoView({ block: 'nearest' });
+    };
+    const open = (value = '') => {
+        if (!searchDialog.open) searchDialog.showModal();
+        input.value = value;
+        input.focus();
+        search();
+    };
+    const search = () => {
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+            const term = input.value.trim();
+            help.hidden = term !== '';
+            if (term === '') { list.replaceChildren(); return; }
+            controller?.abort();
+            controller = new AbortController();
+            try {
+                const response = await fetch(searchDialog.dataset.url + '?q=' + encodeURIComponent(term), { headers: { Accept: 'application/json' }, signal: controller.signal });
+                if (!response.ok) throw new Error();
+                const { results } = await response.json();
+                list.replaceChildren(...(results.length ? results.map(result => {
+                    const item = document.createElement('li');
+                    const link = Object.assign(document.createElement('a'), { href: result.url });
+                    link.setAttribute('role', 'option');
+                    const label = Object.assign(document.createElement('strong'), { className: 'search-label', textContent: result.label });
+                    const who = document.createElement('span');
+                    who.append(Object.assign(document.createElement('b'), { textContent: result.customer }), Object.assign(document.createElement('small'), { textContent: result.pickup + ' · ' + result.number }));
+                    const status = Object.assign(document.createElement('span'), { className: 'badge status-' + result.status_key, textContent: result.status });
+                    const total = Object.assign(document.createElement('span'), { className: 'search-total', textContent: result.total });
+                    link.append(label, who, status, total);
+                    item.append(link);
+                    return item;
+                }) : [Object.assign(document.createElement('li'), { className: 'search-empty', textContent: 'Aucune commande ne correspond à « ' + term + ' ».' })]));
+                highlight(0);
+            } catch (error) {
+                if (error.name !== 'AbortError') list.replaceChildren(Object.assign(document.createElement('li'), { className: 'search-empty', textContent: 'La recherche n’a pas abouti. Réessayez.' }));
+            }
+        }, 180);
+    };
+    input.addEventListener('input', search);
+    input.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); highlight(active + (event.key === 'ArrowDown' ? 1 : -1)); }
+        if (event.key === 'Enter') { event.preventDefault(); const link = items()[active]; if (link) window.location.href = link.href; }
+    });
+    searchDialog.addEventListener('click', event => { if (event.target === searchDialog) searchDialog.close(); });
+    trigger?.addEventListener('submit', event => { event.preventDefault(); open(trigger.querySelector('input').value); });
+    trigger?.querySelector('input').addEventListener('focus', event => { event.target.blur(); open(event.target.value); });
+    document.addEventListener('keydown', event => {
+        const typing = event.target.closest('input, textarea, select, [contenteditable]');
+        if (((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') || (event.key === '/' && !typing)) {
+            event.preventDefault();
+            open();
+        }
+    });
+}

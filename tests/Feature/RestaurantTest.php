@@ -501,3 +501,21 @@ test('orders are numbered from 1 each pickup day and keep their number when resc
     $later = app(OrderService::class)->place($this->client, $tomorrow, '0612345678', (string) Str::uuid(), $this->cart);
     expect($later->number)->toBe('2-190926');
 });
+
+test('the admin quick search finds orders by daily number, day, name and phone', function () {
+    $first = restaurantPlace($this);
+    $tomorrow = app(SlotService::class)->forDate('2026-09-19')[0]['id'];
+    $nextDay = app(OrderService::class)->place($this->client, $tomorrow, '0612345678', (string) Str::uuid(), $this->cart);
+    $found = fn (string $term) => collect($this->actingAs($this->admin)->getJson(route('admin.search', ['q' => $term]))->assertOk()->json('results'))->pluck('number')->all();
+
+    expect($found('1'))->toBe(['1-190926', '1-180926'])
+        ->and($found('N°1'))->toBe(['1-190926', '1-180926'])
+        ->and($found('1-180926'))->toBe(['1-180926'])
+        ->and($found('190926'))->toBe(['1-190926'])
+        ->and($found(mb_strtolower(explode(' ', $first->customer_name)[0])))->toContain('1-180926')
+        ->and($found('06 12 34'))->toContain('1-190926')
+        ->and($found('#'.$nextDay->id))->toBe(['1-190926'])
+        ->and($found('inconnu'))->toBe([]);
+    $this->get(route('admin.search', ['q' => '1-180926']))->assertOk()->assertSee('N°1')->assertSee('1-180926');
+    $this->actingAs($this->client)->getJson(route('admin.search', ['q' => '1']))->assertForbidden();
+});
