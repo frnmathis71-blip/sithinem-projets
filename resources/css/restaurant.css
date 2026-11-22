@@ -1435,3 +1435,22 @@ html.kitchen-screen .restaurant .kitchen-toggle { border-color:#f5c26b; color:#f
     .restaurant .variant-dialog .variant-card { grid-template-columns:64px minmax(0,1fr) auto; grid-template-rows:auto; }
     .restaurant .variant-dialog .variant-card img:not(.veggie-logo) { grid-row:auto; width:64px; height:64px; }
 }
+@media (min-width:601px) {
+    /* Computers and tablets: a roomier variant choice (phones keep the bottom sheet). */
+    .restaurant .variant-dialog { width:min(960px, calc(100vw - 48px)); max-height:min(90dvh, 820px); border-radius:28px; }
+    .restaurant .variant-dialog-head { padding:32px 32px 22px; }
+    .restaurant .variant-dialog-head .eyebrow { font-size:.75rem; }
+    .restaurant .variant-dialog-head h2 { font-size:clamp(1.7rem, 3vw, 2.3rem); }
+    .restaurant .variant-dialog-sub { font-size:1rem; }
+    .restaurant .variant-dialog-close { width:48px; height:48px; font-size:1.7rem; }
+    .restaurant .variant-list { gap:16px; padding:24px 32px 32px; }
+    .restaurant .variant-dialog .variant-card { grid-template-columns:120px minmax(0,1fr); column-gap:20px; row-gap:10px; padding:14px 18px 14px 14px; border-radius:20px; }
+    .restaurant .variant-dialog .variant-card img:not(.veggie-logo) { width:120px; height:120px; border-radius:16px; }
+    .restaurant .variant-dialog .variant-card strong { font-size:1.15rem; }
+    .restaurant .variant-card-price { font-size:1.08rem; }
+    .restaurant .variant-card-action { padding:7px 18px!important; font-size:.88rem; }
+}
+
+/* Dish with a side: the two buttons sit side by side only when each has room for its words, else one under the other. */
+.restaurant .product-bottom.has-choice { grid-template-columns:repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); }
+.restaurant .product-bottom.has-choice .button { overflow-wrap:normal; word-break:normal; hyphens:none; }
