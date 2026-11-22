@@ -203,9 +203,15 @@ class StoreController extends Controller
         }
 
         $user = $request->user();
-        $paymentMethods = app(PaymentService::class)->allowedPaymentMethods($user, $user?->phone, $user ? null : app(PaymentService::class)->guestPhoneVerifiedAt($request->session(), null));
+        $payments = app(PaymentService::class);
+        $paymentMethods = $payments->allowedPaymentMethods($user, $user?->phone, $user ? null : $payments->guestPhoneVerifiedAt($request->session(), null));
+        // Without an account, paying on site is unlocked by verifying the phone by SMS right in the checkout form.
+        $verifiedGuestPhones = $user ? [] : array_keys(array_filter((array) $request->session()->get('verified_guest_phones', []), 'is_string'));
+        $guestPending = $request->session()->get('guest_pending_phone');
+        $guestPhone = ['verify' => ! $user && ! $request->routeIs('admin.*') && config('services.phone_verification.enabled') && $payments->settings()->onsite_enabled && ! $paymentMethods['onsite']['allowed'],
+            'pending' => is_string($guestPending) ? $guestPending : null, 'verified' => end($verifiedGuestPhones) ?: null];
 
-        return view('restaurant.cart', ['suggestions' => $request->routeIs('admin.*') || $lines === [] ? collect() : $this->suggestions($cart, $catalog, $date ? CarbonImmutable::parse($date.' 12:00', $settings->timezone) : null), 'lines' => $lines, 'discounts' => $discounts, 'hints' => $hints, 'total' => $total, 'date' => $date, 'slots' => $date ? $slots->forDate($date, $total) : [], 'settings' => $settings, 'bookingDates' => $bookingDates, 'weekdays' => $weekdays, 'paymentMethods' => $paymentMethods]);
+        return view('restaurant.cart', ['suggestions' => $request->routeIs('admin.*') || $lines === [] ? collect() : $this->suggestions($cart, $catalog, $date ? CarbonImmutable::parse($date.' 12:00', $settings->timezone) : null), 'lines' => $lines, 'discounts' => $discounts, 'hints' => $hints, 'total' => $total, 'date' => $date, 'slots' => $date ? $slots->forDate($date, $total) : [], 'settings' => $settings, 'bookingDates' => $bookingDates, 'weekdays' => $weekdays, 'paymentMethods' => $paymentMethods, 'guestPhone' => $guestPhone]);
     }
 
     /**

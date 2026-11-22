@@ -70,7 +70,7 @@ class PaymentService
             ! $required || $verified => null,
             $user !== null && $verifiable => 'Disponible une fois votre numéro de téléphone vérifié.',
             $user !== null => 'Le paiement sur place est réservé aux numéros de téléphone vérifiés : payez en ligne.',
-            $verifiable => 'Réservé aux clients dont le numéro est vérifié : connectez-vous et vérifiez votre numéro'.($online ? ', ou payez en ligne.' : '.'),
+            $verifiable => 'Réservé aux numéros vérifiés : vérifiez le vôtre par SMS'.($online ? ', ou payez en ligne.' : '.'),
             default => 'Le paiement sur place est réservé aux numéros de téléphone vérifiés : payez en ligne.',
         };
 
@@ -81,14 +81,19 @@ class PaymentService
     }
 
     /**
-     * Guest phone verification (to come): the SMS check will store each verified number in the session,
-     * as "verified_guest_phones" => [normalized phone => ISO date]. Until then, no guest phone is verified.
+     * Guest phone verification: GuestPhoneVerificationController stores each number verified by SMS in the session,
+     * as "verified_guest_phones" => [normalized phone => ISO date]. With a phone, only that number counts.
      */
     public function guestPhoneVerifiedAt(Session $session, ?string $phone): ?CarbonImmutable
     {
         $verified = array_filter((array) $session->get('verified_guest_phones', []), 'is_string');
         if ($phone !== null) {
-            $verified = array_intersect_key($verified, [app(PhoneVerificationService::class)->normalize($phone) => true]);
+            try {
+                $normalized = app(PhoneVerificationService::class)->normalize($phone);
+            } catch (ValidationException) {
+                return null;
+            }
+            $verified = array_intersect_key($verified, [$normalized => true]);
         }
         $latest = collect($verified)->sortDesc()->first();
 
