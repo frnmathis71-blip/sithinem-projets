@@ -1,4 +1,4 @@
-@php($basePrice = $rule ? $rule->price : app(\App\Services\PromotionService::class)->unitPrice($product)['price'])
+@php($basePrice = $rule ? app(\App\Services\PromotionService::class)->menuPrice($rule->price)['price'] : app(\App\Services\PromotionService::class)->unitPrice($product)['price'])
 <x-restaurant-layout :title="$rule ? $rule->label() : 'Choisir mon accompagnement'">
 <div class="section-heading story-heading"><div><p class="eyebrow">VOTRE MENU, À VOTRE GOÛT</p><h1>{{ $rule ? $rule->label() : $product->displayName() }}</h1>@if($rule?->description)<p>{{ $rule->description }}</p>@endif</div><a href="{{ $rule ? ($rule->menu_category_id ? route('menus.index', ['categorie' => $rule->menu_category_id]) : route('menus.index')) : route('menu') }}">← {{ $rule ? 'Les menus' : 'La carte' }}</a></div>
 <form method="post" action="{{ route('menus.add') }}" class="formula-story" data-formula-selection data-base-price="{{ $basePrice }}" data-pair="{{ $product ? '1' : '0' }}">@csrf

@@ -39,18 +39,10 @@
 <h2>9. Réclamations et garanties</h2>
 <p>Vérifiez votre commande au moment du retrait et signalez immédiatement toute erreur ou tout article manquant. Pour toute autre réclamation, contactez-nous{{ $phone ? ' au '.$phone : '' }}{{ config('site.privacy_email') ? ' ou à '.config('site.privacy_email') : '' }} en indiquant la référence de la commande. Ces conditions ne limitent pas les garanties légales dont vous bénéficiez, notamment la garantie légale de conformité (articles L217-3 et suivants du Code de la consommation) et la garantie des vices cachés (articles 1641 et suivants du Code civil).</p>
 
-<h2>10. Médiation de la consommation</h2>
-@if(config('site.mediator'))
-<p>En cas de litige non résolu après une réclamation écrite auprès du restaurant, vous pouvez recourir gratuitement au médiateur de la consommation : {{ config('site.mediator') }}@if(config('site.mediator_url')) — <a href="{{ config('site.mediator_url') }}" rel="noopener">{{ config('site.mediator_url') }}</a>@endif.</p>
-@else
-<p class="notice">Coordonnées du médiateur de la consommation à renseigner.</p>
-<p>En cas de litige non résolu après une réclamation écrite auprès du restaurant, vous pouvez recourir gratuitement à un médiateur de la consommation.</p>
-@endif
-
-<h2>11. Données personnelles</h2>
+<h2>10. Données personnelles</h2>
 <p>Les informations recueillies servent à traiter votre commande et à vous contacter pour son retrait. Leur utilisation et vos droits sont décrits dans la <a href="{{ route('privacy') }}">politique de confidentialité</a>.</p>
 
-<h2>12. Droit applicable</h2>
+<h2>11. Droit applicable</h2>
 <p>Les présentes CGV sont soumises au droit français. À défaut de résolution amiable, le litige relève des tribunaux compétents dans les conditions prévues par la loi.</p>
 </article>
 </x-restaurant-layout>

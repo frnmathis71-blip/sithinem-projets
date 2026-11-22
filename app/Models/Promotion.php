@@ -44,7 +44,7 @@ class Promotion extends Model
         'order' => 'Remise sur la commande',
     ];
 
-    public const TARGETS = ['all' => 'Tous les plats à la carte', 'category' => 'Une catégorie', 'product' => 'Un plat'];
+    public const TARGETS = ['all' => 'Toute la carte (menus et formules compris)', 'category' => 'Une catégorie', 'product' => 'Un plat'];
 
     protected $guarded = [];
 
