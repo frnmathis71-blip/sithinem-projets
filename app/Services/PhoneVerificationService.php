@@ -70,9 +70,11 @@ class PhoneVerificationService
         throw ValidationException::withMessages(['phone' => 'La vérification par SMS est réservée aux numéros français (métropole et outre-mer).']);
     }
 
-    public function limit(string $action, int $userId, string $phone, string $ip): void
+    /** @param int|string $who the account id, or "guest-<session id>" for a customer ordering without an account */
+    public function limit(string $action, int|string $who, string $phone, string $ip): void
     {
-        $limits = $action === 'send' ? [['user', (string) $userId, 1, 60], ['daily-user', (string) $userId, 10, 86400], ['phone', $phone, 5, 3600], ['ip', $ip, 20, 3600]] : [['user', (string) $userId, 5, 600], ['phone', $phone, 10, 600], ['ip', $ip, 50, 600]];
+        $who = (string) $who;
+        $limits = $action === 'send' ? [['user', $who, 1, 60], ['daily-user', $who, 10, 86400], ['phone', $phone, 5, 3600], ['ip', $ip, 20, 3600]] : [['user', $who, 5, 600], ['phone', $phone, 10, 600], ['ip', $ip, 50, 600]];
         foreach ($limits as [$scope, $value, $max, $seconds]) {
             $key = 'phone-'.$action.'-'.$scope.'-'.hash('sha256', $value);
             if (RateLimiter::tooManyAttempts($key, $max)) {

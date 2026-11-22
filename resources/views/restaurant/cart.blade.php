@@ -33,7 +33,7 @@
 {{-- Pickup days as chips (« Aujourd’hui », « Demain », « Ven. 28 nov. »): one tap shows that day's slots. --}}
 @php($today = \Carbon\CarbonImmutable::now($settings->timezone)->startOfDay())
 <nav class="day-picker" aria-label="Date de retrait" data-day-picker><p class="staff-legend day-picker-title">Date de retrait</p><div class="day-chips">@forelse($bookingDates as $day)@php($moment = \Carbon\CarbonImmutable::parse($day['date'], $settings->timezone)->locale('fr'))<a href="{{ route($staffOrder ? 'admin.orders.create' : 'cart', ['date' => $day['date']]) }}" @class(['day-chip', 'active' => $date === $day['date']]) @if($date === $day['date']) aria-current="date" @endif aria-label="{{ ucfirst($day['label']) }}"><span>{{ $moment->isSameDay($today) ? 'Aujourd’hui' : ($moment->isSameDay($today->addDay()) ? 'Demain' : ucfirst(rtrim($moment->translatedFormat('D'), '.')).'.') }}</span><strong>{{ $moment->format('j') }}</strong><small>{{ rtrim($moment->translatedFormat('M'), '.') }}</small></a>@empty<p class="notice">Aucune date ouverte à la réservation pour le moment.</p>@endforelse</div></nav>
-<form method="post" action="{{ route($staffOrder ? 'admin.orders.store' : 'orders.store') }}" data-checkout>@csrf <x-spam-trap /><input type="hidden" name="idempotency_key" value="{{ session('checkout_key') }}">
+<form method="post" action="{{ route($staffOrder ? 'admin.orders.store' : 'orders.store') }}" data-checkout>@csrf <x-spam-trap /><input type="hidden" name="idempotency_key" value="{{ session('checkout_key') }}"><input type="hidden" name="date" value="{{ $date }}">
 @if($staffOrder)
 <input type="hidden" name="expected_total" value="{{ $total }}">
 <fieldset class="staff-client"><legend>Client</legend>
@@ -51,13 +51,16 @@
 @php($smsCheck = (bool) config('services.phone_verification.enabled'))
 {{-- How the customer may pay comes from PaymentService::allowedPaymentMethods: card for anyone, on site with a verified phone. --}}
 @php($methods = $staffOrder ? [] : $paymentMethods)
-@php($canPay = $staffOrder || collect($methods)->contains('allowed', true))
+@php($guestSms = $guestPhone ?? ['verify' => false, 'pending' => null, 'verified' => null])
+@php($guestVerify = !$staffOrder && !$customer && $guestSms['verify'])
+@php($canPay = $staffOrder || $guestVerify || collect($methods)->contains('allowed', true))
 @if(!$staffOrder && !$customer && $canPay)
 <fieldset class="staff-client guest-client"><legend>Vos coordonnées</legend>
 <p class="muted">Commandez sans compte, ou <a href="{{ route('login') }}">connectez-vous</a> pour retrouver vos commandes.</p>
 <div class="two-fields"><div><label for="first-name">Prénom</label><input id="first-name" name="first_name" maxlength="120" required autocomplete="given-name" value="{{ old('first_name') }}"></div>
 <div><label for="last-name">Nom</label><input id="last-name" name="last_name" maxlength="120" required autocomplete="family-name" value="{{ old('last_name') }}"></div></div>
-<label for="phone">Téléphone pour le retrait</label><input id="phone" type="tel" name="phone" autocomplete="tel" maxlength="30" required value="{{ old('phone') }}" placeholder="06 12 34 56 78">
+<label for="phone">Téléphone pour le retrait</label><input id="phone" type="tel" name="phone" autocomplete="tel" maxlength="30" required value="{{ old('phone', $guestSms['verified'] ?? $guestSms['pending']) }}" placeholder="06 12 34 56 78">
+@if($guestSms['verified'])<p class="muted">Numéro vérifié : {{ $guestSms['verified'] }}</p>@endif
 </fieldset>
 @endif
 @if($staffOrder || $customer || $canPay)
@@ -74,16 +77,32 @@
 @if($staffOrder)
 <p class="payment-note">Paiement sur place lors du retrait.</p>
 @elseif($canPay)
-@php($method = old('payment_method', $methods['onsite']['allowed'] ? 'onsite' : 'online'))
+@php($method = old('payment_method', $methods['onsite']['allowed'] || ($guestVerify && !$methods['online']['allowed']) ? 'onsite' : 'online'))
 <fieldset class="payment-choice"><legend>Paiement</legend>
 @foreach(['online', 'onsite'] as $key)
 @php($option = $methods[$key])
-<label @class(['payment-option', 'unavailable' => !$option['allowed']])><input type="radio" name="payment_method" value="{{ $key }}" @checked($option['allowed'] && $method === $key) @disabled(!$option['allowed']) required><span>@if($key === 'online')<span style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>{{ $option['label'] }}</strong><span class="card-logos" style="display:inline-flex;flex-direction:row;gap:4px;{{ $option['allowed'] ? '' : 'opacity:.5' }}" aria-label="Cartes acceptées : CB, Visa, Mastercard">@foreach(['cb' => 'CB', 'visa' => 'Visa', 'mastercard' => 'Mastercard'] as $file => $brand)<img src="{{ asset('images/cards/'.$file.'.svg') }}" alt="{{ $brand }}" width="38" height="24" loading="lazy">@endforeach</span></span>@else<strong>{{ $option['label'] }}</strong>@endif<small>{{ $option['allowed'] ? $option['description'] : $option['reason'] }}@if(!$option['allowed'] && $key === 'onsite' && $customer && $smsCheck) <a href="{{ route('phone.show') }}">Vérifier mon numéro</a>@endif</small></span></label>
+@php($selectable = $option['allowed'] || ($key === 'onsite' && $guestVerify))
+<label @class(['payment-option', 'unavailable' => !$selectable])><input type="radio" name="payment_method" value="{{ $key }}" @checked($selectable && $method === $key) @disabled(!$selectable) required><span>@if($key === 'online')<span style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>{{ $option['label'] }}</strong><span class="card-logos" style="display:inline-flex;flex-direction:row;gap:4px;{{ $option['allowed'] ? '' : 'opacity:.5' }}" aria-label="Cartes acceptées : CB, Visa, Mastercard">@foreach(['cb' => 'CB', 'visa' => 'Visa', 'mastercard' => 'Mastercard'] as $file => $brand)<img src="{{ asset('images/cards/'.$file.'.svg') }}" alt="{{ $brand }}" width="38" height="24" loading="lazy">@endforeach</span></span>@else<strong>{{ $option['label'] }}</strong>@endif<small>{{ $option['allowed'] ? $option['description'] : ($key === 'onsite' && $guestVerify ? 'Vérifiez votre numéro par SMS pour payer sur place.' : $option['reason']) }}@if(!$option['allowed'] && $key === 'onsite' && $customer && $smsCheck) <a href="{{ route('phone.show') }}">Vérifier mon numéro</a>@endif</small></span></label>
 @endforeach
 </fieldset>
+@if($guestVerify)
+{{-- Shown once "on site" is chosen (CSS): the buttons send the checkout form to the verification routes, which give the typed fields back. --}}
+<div class="guest-phone-check" data-guest-phone-check>
+<p><strong>Vérification de votre numéro</strong><br><span class="muted">Le paiement sur place est réservé aux numéros vérifiés. Recevez un code par SMS au numéro saisi ci-dessus (numéros français uniquement).</span></p>
+@if($guestSms['pending'])
+<label for="guest-code">Code reçu sur {{ $guestSms['pending'] }}</label>
+<input id="guest-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" minlength="4" maxlength="10">
+<button class="button full" formaction="{{ route('guest-phone.check') }}" formnovalidate>Vérifier mon numéro</button>
+<button class="text-button" formaction="{{ route('guest-phone.send') }}" formnovalidate>Renvoyer un code</button>
+@else
+<button class="button full" formaction="{{ route('guest-phone.send') }}" formnovalidate>Recevoir un code par SMS</button>
+@endif
+@if(app(\App\Services\PhoneVerificationService::class)->simulated() && ($simulationCode = app(\App\Services\PhoneVerificationService::class)->previewCode($guestSms['pending'])))<p class="notice">Simulation locale : code <strong class="verification-preview">{{ $simulationCode }}</strong></p>@endif
+</div>
+@endif
 @endif
 @if($canPay)
-<button class="button full" @disabled(!collect($slots)->contains('selectable', true) || collect($lines)->contains('available', false))>{{ $staffOrder ? 'Enregistrer la commande' : 'Confirmer ma commande' }} · {{ number_format($total / 100, 2, ',', ' ') }} €</button>
+<button class="button full" @if($guestVerify) data-needs-verification @endif @disabled(!collect($slots)->contains('selectable', true) || collect($lines)->contains('available', false))>{{ $staffOrder ? 'Enregistrer la commande' : 'Confirmer ma commande' }} · {{ number_format($total / 100, 2, ',', ' ') }} €</button>
 @if(!$staffOrder)<p class="muted">En confirmant, vous acceptez nos <a href="{{ route('sales-terms') }}">conditions générales de vente</a>.</p>@endif
 @if(!$staffOrder && $methods['online']['allowed'])<p class="muted">Avec le paiement en ligne, vous êtes redirigé vers la page sécurisée de SumUp ; la commande est transmise au restaurant dès le paiement confirmé.</p>@endif
 @else
