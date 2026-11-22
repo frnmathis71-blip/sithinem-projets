@@ -70,7 +70,7 @@
 <p id="customer-message-help" class="muted">Allergies, ingrédient à retirer ou autre précision · 1 000 caractères maximum · <a href="{{ route('allergens') }}" target="_blank" rel="noopener">Voir le tableau des allergènes</a></p>
 @if($staffOrder || !$customer)
 @elseif($smsCheck && $customer->phone_verified_at)
-<p>Téléphone vérifié : {{ $customer->phone }} · <a href="{{ route('phone.show') }}">Modifier</a></p>
+<p>Téléphone vérifié : {{ $customer->phone }} · <a href="{{ route('account') }}#telephone">Modifier</a></p>
 <input type="hidden" name="phone" value="{{ $customer->phone }}">
 @else
 <label for="phone">Téléphone pour le retrait</label><input id="phone" type="tel" name="phone" autocomplete="tel" maxlength="30" required value="{{ old('phone', $phoneCheck['pending'] ?? $customer->phone) }}" placeholder="06 12 34 56 78">
@@ -108,7 +108,7 @@
 @if(!$staffOrder && $methods['online']['allowed'])<p class="muted">Avec le paiement en ligne, vous êtes redirigé vers la page sécurisée de SumUp ; la commande est transmise au restaurant dès le paiement confirmé.</p>@endif
 @else
 <div class="notice" role="status">@foreach($methods as $option)<p>{{ $option['label'] }} : {{ $option['reason'] }}</p>@endforeach</div>
-@if($smsCheck)<a class="button full" href="{{ route('phone.show') }}">Vérifier mon téléphone</a><p class="muted">Votre panier sera conservé.</p>@endif
+@if($smsCheck)<a class="button full" href="{{ route('account') }}#telephone">Vérifier mon téléphone</a><p class="muted">Votre panier sera conservé.</p>@endif
 @endif
 @else<p>{{ $paymentMethods['onsite']['reason'] ?? 'Connectez-vous pour confirmer votre commande.' }} Votre panier sera conservé.</p><a href="{{ route('login') }}" class="button full">Me connecter</a><a href="{{ route('register') }}" class="text-button">Créer un compte</a>@endif
 </form></section></div>

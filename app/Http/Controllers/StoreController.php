@@ -470,15 +470,9 @@ class StoreController extends Controller
         $phone = empty($data['phone']) ? null : app(PhoneVerificationService::class)->normalize($data['phone']);
         unset($data['phone']);
         $user->forceFill($data)->save();
+        // With SMS verification, the number only changes through the "Mon téléphone" card (code by SMS).
         if (! config('services.phone_verification.enabled')) {
             $user->forceFill(['phone' => $phone, 'pending_phone' => null, 'phone_verified_at' => $phone === $user->phone ? $user->phone_verified_at : null])->save();
-
-            return back()->with('success', 'Vos informations ont été enregistrées.');
-        }
-        if ($phone !== $user->phone) {
-            $user->forceFill(['pending_phone' => $phone])->save();
-
-            return redirect()->route('phone.show')->with('success', 'Vos informations sont enregistrées. Vérifiez votre nouveau numéro pour l’utiliser.');
         }
 
         return back()->with('success', 'Vos informations ont été enregistrées.');

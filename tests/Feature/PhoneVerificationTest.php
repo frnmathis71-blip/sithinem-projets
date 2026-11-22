@@ -36,7 +36,7 @@ function sentCode(): string
 
 test('a pending phone is normalized and approved only with the code sent by SMS', function () {
     Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 1], 201)]);
-    $this->actingAs($this->user)->get(route('phone.show'))->assertOk();
+    $this->actingAs($this->user)->get(route('phone.show'))->assertRedirect(route('account').'#telephone');
     $this->withSession(['cart' => ['product:1' => 2]])->post(route('phone.send'), ['phone' => '06 12 34 56 78'])->assertSessionHasNoErrors();
     expect($this->user->fresh()->pending_phone)->toBe('+33612345678');
     expect($this->user->fresh()->phone_verified_at)->toBeNull();
@@ -46,7 +46,7 @@ test('a pending phone is normalized and approved only with the code sent by SMS'
         && $request['recipient'] === '33612345678' && $request['sender'] === 'Sithinem' && $request['type'] === 'transactional');
     $wrong = $code === '000000' ? '111111' : '000000';
     $this->post(route('phone.check'), ['code' => $wrong])->assertSessionHasErrors('code');
-    $this->post(route('phone.check'), ['code' => $code, 'phone' => '+33799999999'])->assertRedirect(route('cart'))->assertSessionHas('cart', ['product:1' => 2]);
+    $this->post(route('phone.check'), ['code' => $code, 'phone' => '+33799999999'])->assertRedirect(route('account').'#telephone')->assertSessionHas('cart', ['product:1' => 2]);
     $user = $this->user->fresh();
     expect($user->phone)->toBe('+33612345678')->and($user->phone_verified_at)->not->toBeNull()->and($user->pending_phone)->toBeNull();
     Http::assertSentCount(1);
@@ -139,13 +139,6 @@ test('an approved code cannot be replayed', function () {
     $this->post(route('phone.check'), ['code' => $code])->assertSessionHasErrors('code');
 });
 
-test('changing a profile phone keeps the verified number until approval', function () {
-    $this->user->forceFill(['phone' => '+33612345678', 'phone_verified_at' => now()])->save();
-    $this->actingAs($this->user)->patch(route('account.update'), ['name' => 'Client', 'phone' => '0677777777'])->assertRedirect(route('phone.show'));
-    $user = $this->user->fresh();
-    expect($user->phone)->toBe('+33612345678')->and($user->pending_phone)->toBe('+33677777777')->and($user->phone_verified_at)->not->toBeNull();
-});
-
 test('order service rejects unverified or substituted phones even with a stale user model', function ($verified, $phone) {
     $this->user->forceFill(['phone' => '+33612345678', 'phone_verified_at' => $verified ? now() : null])->save();
     expect(fn () => app(OrderService::class)->place($this->user, 999, $phone, (string) Str::uuid(), []))->toThrow(ValidationException::class);
@@ -187,12 +180,12 @@ test('local simulation completes verification without sending SMS and rejects re
     Log::shouldReceive('channel')->with('single')->andReturn($logger);
     $this->actingAs($this->user)->post(route('phone.send'), ['phone' => '0612345678'])->assertSessionHasNoErrors();
     $this->user->refresh();
-    $this->get(route('phone.show'))->assertOk()->assertSee($code);
+    $this->get(route('account'))->assertOk()->assertSee($code);
     config(['services.phone_verification.simulate' => false]);
-    $this->get(route('phone.show'))->assertOk()->assertDontSee('verification-preview', false);
+    $this->get(route('account'))->assertOk()->assertDontSee('verification-preview', false);
     config(['services.phone_verification.simulate' => true]);
     $this->post(route('phone.check'), ['code' => '000000'])->assertSessionHasErrors('code');
-    $this->post(route('phone.check'), ['code' => $code])->assertRedirect(route('cart'))->assertSessionHasNoErrors();
+    $this->post(route('phone.check'), ['code' => $code])->assertRedirect(route('account').'#telephone')->assertSessionHasNoErrors();
     expect($this->user->fresh()->phone_verified_at)->not->toBeNull();
     expect(app(PhoneVerificationService::class)->check('+33612345678', $code))->toBeFalse();
     Http::assertNothingSent();
@@ -231,3 +224,31 @@ test('simulation is refused outside local even when explicitly enabled', functio
     expect(fn () => $service->check('+33612345678', '123456'))->toThrow(ValidationException::class);
     Http::assertNothingSent();
 })->with(['production', 'staging', 'testing']);
+
+test('customers verify their phone on the account page', function () {
+    Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 1], 201)]);
+    $this->actingAs($this->user)->get(route('account'))->assertOk()
+        ->assertSee('Mon téléphone')->assertSee('À vérifier')->assertSee('Recevoir un code par SMS')
+        ->assertSee('action="'.route('phone.send').'"', false)->assertDontSee('action="'.route('phone.check').'"', false);
+
+    $this->from(route('account'))->post(route('phone.send'), ['phone' => '06 12 34 56 78'])
+        ->assertRedirect(route('account').'#telephone')->assertSessionHas('success');
+    $this->get(route('account'))->assertSee('Code envoyé')->assertSee('Code reçu par SMS au 06 12 34 56 78')
+        ->assertSee('action="'.route('phone.check').'"', false)->assertSee('Renvoyer un code');
+
+    $this->post(route('phone.check'), ['code' => sentCode()])->assertRedirect(route('account').'#telephone')
+        ->assertSessionHas('success', 'Votre téléphone est vérifié.');
+    $this->get(route('account'))->assertSee('Vérifié')->assertSee('06 12 34 56 78')->assertSee('Changer de numéro')
+        ->assertDontSee('action="'.route('phone.check').'"', false);
+});
+
+test('saving the account details never changes or unverifies a verified phone', function () {
+    $this->user->forceFill(['phone' => '+33612345678', 'phone_verified_at' => now()])->save();
+    $this->actingAs($this->user)->patch(route('account.update'), ['first_name' => 'Léa', 'name' => 'Martin', 'phone' => '0677777777'])
+        ->assertSessionHasNoErrors()->assertSessionHas('success');
+    $user = $this->user->fresh();
+    expect($user->first_name)->toBe('Léa')->and($user->phone)->toBe('+33612345678')
+        ->and($user->phone_verified_at)->not->toBeNull()->and($user->pending_phone)->toBeNull();
+    $this->patch(route('account.update'), ['name' => 'Martin'])->assertSessionHasNoErrors();
+    expect($this->user->fresh()->phone)->toBe('+33612345678');
+});
