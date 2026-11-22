@@ -29,11 +29,10 @@ test('the sales terms describe only the payment methods that are switched on', f
     $this->get(route('sales-terms'))->assertSee('Paiement en ligne')->assertSee('SumUp')->assertSee('15 minutes');
 });
 
-test('the consumer mediator is shown when configured, flagged as missing otherwise', function () {
-    config(['site.mediator' => null]);
-    $this->get(route('sales-terms'))->assertSee('médiateur de la consommation à renseigner');
-
-    config(['site.mediator' => 'CM2C', 'site.mediator_url' => 'https://www.cm2c.net']);
-    $this->get(route('sales-terms'))->assertSee('CM2C')->assertSee('https://www.cm2c.net')
-        ->assertDontSee('à renseigner');
+test('the sales terms no longer contain a consumer mediation section', function () {
+    $this->get(route('sales-terms'))->assertOk()
+        ->assertDontSee('Médiation de la consommation')
+        ->assertDontSee('médiateur')
+        ->assertSee('10. Données personnelles')
+        ->assertSee('11. Droit applicable');
 });

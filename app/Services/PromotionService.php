@@ -19,7 +19,8 @@ use Illuminate\Support\Collection;
  * 2. "buy_get": with the prices from step 1, each promotion pairs bought dishes with reward dishes,
  *    the cheapest rewards first; a dish counts in one pairing only, across all such promotions;
  * 3. "order": the best order discount whose minimum is reached by the cart before any promotion.
- * Menus, formulas and grouped offers keep their own price but count towards an order minimum.
+ * A "discount" on the whole menu ("all") also lowers the price of menus and formulas; grouped offers
+ * keep their own price. All of them count towards an order minimum.
  */
 class PromotionService
 {
@@ -105,6 +106,25 @@ class PromotionService
     }
 
     /**
+     * Price of one menu or formula for a pickup day: only a "discount" on the whole menu ("all") lowers it.
+     *
+     * @return array{price: int, original: int, promotion: Promotion|null}
+     */
+    public function menuPrice(int $price, ?CarbonInterface $pickup = null): array
+    {
+        $best = null;
+        $cut = 0;
+        foreach ($this->validOn($pickup, 'discount') as $promotion) {
+            $amount = $promotion->cut($price);
+            if ($promotion->target_type === 'all' && $amount > $cut) {
+                [$best, $cut] = [$promotion, $amount];
+            }
+        }
+
+        return ['price' => $price - $cut, 'original' => $price, 'promotion' => $best];
+    }
+
+    /**
      * Lowest price shown on a card: the dish itself, or its cheapest variant.
      *
      * @return array{price: int, original: int, promotion: Promotion|null}
@@ -180,6 +200,15 @@ class PromotionService
                 }
                 for ($i = 0; $i < $line['quantity']; $i++) {
                     array_push($units, ...$parts);
+                }
+
+                continue;
+            }
+            if (in_array($line['item_type'], ['menu', 'dynamic_menu'], true)) {
+                $price = $this->menuPrice((int) $line['unit_price'], $pickup);
+                if ($price['promotion']) {
+                    $lines[$index]['unit_price'] = $price['price'];
+                    $lines[$index]['pricing_snapshot'] = [...($line['pricing_snapshot'] ?? []), 'original_price' => $price['original'], 'promotion_id' => $price['promotion']->id, 'promotion' => $price['promotion']->name];
                 }
 
                 continue;
@@ -261,7 +290,7 @@ class PromotionService
         return match ($type) {
             'category' => '« '.($this->categoryNames()[$id] ?? 'catégorie supprimée').' »',
             'product' => '« '.(Product::withTrashed()->whereKey($id)->value('name') ?? 'plat supprimé').' »',
-            default => 'tous les plats à la carte',
+            default => 'toute la carte (menus et formules compris)',
         };
     }
 

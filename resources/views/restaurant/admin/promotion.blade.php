@@ -35,7 +35,7 @@
         </div>
         <p class="muted">Le client doit ajouter l’article à son panier ; le moins cher est offert en premier. Avec « Les mêmes articles », « 1 acheté = 1 offert » demande 2 articles au panier.</p>
     </div>
-    <p class="muted">Les menus, formules et offres groupées gardent leur propre prix : seuls les plats commandés à la carte sont concernés.</p>
+    <p class="muted">Avec « Toute la carte », la remise s’applique aussi aux menus et formules. Avec une catégorie ou un plat, seuls les plats commandés à la carte sont concernés. Les offres groupées gardent toujours leur propre prix.</p>
 </section>
 <section class="panel"><h2><span data-promotion-show="discount buy_get">4.</span><span data-promotion-show="order">3.</span> La remise</h2>
     <div class="two-fields">

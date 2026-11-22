@@ -126,11 +126,32 @@ test('promotions follow their dates and weekdays, judged on the pickup day', fun
     expect(quoteCart($cart, '2026-09-22')['total'])->toBe(1400);
 });
 
-test('menus and formulas keep their price, dishes reserved to offers are never discounted', function () {
-    promo(['target_type' => 'all', 'value' => 50]);
+test('a discount on the whole menu lowers menus and formulas, not grouped offers', function () {
+    // Bug: the opening -10 % on the whole menu was not applied to the menus.
+    promo(['name' => 'Ouverture', 'target_type' => 'all', 'value' => 10]);
+    $rule = MenuRule::create(['name' => 'Formule', 'category_key' => 'starter,drink', 'price' => 800]);
+    $key = app(DynamicMenuService::class)->key(['starter' => $this->products['starter']->id, 'drink' => $this->products['drink']->id], $rule->id);
+    $quote = quoteCart([$key => 2, 'product:'.$this->products['main']->id => 1]);
+    expect($quote['lines'][0]['unit_price'])->toBe(720)
+        ->and($quote['lines'][0]['pricing_snapshot'])->toMatchArray(['rule_id' => $rule->id, 'original_price' => 800, 'promotion' => 'Ouverture'])
+        ->and($quote['lines'][1]['unit_price'])->toBe(1260)
+        ->and($quote['total'])->toBe(2700)->and($quote['subtotal'])->toBe(3000);
+
+    $grouped = app(PromotionService::class)->apply([['item_type' => 'offer', 'item_id' => 1, 'name' => 'Duo', 'composition' => [], 'quantity' => 1, 'unit_price' => 1500]]);
+    expect($grouped['total'])->toBe(1500)->and(app(PromotionService::class)->menuPrice(1500)['price'])->toBe(1350);
+
+    $this->get(route('menus.index'))->assertOk()->assertSee('<s class="old-price">8,00 €</s>', false)->assertSee('7,20 €');
+});
+
+test('a discount on a category or a dish leaves menus and formulas at their price', function () {
+    promo(['target_type' => 'category', 'target_id' => $this->categories['starter']->id, 'value' => 50]);
     $rule = MenuRule::create(['name' => 'Formule', 'category_key' => 'starter,drink', 'price' => 800]);
     $key = app(DynamicMenuService::class)->key(['starter' => $this->products['starter']->id, 'drink' => $this->products['drink']->id], $rule->id);
     expect(quoteCart([$key => 1])['total'])->toBe(800);
+});
+
+test('dishes reserved to offers are never discounted', function () {
+    promo(['target_type' => 'all', 'value' => 50]);
     $this->products['dessert']->update(['offer_only' => true]);
     expect(app(PromotionService::class)->unitPrice($this->products['dessert']->fresh())['price'])->toBe(500);
 });

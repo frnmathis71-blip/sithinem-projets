@@ -2,7 +2,7 @@
 
 ## Textes à finaliser
 
-Renseigner LEGAL_OPERATOR, LEGAL_ADDRESS, LEGAL_PRIVACY_EMAIL, LEGAL_HOST et LEGAL_RETENTION dans la configuration du serveur. Les pages /confidentialite et /cgu sont des projets adaptés aux fonctions existantes, pas une certification de conformité. Compléter les destinataires, transferts internationaux et modalités réelles de conservation. Aucune purge générale automatique n’est ajoutée. Les conditions générales de vente sont sur /cgv (`resources/views/restaurant/legal/sales-terms.blade.php`) : le règlement décrit suit les réglages d’« Encaissement », le médiateur de la consommation vient de LEGAL_MEDIATOR et LEGAL_MEDIATOR_URL (obligatoire, signalé « à renseigner » tant qu’il manque). Le panier rappelle qu’en confirmant, le client accepte les CGV. Texte à faire relire avant l’ouverture.
+Renseigner LEGAL_OPERATOR, LEGAL_ADDRESS, LEGAL_PRIVACY_EMAIL, LEGAL_HOST et LEGAL_RETENTION dans la configuration du serveur. Les pages /confidentialite et /cgu sont des projets adaptés aux fonctions existantes, pas une certification de conformité. Compléter les destinataires, transferts internationaux et modalités réelles de conservation. Aucune purge générale automatique n’est ajoutée. Les conditions générales de vente sont sur /cgv (`resources/views/restaurant/legal/sales-terms.blade.php`) : le règlement décrit suit les réglages d’« Encaissement » (pas de section médiation, retirée à la demande de la cliente). Le panier rappelle qu’en confirmant, le client accepte les CGV. Texte à faire relire avant l’ouverture.
 
 ## HTTPS
 

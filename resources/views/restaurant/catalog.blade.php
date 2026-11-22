@@ -56,7 +56,7 @@
         @endif
         @php($kind = $item instanceof \App\Models\Offer ? 'offer' : ($item instanceof \App\Models\Menu ? 'menu' : 'product'))
         @php($variants = $kind === 'product' && $item->has_variants)
-        @php($sale = $kind === 'product' ? $promotions->cardPrice($item) : null)
+        @php($sale = match ($kind) { 'product' => $promotions->cardPrice($item), 'menu' => $promotions->menuPrice($item->price), default => null })
         @php($available = $variants ? $item->variants->contains(fn($variant) => $catalog->available($variant)) : $catalog->available($item))
         @php($allergenCodes = $kind === 'product' ? $item->allergenCodes() : null)
         <article class="product-card" @if($kind === 'product') data-catalog-card @endif data-filter-card @if($sections) data-group="{{ $section }}" @endif @if($allergenCodes !== null) data-allergens="{{ implode(' ', $allergenCodes) }}" @endif @if($item instanceof \App\Models\Product && $item->isVeggie()) data-veggie @endif>
