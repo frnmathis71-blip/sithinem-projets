@@ -17,7 +17,7 @@ class OrderPresenter
         $summary = app(PaymentService::class)->summary($order);
 
         return [
-            'id' => $order->id, 'number' => $order->number, 'status' => $order->status, 'status_label' => Order::STATUSES[$order->status],
+            'id' => $order->id, 'number' => $order->number, 'label' => $order->label(), 'status' => $order->status, 'status_label' => Order::STATUSES[$order->status],
             'source' => $order->getAttribute('source') ?? 'online', 'source_label' => self::SOURCES[$order->getAttribute('source') ?? 'online'] ?? 'Site internet',
             'customer_name' => $order->customer_name, 'phone' => $order->phone, 'total' => $order->total,
             'paid' => $order->paid_at !== null, 'payment_method' => $order->payment_method, 'payment_label' => $summary['label'], 'payment_lines' => $summary['lines'],

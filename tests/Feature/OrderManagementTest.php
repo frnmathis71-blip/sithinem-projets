@@ -126,7 +126,7 @@ test('the home page shows the order on its way at the top, until it is completed
     $this->get(route('home'))->assertOk()->assertDontSee('Votre commande en cours');
 
     $this->actingAs($this->client)->get(route('home'))->assertOk()
-        ->assertSeeInOrder(['Votre commande en cours', 'Commande #'.$this->order->id, 'Reçue', 'Retrait aujourd’hui à', 'Suivre ma commande', 'VOTRE RENDEZ-VOUS GOURMAND'])
+        ->assertSeeInOrder(['Votre commande en cours', 'Commande '.$this->order->label(), 'Reçue', 'Retrait aujourd’hui à', 'Suivre ma commande', 'VOTRE RENDEZ-VOUS GOURMAND'])
         ->assertSee('data-order-tracking', false);
 
     app(OrderService::class)->changeStatus($this->order, $this->admin, 'preparing');

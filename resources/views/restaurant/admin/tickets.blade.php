@@ -42,7 +42,7 @@
         <article class="ticket" data-ticket="{{ $order->id }}">
             <header>
                 <strong>SITHINEM</strong>
-                <h1>Commande #{{ $order->id }}</h1>
+                <h1>Commande {{ $order->label() }}</h1>
                 <p>{{ $order->number }}</p>
                 <p>{{ $order->slot->date->format('d/m/Y') }} · Retrait {{ substr($order->slot->starts_at, 0, 5) }}</p>
                 <p>{{ $order->customer_name }}</p>

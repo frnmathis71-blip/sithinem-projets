@@ -52,7 +52,7 @@ class SendOrderPush implements ShouldBeUnique, ShouldQueue
                 if (in_array($subscription->endpoint_hash, $delivered, true)) {
                     continue;
                 }
-                $report = $webPush->sendOneNotification(Subscription::create(['endpoint' => $subscription->endpoint, 'publicKey' => $subscription->public_key, 'authToken' => $subscription->auth_token, 'contentEncoding' => 'aes128gcm']), json_encode(['title' => 'Nouvelle commande #'.$order->id, 'body' => $order->customer_name.' — retrait à '.substr($order->slot->starts_at, 0, 5).' — '.number_format($order->total / 100, 2, ',', ' ').' €', 'tag' => 'order-'.$order->id, 'url' => route('admin.orders.show', $order)], JSON_THROW_ON_ERROR));
+                $report = $webPush->sendOneNotification(Subscription::create(['endpoint' => $subscription->endpoint, 'publicKey' => $subscription->public_key, 'authToken' => $subscription->auth_token, 'contentEncoding' => 'aes128gcm']), json_encode(['title' => 'Nouvelle commande '.$order->label(), 'body' => $order->customer_name.' — retrait à '.substr($order->slot->starts_at, 0, 5).' — '.number_format($order->total / 100, 2, ',', ' ').' €', 'tag' => 'order-'.$order->id, 'url' => route('admin.orders.show', $order)], JSON_THROW_ON_ERROR));
                 if ($report->isSuccess()) {
                     $delivered[] = $subscription->endpoint_hash;
                     DB::table('notification_outbox')->where('id', $this->outboxId)->update(['delivered_endpoints' => json_encode($delivered, JSON_THROW_ON_ERROR)]);

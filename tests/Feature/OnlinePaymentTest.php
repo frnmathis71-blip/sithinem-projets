@@ -383,7 +383,7 @@ test('a mismatching paid amount is not accepted and is refunded', function () {
 
 test('the payment settings page shows the credentials state, never the key, and logs who changed what', function () {
     $this->actingAs($this->admin)->get(route('admin.payments'))->assertOk()->assertSee('Paramètres d’encaissement')
-        ->assertSee('Identifiants de test : <strong>configurés</strong>', false)->assertSee('Identifiants de production : <strong>manquants</strong>', false)
+        ->assertSee('<span>Identifiants de test</span><span class="status-pill ok">configurés</span>', false)->assertSee('<span>Identifiants de production</span><span class="status-pill off">manquants</span>', false)
         ->assertDontSee('sup_sk_test_secret')->assertSee(route('payments.sumup.webhook'));
     $form = ['online_enabled' => '1', 'onsite_enabled' => '1', 'sumup_mode' => 'test', 'onsite_requires_verified_phone' => '1', 'payment_timeout_minutes' => 20,
         'online_disabled_message' => 'Bientôt de retour.', 'online_label' => 'Carte bancaire', 'online_description' => '', 'onsite_label' => 'Au comptoir', 'onsite_description' => 'Espèces ou carte',

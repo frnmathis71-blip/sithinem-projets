@@ -7,7 +7,7 @@
 ])
 <x-restaurant-layout title="Paiement de votre commande">
 <section class="panel payment-return" data-payment-state="{{ $state }}" data-status-url="{{ route('orders.payment.status', $order) }}" aria-live="polite">
-    <p class="eyebrow">COMMANDE #{{ $order->id }} · {{ number_format($order->total / 100, 2, ',', ' ') }} €</p>
+    <p class="eyebrow">COMMANDE {{ $order->label() }} · {{ number_format($order->total / 100, 2, ',', ' ') }} €</p>
     <h1 data-payment-title>{{ $messages[$state][0] }}</h1>
     <p data-payment-text>{{ $messages[$state][1] }}</p>
     @if($state === 'failed')

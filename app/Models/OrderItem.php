@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Cache;
 /**
  * @property int $quantity
  * @property int $unit_price
- * @property array<int, array{name: string, quantity: int}> $composition
+ * @property array<int, array{name: string, quantity: int, product_id?: int, category?: string, step?: string, included?: bool, price?: int, supplement?: int}> $composition
  * @property array<string, mixed>|null $pricing_snapshot
  */
 class OrderItem extends Model

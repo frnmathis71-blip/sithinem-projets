@@ -3,7 +3,7 @@
     <div class="section-heading"><div><p class="eyebrow">{{ $archived ? 'RETOUR SUR LA CARTE' : 'LE SOIN DU DÉTAIL' }}</p><h1>{{ $archived ? 'Restaurer '.$item->name : ($item->exists ? 'Modifier '.$item->name : ['product' => 'Nouveau plat', 'menu' => 'Nouveau menu', 'offer' => 'Nouvelle offre'][$kind]) }}</h1></div>@if($archived)<a href="{{ route('admin.archives') }}">← Retour aux archives</a>@else<a href="{{ route('admin.card') }}">← Retour à la carte</a>@endif</div>
     @if($kind === 'offer' && !$item->exists && !$archived)@include('restaurant.admin.offer-tabs', ['active' => 'grouped'])@endif
     @if($archived)<p class="notice">{{ $kind === 'offer' ? 'Cette offre est archivée' : 'Ce plat est archivé' }} depuis le {{ $item->deleted_at?->timezone('Europe/Paris')->format('d/m/Y') }}. Vérifiez ou modifiez les informations ci-dessous{{ $kind === 'offer' ? ', notamment la période de validité et la composition,' : '' }} puis restaurez-{{ $kind === 'offer' ? 'la' : 'le' }} : {{ $kind === 'offer' ? 'elle sera' : 'il sera' }} de nouveau proposé{{ $kind === 'offer' ? 'e' : '' }} à la vente si {{ $kind === 'offer' ? 'elle est disponible' : 'il est disponible' }}.</p>@endif
-    <form method="post" action="{{ $archived ? route('admin.archives.restore', [$kind, $item->id]) : route('admin.catalog.save', [$kind, $item->id]) }}" enctype="multipart/form-data" class="checkout-grid">
+    <form data-unsaved-warning method="post" action="{{ $archived ? route('admin.archives.restore', [$kind, $item->id]) : route('admin.catalog.save', [$kind, $item->id]) }}" enctype="multipart/form-data" class="checkout-grid">
         @csrf
         <section class="panel">
             <h2>Présentation</h2>
@@ -27,6 +27,13 @@
                 <input type="hidden" name="veggie" value="0">
                 <label class="checkbox-label"><input type="checkbox" name="veggie" value="1" @checked(old('veggie', $item->veggie ?? false))> <img class="veggie-logo" src="{{ asset('images/veggie.svg') }}" alt=""> Plat veggie</label>
                 <p class="muted">Le logo veggie s’affiche dans la description du plat sur la carte. Pour un plat à déclinaisons, cochez plutôt les déclinaisons concernées.</p>
+                @php($allergensKnown = (bool) old('allergens_known', $item->exists ? $item->allergens !== null : false))
+                @php($allergenChoice = old('allergens', $item->allergens ?? []))
+                <fieldset class="allergen-fields">
+                    <legend>Allergènes</legend>
+                    <input type="hidden" name="allergens_known" value="0"><label class="switch-row"><input type="checkbox" role="switch" name="allergens_known" value="1" @checked($allergensKnown)><span><strong>Allergènes renseignés pour ce plat</strong><small>Cochez ci-dessous ceux qui entrent dans la recette (aucun coché = aucun des 14). Tant que ce n’est pas activé, le plat est masqué quand un client filtre la carte par allergène. Les déclinaisons suivent le plat.</small></span></label>
+                    <div class="allergen-chips">@foreach(\App\Models\Product::ALLERGENS as $code => $label)<label class="allergen-chip"><input type="checkbox" name="allergens[]" value="{{ $code }}" @checked(in_array($code, $allergenChoice, true))> {{ $label }}</label>@endforeach</div>
+                </fieldset>
             @endif
             @php($limitDays = (bool) old('limit_weekdays', $item->weekdays() !== null))
             <input type="hidden" name="limit_weekdays" value="0">

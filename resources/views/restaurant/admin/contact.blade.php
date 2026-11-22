@@ -1,7 +1,7 @@
 <x-restaurant-layout title="Contact" :admin="true">
 <div class="section-heading"><div><p class="eyebrow">VOS COORDONNÉES</p><h1>Contact</h1></div><a href="{{ route('contact') }}">Voir la page Contact</a></div>
 <div class="checkout-grid">
-<form class="panel" method="post" action="{{ route('admin.contact.update') }}">@csrf @method('PATCH')
+<form class="panel" method="post" action="{{ route('admin.contact.update') }}" data-unsaved-warning>@csrf @method('PATCH')
 <h2>Téléphone du restaurant</h2>
 <p>Ce numéro s’affiche sur la page Contact du site. Sur téléphone, vos clients peuvent vous appeler d’un simple toucher.</p>
 <label>Numéro de téléphone<input name="contact_phone" type="tel" autocomplete="tel" maxlength="30" placeholder="01 23 45 67 89" value="{{ old('contact_phone', $settings->contact_phone) }}"></label>

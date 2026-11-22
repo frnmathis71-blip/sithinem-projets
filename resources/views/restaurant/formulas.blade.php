@@ -9,7 +9,7 @@
 @else
 @if($group)<p><a class="button secondary menu-back" href="{{ route('menus.index') }}#carte" data-catalog-switch>← Retour aux catégories</a></p>@endif
 <div class="product-grid">@forelse($rules as $rule)<article class="product-card">@if($rule->image)<img class="product-image" src="{{ Storage::disk('public')->url($rule->image) }}" alt="{{ $rule->label() }}" loading="lazy">@endif<div class="product-content"><span class="eyebrow">FORMULE À PERSONNALISER</span><h2>{{ $rule->label() }}</h2>@if($rule->description)<p>{{ $rule->description }}</p>@endif<p>{{ $rule->categoryLabel() }}</p>@if(in_array('main', $rule->categories()))<p class="muted">Accompagnement au choix compris.</p>@elseif(in_array('chef_main', $rule->categories()))<p class="muted">Garniture du chef déjà incluse.</p>@endif<div class="product-bottom"><strong>{{ number_format($rule->price / 100, 2, ',', ' ') }} €</strong>@if(in_array($rule->id, $unavailable ?? [], true))<button class="button small" disabled>Momentanément indisponible</button>@else<a class="button small" href="{{ route('menus.show', $rule) }}">Choisir ce menu</a>@endif</div></div></article>
-@empty<div class="empty-state"><h2>Les menus se préparent</h2><p>Découvrez les produits à la carte en attendant nos prochaines formules.</p><a class="button" href="{{ route('menu') }}">Voir la carte</a></div>@endforelse</div>
+@empty<div class="empty-state"><x-empty-art/><h2>Les menus se préparent</h2><p>Découvrez les produits à la carte en attendant nos prochaines formules.</p><a class="button" href="{{ route('menu') }}">Voir la carte</a></div>@endforelse</div>
 @endif
 </section>
 </x-restaurant-layout>

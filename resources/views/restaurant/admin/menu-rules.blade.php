@@ -1,7 +1,7 @@
 <x-restaurant-layout title="Formules de menu" :admin="true">
 <div class="section-heading"><div><p class="eyebrow">VOS FORMULES, LEURS ENVIES</p><h1>Formules de menu</h1><p>Définissez les catégories et le prix. Vos clients choisissent d’abord une catégorie de menus, puis leur formule.</p></div><a class="button" href="{{ route('admin.menu-rules.create') }}">Créer une formule +</a></div>
 @if($rules->isEmpty() && $menuCategories->isEmpty())
-<div class="empty-state"><h2>Votre première formule</h2><p>Choisissez sa catégorie de menus et ses plats, donnez-lui un nom et fixez son prix.</p><a class="button" href="{{ route('admin.menu-rules.create') }}">Créer une formule</a></div>
+<div class="empty-state"><x-empty-art/><h2>Votre première formule</h2><p>Choisissez sa catégorie de menus et ses plats, donnez-lui un nom et fixez son prix.</p><a class="button" href="{{ route('admin.menu-rules.create') }}">Créer une formule</a></div>
 @endif
 @php($categoryCount = $menuCategories->count())
 @foreach($menuCategories as $menuCategory)

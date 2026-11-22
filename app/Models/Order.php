@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\Cache;
  * @property int $id
  * @property int|null $user_id
  * @property int $time_slot_id
- * @property string $number
+ * @property string $number "12-221126" (12th order to collect that day), or "SN-…" for older orders
+ * @property string|null $number_date
+ * @property int|null $daily_number
  * @property string $status
  * @property string $customer_name
  * @property string $phone
@@ -59,6 +61,12 @@ class Order extends Model
         'completed' => ['ready'],
         'cancelled' => [],
     ];
+
+    /** Short name shown to people: "N°12" (12th order of its pickup day), or "#id" for orders numbered before daily numbers. */
+    public function label(): string
+    {
+        return $this->daily_number ? 'N°'.$this->daily_number : '#'.$this->id;
+    }
 
     public function isActive(): bool
     {

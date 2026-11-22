@@ -6,7 +6,7 @@
 <x-restaurant-layout :title="$promotion->exists ? 'Modifier l’offre promotionnelle' : 'Nouvelle offre promotionnelle'" :admin="true">
 <div class="section-heading"><div><p class="eyebrow">DES PRIX QUI DONNENT ENVIE</p><h1>{{ $promotion->exists ? 'Modifier « '.$promotion->name.' »' : 'Nouvelle offre' }}</h1></div><a href="{{ route('admin.card', ['offres' => 'promotions']) }}#offres">← Retour aux offres</a></div>
 @unless($promotion->exists)@include('restaurant.admin.offer-tabs', ['active' => 'promotion'])@endunless
-<form method="post" action="{{ route('admin.promotions.save', $promotion->exists ? $promotion->id : null) }}" class="promotion-form" data-promotion-form>@csrf
+<form data-unsaved-warning method="post" action="{{ route('admin.promotions.save', $promotion->exists ? $promotion->id : null) }}" class="promotion-form" data-promotion-form>@csrf
 <section class="panel"><h2>1. Le type d’offre</h2>
     <div class="promotion-types">
         <label class="promotion-type"><input type="radio" name="type" value="discount" @checked($type === 'discount')><strong>Remise sur des articles</strong><span>Le prix apparaît barré sur la carte. Ex. : « -5 % sur les desserts », « -1 € sur le bò bún ».</span></label>

@@ -105,6 +105,26 @@ class CatalogManagementService
         });
     }
 
+    /**
+     * Order of the dishes inside their menu card category, as dragged in the back office (first id first).
+     *
+     * @param  list<int>  $ids
+     */
+    public function reorder(array $ids): void
+    {
+        app(RestaurantLock::class)->run(function () use ($ids) {
+            foreach ($ids as $position => $id) {
+                Product::query()->whereKey($id)->whereNull('parent_id')->update(['position' => $position + 1]);
+            }
+        });
+    }
+
+    /** "En rupture" switch of the menu card list: the dish (and so its variants) stops or starts being sold. */
+    public function setAvailable(Product $product, bool $available): void
+    {
+        app(RestaurantLock::class)->run(fn () => $product->update(['available' => $available]));
+    }
+
     public function cents(string $price): int
     {
         [$whole, $fraction] = array_pad(explode('.', str_replace(',', '.', $price)), 2, '');

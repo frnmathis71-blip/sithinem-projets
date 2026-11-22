@@ -26,14 +26,15 @@ if (slotGrid) {
             const legend = slotGrid.querySelector('legend');
             slotGrid.replaceChildren(...(legend ? [legend] : []), ...open.map(slot => {
                 const label = document.createElement('label');
-                label.className = 'slot-option';
+                const almostFull = slot.status === 'Presque complet';
+                label.className = 'slot-option' + (almostFull ? ' almost-full' : '');
                 label.dataset.slot = slot.id;
                 const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'slot_id', value: slot.id, required: true, checked: String(slot.id) === chosen });
                 const time = document.createElement('strong');
                 time.textContent = slot.start;
                 const state = document.createElement('span');
                 state.dataset.slotLabel = '';
-                state.textContent = slot.reason ?? 'Disponible';
+                state.textContent = almostFull ? 'Bientôt complet' : 'Disponible';
                 label.append(input, time, state);
                 return label;
             }));
@@ -185,7 +186,7 @@ function createOrderMode(refresh) {
     document.addEventListener('visibilitychange', keepAwake);
 
     const fill = order => {
-        $('[data-order-alert-number]').textContent = `#${order.id}`;
+        $('[data-order-alert-number]').textContent = order.label ?? `#${order.id}`;
         $('[data-order-alert-customer]').textContent = order.customer_name ?? '';
         $('[data-order-alert-source]').textContent = order.source_label;
         $('[data-order-alert-time]').textContent = order.slot.start;
@@ -642,4 +643,374 @@ if (promotionForm) {
     };
     promotionForm.addEventListener('change', refresh);
     refresh();
+}
+
+// Admin: "Copier" buttons put their value on the clipboard and confirm for a moment.
+document.addEventListener('click', async event => {
+    const button = event.target.closest('[data-copy]');
+    if (!button) return;
+    try {
+        await navigator.clipboard.writeText(button.dataset.copy);
+        const label = button.textContent;
+        button.textContent = 'Copié ✓';
+        setTimeout(() => { button.textContent = label; }, 1800);
+    } catch {
+        window.prompt('Copiez cette adresse :', button.dataset.copy);
+    }
+});
+
+// Admin quick search: Ctrl+K (or ⌘K, or "/") opens a window that finds orders as you type.
+const searchDialog = document.querySelector('[data-admin-search]');
+if (searchDialog) {
+    const input = searchDialog.querySelector('[data-admin-search-input]');
+    const list = searchDialog.querySelector('[data-admin-search-results]');
+    const help = searchDialog.querySelector('[data-admin-search-help]');
+    const trigger = document.querySelector('[data-admin-search-trigger]');
+    let timer, controller, active = -1;
+    const items = () => [...list.querySelectorAll('a')];
+    const highlight = index => {
+        const links = items();
+        active = links.length ? (index + links.length) % links.length : -1;
+        links.forEach((link, i) => link.setAttribute('aria-selected', String(i === active)));
+        links[active]?.scrollIntoView({ block: 'nearest' });
+    };
+    const open = (value = '') => {
+        if (!searchDialog.open) searchDialog.showModal();
+        input.value = value;
+        input.focus();
+        search();
+    };
+    const search = () => {
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+            const term = input.value.trim();
+            help.hidden = term !== '';
+            if (term === '') { list.replaceChildren(); return; }
+            controller?.abort();
+            controller = new AbortController();
+            try {
+                const response = await fetch(searchDialog.dataset.url + '?q=' + encodeURIComponent(term), { headers: { Accept: 'application/json' }, signal: controller.signal });
+                if (!response.ok) throw new Error();
+                const { results } = await response.json();
+                list.replaceChildren(...(results.length ? results.map(result => {
+                    const item = document.createElement('li');
+                    const link = Object.assign(document.createElement('a'), { href: result.url });
+                    link.setAttribute('role', 'option');
+                    const label = Object.assign(document.createElement('strong'), { className: 'search-label', textContent: result.label });
+                    const who = document.createElement('span');
+                    who.append(Object.assign(document.createElement('b'), { textContent: result.customer }), Object.assign(document.createElement('small'), { textContent: result.pickup + ' · ' + result.number }));
+                    const status = Object.assign(document.createElement('span'), { className: 'badge status-' + result.status_key, textContent: result.status });
+                    const total = Object.assign(document.createElement('span'), { className: 'search-total', textContent: result.total });
+                    link.append(label, who, status, total);
+                    item.append(link);
+                    return item;
+                }) : [Object.assign(document.createElement('li'), { className: 'search-empty', textContent: 'Aucune commande ne correspond à « ' + term + ' ».' })]));
+                highlight(0);
+            } catch (error) {
+                if (error.name !== 'AbortError') list.replaceChildren(Object.assign(document.createElement('li'), { className: 'search-empty', textContent: 'La recherche n’a pas abouti. Réessayez.' }));
+            }
+        }, 180);
+    };
+    input.addEventListener('input', search);
+    input.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); highlight(active + (event.key === 'ArrowDown' ? 1 : -1)); }
+        if (event.key === 'Enter') { event.preventDefault(); const link = items()[active]; if (link) window.location.href = link.href; }
+    });
+    searchDialog.addEventListener('click', event => { if (event.target === searchDialog) searchDialog.close(); });
+    trigger?.addEventListener('submit', event => { event.preventDefault(); open(trigger.querySelector('input').value); });
+    trigger?.querySelector('input').addEventListener('focus', event => { event.target.blur(); open(event.target.value); });
+    document.addEventListener('keydown', event => {
+        const typing = event.target.closest('input, textarea, select, [contenteditable]');
+        if (((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') || (event.key === '/' && !typing)) {
+            event.preventDefault();
+            open();
+        }
+    });
+}
+
+// Adding to the cart from the menu card: the page stays put and a side panel shows the cart.
+const cartDrawer = document.querySelector('[data-cart-drawer]');
+if (cartDrawer) {
+    const content = cartDrawer.querySelector('[data-cart-drawer-content]');
+    let lastFocus = null;
+    const close = () => {
+        cartDrawer.classList.remove('is-open');
+        setTimeout(() => { cartDrawer.hidden = true; }, 220);
+        document.documentElement.classList.remove('cart-drawer-open');
+        lastFocus?.focus?.();
+    };
+    const open = html => {
+        content.innerHTML = html;
+        cartDrawer.hidden = false;
+        requestAnimationFrame(() => cartDrawer.classList.add('is-open'));
+        document.documentElement.classList.add('cart-drawer-open');
+        content.focus();
+    };
+    const updateCounts = count => {
+        document.querySelectorAll('.cart-link').forEach(link => {
+            link.classList.toggle('has-items', count > 0);
+            link.setAttribute('aria-label', 'Mon panier, ' + count + ' article(s)');
+            const badge = link.querySelector('span');
+            if (badge) {
+                badge.textContent = count;
+                badge.animate?.([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+            }
+        });
+        const mobile = document.querySelector('.mobile-cart-count');
+        if (mobile) mobile.textContent = count;
+    };
+    cartDrawer.addEventListener('click', event => {
+        if (event.target === cartDrawer || event.target.closest('[data-cart-drawer-close]')) close();
+    });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !cartDrawer.hidden) close(); });
+    document.addEventListener('submit', async event => {
+        const form = event.target;
+        if (event.defaultPrevented || !(form instanceof HTMLFormElement) || form.closest('[data-cart-drawer]')) return;
+        if (form.elements.mode?.value !== 'add' || new URL(form.action, location.href).pathname !== new URL(cartDrawer.dataset.url, location.href).pathname) return;
+        event.preventDefault();
+        const button = event.submitter ?? form.querySelector('button');
+        lastFocus = button;
+        button?.setAttribute('aria-busy', 'true');
+        try {
+            const response = await fetch(form.action, { method: 'POST', body: new FormData(form, event.submitter), headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            const data = await response.json().catch(() => ({}));
+            if (data.redirect) { location.href = data.redirect; return; }
+            if (!response.ok || !data.html) { form.submit(); return; }
+            updateCounts(data.count);
+            open(data.html);
+        } catch {
+            form.submit();
+        } finally {
+            button?.removeAttribute('aria-busy');
+            delete form.dataset.chosen;
+        }
+    });
+}
+
+// Menu card filters: vegetarian, without an allergen. Dishes whose allergens are not filled in are hidden as soon as an allergen is excluded.
+const catalogFilters = document.querySelector('[data-catalog-filters]');
+if (catalogFilters) {
+    const cards = [...document.querySelectorAll('[data-filter-card]')];
+    const status = catalogFilters.querySelector('[data-filter-status]');
+    const reset = catalogFilters.querySelector('[data-filter-reset]');
+    const inputs = [...catalogFilters.querySelectorAll('input')];
+    const storageKey = 'sithinem-menu-filters';
+    try { const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]'); inputs.forEach(input => { input.checked = saved.includes(input.value); }); } catch { /* private browsing: filters start empty */ }
+    const apply = () => {
+        const veggie = catalogFilters.querySelector('[data-filter-veggie]')?.checked;
+        const excluded = inputs.filter(input => input.matches('[data-filter-allergen]') && input.checked).map(input => input.value);
+        let shown = 0;
+        cards.forEach(card => {
+            const known = card.hasAttribute('data-allergens');
+            const allergens = (card.dataset.allergens ?? '').split(' ').filter(Boolean);
+            const visible = (!veggie || card.hasAttribute('data-veggie')) && (!excluded.length || (known && !excluded.some(code => allergens.includes(code))));
+            card.hidden = !visible;
+            if (visible) shown++;
+        });
+        const active = veggie || excluded.length > 0;
+        reset.hidden = !active;
+        status.textContent = !active ? '' : shown === 0 ? 'Aucun plat ne correspond à ces filtres dans cette rubrique.' : shown + ' plat' + (shown > 1 ? 's' : '') + ' correspond' + (shown > 1 ? 'ent' : '') + (excluded.length ? ' (les plats sans information sur les allergènes sont masqués).' : '.');
+        try { sessionStorage.setItem(storageKey, JSON.stringify(inputs.filter(input => input.checked).map(input => input.value))); } catch { /* not saved */ }
+    };
+    inputs.forEach(input => input.addEventListener('change', apply));
+    reset.addEventListener('click', () => { inputs.forEach(input => { input.checked = false; }); apply(); });
+    apply();
+}
+
+// Back office: confirmation messages leave by themselves (later when long, never while hovered or focused).
+document.querySelectorAll('[data-toast]').forEach(toast => {
+    let timer;
+    const leave = () => { toast.classList.add('is-leaving'); setTimeout(() => toast.remove(), 260); };
+    const start = () => { clearTimeout(timer); timer = setTimeout(leave, Math.min(10000, 4000 + toast.textContent.length * 40)); };
+    toast.querySelector('[data-toast-close]')?.addEventListener('click', leave);
+    toast.addEventListener('mouseenter', () => clearTimeout(timer));
+    toast.addEventListener('mouseleave', start);
+    toast.addEventListener('focusin', () => clearTimeout(timer));
+    start();
+});
+
+// Forms marked data-unsaved-warning: leaving the page with unsaved changes asks for confirmation.
+const watchedForms = [...document.querySelectorAll('form[data-unsaved-warning]')];
+if (watchedForms.length) {
+    const snapshot = form => JSON.stringify([...new FormData(form)].filter(([name]) => name !== '_token').map(([name, value]) => [name, value instanceof File ? value.name : value]));
+    const initial = new Map(watchedForms.map(form => [form, snapshot(form)]));
+    let submitting = false;
+    watchedForms.forEach(form => form.addEventListener('submit', () => { submitting = true; }));
+    window.addEventListener('beforeunload', event => {
+        if (submitting || !watchedForms.some(form => snapshot(form) !== initial.get(form))) return;
+        event.preventDefault();
+        event.returnValue = '';
+    });
+}
+
+// Opening hours: "Copier sur les autres jours" applies a day's state and hours to the whole week.
+document.querySelectorAll('[data-copy-hours]').forEach(button => button.addEventListener('click', () => {
+    const row = button.closest('[data-hours-row]');
+    const [open, start, end] = ['input[role=switch]', 'input[name$="[starts_at]"]', 'input[name$="[ends_at]"]'].map(selector => row.querySelector(selector));
+    document.querySelectorAll('[data-hours-row]').forEach(other => {
+        if (other === row) return;
+        other.querySelector('input[role=switch]').checked = open.checked;
+        other.querySelector('input[name$="[starts_at]"]').value = start.value;
+        other.querySelector('input[name$="[ends_at]"]').value = end.value;
+    });
+    button.textContent = 'Copié ✓ · pensez à enregistrer';
+    setTimeout(() => { button.textContent = 'Copier sur les autres jours'; }, 2500);
+}));
+
+// Service board: "Prochain retrait" counts down every 20 seconds (the board itself is re-rendered by the feed).
+const updateCountdowns = () => document.querySelectorAll('[data-next-pickup]').forEach(block => {
+    const minutes = Math.round((new Date(block.dataset.nextPickup) - Date.now()) / 60000);
+    const label = block.querySelector('[data-countdown]');
+    label.textContent = minutes > 0 ? 'dans ' + minutes + ' min' : minutes === 0 ? 'maintenant' : 'depuis ' + -minutes + ' min';
+    block.classList.toggle('is-soon', minutes <= 10 && minutes >= 0);
+    block.classList.toggle('is-late', minutes < 0);
+});
+if (document.querySelector('[data-board-orders]')) {
+    updateCountdowns();
+    setInterval(updateCountdowns, 20000);
+    new MutationObserver(updateCountdowns).observe(document.querySelector('[data-board-orders]'), { childList: true });
+}
+
+// Kitchen screen: high contrast, large type, nothing but the orders. Remembered on this device.
+const kitchenButton = document.querySelector('[data-kitchen-screen]');
+if (kitchenButton) {
+    const set = on => {
+        document.documentElement.classList.toggle('kitchen-screen', on);
+        kitchenButton.setAttribute('aria-pressed', String(on));
+        kitchenButton.textContent = on ? 'Quitter l’écran cuisine' : 'Écran cuisine';
+        try { localStorage.setItem('sithinem-kitchen-screen', on ? '1' : '0'); } catch { /* not remembered */ }
+    };
+    let saved = false;
+    try { saved = localStorage.getItem('sithinem-kitchen-screen') === '1'; } catch { /* default off */ }
+    set(saved);
+    kitchenButton.addEventListener('click', () => {
+        const on = !document.documentElement.classList.contains('kitchen-screen');
+        set(on);
+        if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+        else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    });
+}
+
+// Back-office menu card: drag a dish (or use ↑ ↓) to change its place in its category; the order is saved at once.
+const toast = message => {
+    document.querySelectorAll('[data-toast]').forEach(old => old.remove());
+    const box = Object.assign(document.createElement('div'), { className: 'toast', role: 'status' });
+    box.dataset.toast = '';
+    box.append(Object.assign(document.createElement('span'), { textContent: message }));
+    document.body.append(box);
+    setTimeout(() => { box.classList.add('is-leaving'); setTimeout(() => box.remove(), 260); }, 3500);
+};
+document.querySelectorAll('[data-sortable]').forEach(list => {
+    let dragged = null;
+    const save = async () => {
+        const ids = [...list.querySelectorAll(':scope > [data-sort-id]')].map(item => Number(item.dataset.sortId));
+        try {
+            const response = await fetch(list.dataset.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf() }, body: JSON.stringify({ ids }) });
+            if (!response.ok) throw new Error();
+            toast('Ordre de la carte enregistré.');
+        } catch {
+            toast('L’ordre n’a pas pu être enregistré. Rechargez la page.');
+        }
+    };
+    list.addEventListener('dragstart', event => {
+        dragged = event.target.closest('[data-sort-id]');
+        if (!dragged || dragged.parentElement !== list) { dragged = null; return; }
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', dragged.dataset.sortId);
+        requestAnimationFrame(() => dragged?.classList.add('is-dragging'));
+    });
+    list.addEventListener('dragover', event => {
+        if (!dragged) return;
+        event.preventDefault();
+        const over = event.target.closest('[data-sort-id]');
+        if (!over || over === dragged || over.parentElement !== list) return;
+        const box = over.getBoundingClientRect();
+        list.insertBefore(dragged, event.clientY > box.top + box.height / 2 ? over.nextSibling : over);
+    });
+    list.addEventListener('drop', event => { if (dragged) event.preventDefault(); });
+    list.addEventListener('dragend', () => {
+        if (!dragged) return;
+        dragged.classList.remove('is-dragging');
+        dragged = null;
+        save();
+    });
+    list.addEventListener('click', event => {
+        const button = event.target.closest('[data-sort-move]');
+        if (!button) return;
+        const item = button.closest('[data-sort-id]');
+        const target = Number(button.dataset.sortMove) < 0 ? item.previousElementSibling : item.nextElementSibling?.nextElementSibling ?? null;
+        if (Number(button.dataset.sortMove) < 0 && !target) return;
+        if (Number(button.dataset.sortMove) > 0 && !item.nextElementSibling) return;
+        list.insertBefore(item, target);
+        button.focus();
+        save();
+    });
+});
+
+// "En vente / En rupture" switch of the menu card list, without reloading the page.
+document.querySelectorAll('[data-stock-form]').forEach(form => form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('button');
+    button.setAttribute('aria-busy', 'true');
+    try {
+        const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+        const data = await response.json();
+        if (!response.ok) throw new Error();
+        button.setAttribute('aria-checked', String(data.available));
+        button.querySelector('b').textContent = data.available ? 'En vente' : 'En rupture';
+        form.elements.available.value = data.available ? '0' : '1';
+        const row = form.closest('[data-sort-id]');
+        const badge = row?.querySelector('.product-row > .badge');
+        if (badge && !badge.textContent.includes('déclinaisons')) { badge.textContent = data.available ? 'En vente' : 'Indisponible'; badge.classList.toggle('danger', !data.available); }
+        toast(data.message);
+    } catch {
+        form.submit();
+    } finally {
+        button.removeAttribute('aria-busy');
+    }
+}));
+
+// Formula form: live preview of the tile and card the customer will see.
+const formulaPreview = document.querySelector('[data-formula-preview]');
+if (formulaPreview) {
+    const form = formulaPreview.closest('form');
+    const image = formulaPreview.querySelector('[data-preview-image]');
+    const initial = formulaPreview.querySelector('[data-preview-initial]');
+    let objectUrl = null;
+    const render = () => {
+        const name = form.elements.name.value.trim() || 'Nom de la formule';
+        formulaPreview.querySelectorAll('[data-preview-name]').forEach(node => { node.textContent = name; });
+        initial.textContent = name.charAt(0).toUpperCase();
+        const price = Number.parseFloat(form.elements.price.value.replace(',', '.'));
+        formulaPreview.querySelector('[data-preview-price]').textContent = Number.isFinite(price) ? price.toFixed(2).replace('.', ',') : '—';
+        const description = form.elements.description.value.trim();
+        const descriptionNode = formulaPreview.querySelector('[data-preview-description]');
+        descriptionNode.textContent = description;
+        descriptionNode.hidden = description === '';
+        const mode = form.querySelector('[data-formula-mode]:checked');
+        const parts = mode?.value === 'categories'
+            ? [...form.querySelectorAll('input[name="categories[]"]:checked')].map(input => input.closest('label').textContent.trim())
+            : [mode?.closest('label').querySelector('small')?.textContent.trim() ?? ''];
+        formulaPreview.querySelector('[data-preview-parts]').textContent = parts.filter(Boolean).join(' · ') || 'Choisissez sa composition à droite.';
+        const active = form.querySelector('input[name="available"][type=checkbox]')?.checked;
+        const visible = form.querySelector('input[name="visible"][type=checkbox]')?.checked;
+        formulaPreview.querySelector('[data-preview-state]').textContent = !active ? 'Inactive : les clients ne peuvent pas la commander.' : !visible ? 'Masquée de l’onglet Menus (accessible par son lien).' : 'Visible et commandable.';
+        formulaPreview.classList.toggle('is-off', !active || !visible);
+    };
+    form.addEventListener('input', render);
+    form.addEventListener('change', event => {
+        if (event.target.name === 'image' && event.target.files?.[0]) {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl = URL.createObjectURL(event.target.files[0]);
+            image.src = objectUrl;
+            image.hidden = false;
+            initial.hidden = true;
+        }
+        if (event.target.name === 'remove_image') {
+            image.hidden = event.target.checked;
+            initial.hidden = !event.target.checked;
+        }
+        render();
+    });
+    render();
 }

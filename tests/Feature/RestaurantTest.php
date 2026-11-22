@@ -488,3 +488,141 @@ test('the cart shows only bookable slots and says when none is left that day', f
         ->get(route('cart', ['date' => '2026-09-18']))->assertOk()->assertDontSee('class="slot-option', false)
         ->assertSee('Plus aucun créneau disponible à cette date. Choisissez un autre jour.');
 });
+
+test('orders are numbered from 1 each pickup day and keep their number when rescheduled', function () {
+    $first = restaurantPlace($this);
+    $second = restaurantPlace($this);
+    $tomorrow = app(SlotService::class)->forDate('2026-09-19')[0]['id'];
+    $nextDay = app(OrderService::class)->place($this->client, $tomorrow, '0612345678', (string) Str::uuid(), $this->cart);
+    expect($first->number)->toBe('1-180926')->and($second->number)->toBe('2-180926')->and($nextDay->number)->toBe('1-190926');
+
+    app(OrderService::class)->reschedule($first, $this->admin, $tomorrow);
+    expect($first->fresh()->number)->toBe('1-180926');
+    $later = app(OrderService::class)->place($this->client, $tomorrow, '0612345678', (string) Str::uuid(), $this->cart);
+    expect($later->number)->toBe('2-190926');
+});
+
+test('the admin quick search finds orders by daily number, day, name and phone', function () {
+    $first = restaurantPlace($this);
+    $tomorrow = app(SlotService::class)->forDate('2026-09-19')[0]['id'];
+    $nextDay = app(OrderService::class)->place($this->client, $tomorrow, '0612345678', (string) Str::uuid(), $this->cart);
+    $found = fn (string $term) => collect($this->actingAs($this->admin)->getJson(route('admin.search', ['q' => $term]))->assertOk()->json('results'))->pluck('number')->all();
+
+    expect($found('1'))->toBe(['1-190926', '1-180926'])
+        ->and($found('N°1'))->toBe(['1-190926', '1-180926'])
+        ->and($found('1-180926'))->toBe(['1-180926'])
+        ->and($found('190926'))->toBe(['1-190926'])
+        ->and($found(mb_strtolower(explode(' ', $first->customer_name)[0])))->toContain('1-180926')
+        ->and($found('06 12 34'))->toContain('1-190926')
+        ->and($found('#'.$nextDay->id))->toBe(['1-190926'])
+        ->and($found('inconnu'))->toBe([]);
+    $this->get(route('admin.search', ['q' => '1-180926']))->assertOk()->assertSee('N°1')->assertSee('1-180926');
+    $this->actingAs($this->client)->getJson(route('admin.search', ['q' => '1']))->assertForbidden();
+});
+
+test('a slot nearly full is offered as « Bientôt complet »', function () {
+    // 4 orders of 13 € on 65 €: 13 € left (20 %), just enough for the cart.
+    $this->slot->update(['amount_capacity_override' => 6500]);
+    foreach (range(1, 4) as $order) {
+        restaurantPlace($this);
+    }
+    $this->actingAs($this->client)->withSession(['cart' => $this->cart]);
+    $html = $this->get(route('cart', ['date' => '2026-09-18']))->assertOk()->getContent();
+    expect($html)->toMatch('/class="slot-option almost-full" data-slot="'.$this->slot->id.'"/')
+        ->and(substr_count($html, 'Bientôt complet'))->toBe(1);
+});
+
+test('a customer can put a past order back in the cart, at today’s prices, without what is no longer sold', function () {
+    $other = Product::query()->create(['name' => 'Bobun', 'price' => 900, 'available' => true]);
+    $order = app(OrderService::class)->place($this->client, $this->slot->id, '0612345678', (string) Str::uuid(), [...$this->cart, 'product:'.$other->id => 1]);
+    $order->update(['status' => 'completed']);
+    $other->update(['available' => false]);
+    $this->product->update(['price' => 700]);
+
+    $this->actingAs($this->client)->get(route('orders.index'))->assertSee(route('orders.reorder', $order))->assertSee('Recommander');
+    $this->withSession(['cart' => ['product:'.$this->product->id => 1]])->post(route('orders.reorder', $order))
+        ->assertRedirect(route('cart'))->assertSessionHas('success', fn (string $message) => str_contains($message, 'Plus disponible : Bobun'));
+    expect(session('cart'))->toBe(['product:'.$this->product->id => 3]);
+
+    $this->actingAs(User::factory()->create())->post(route('orders.reorder', $order))->assertNotFound();
+});
+
+test('adding from the menu card answers with the side panel instead of a new page', function () {
+    $other = Product::query()->create(['name' => 'Bobun', 'price' => 900, 'available' => true]);
+    $this->withSession(['cart' => $this->cart]);
+    $response = $this->postJson(route('cart.update'), ['type' => 'product', 'id' => $other->id, 'quantity' => 1, 'mode' => 'add'])->assertOk();
+    expect($response->json('count'))->toBe(3)->and($response->json('added'))->toBe('Bobun')
+        ->and($response->json('html'))->toContain('Ajouté à votre panier')->toContain('Bobun')->toContain('22,00 €')->toContain('class="just-added"');
+    expect(session('cart'))->toBe([...$this->cart, 'product:'.$other->id => 1]);
+
+    $other->update(['available' => false]);
+    $this->postJson(route('cart.update'), ['type' => 'product', 'id' => $other->id, 'quantity' => 1, 'mode' => 'add'])->assertStatus(422)->assertJson(['message' => 'Cet article n’est plus disponible.']);
+    $this->get(route('menu'))->assertSee('data-cart-drawer', false);
+});
+
+test('allergens are filled in on the dish, shown on the menu card and used by its filters', function () {
+    $this->product->update(['allergens' => ['soy', 'gluten']]);
+    $unknown = Product::query()->create(['name' => 'Bobun', 'price' => 900, 'available' => true]);
+    $html = $this->get(route('menu'))->assertOk()->getContent();
+    expect($html)->toContain('data-catalog-filters')->toContain('Sans gluten')->toContain('Sans soja')->not->toContain('Sans lait')
+        ->toContain('data-allergens="gluten soy"')->toContain('Allergènes : gluten, soja');
+    // The second card (no information) carries no data-allergens attribute: the filters hide it.
+    expect(substr_count($html, 'data-allergens='))->toBe(1);
+
+    $this->actingAs($this->admin)->get(route('admin.catalog.edit', ['product', $unknown->id]))->assertOk()->assertSee('Allergènes renseignés pour ce plat');
+    $form = ['name' => 'Bobun', 'price' => '9,00', 'available' => 1];
+    $this->post(route('admin.catalog.save', ['product', $unknown->id]), [...$form, 'allergens_known' => 1, 'allergens' => ['peanuts', 'gluten']])->assertSessionHasNoErrors();
+    expect($unknown->fresh()->allergenCodes())->toBe(['gluten', 'peanuts']);
+    $this->post(route('admin.catalog.save', ['product', $unknown->id]), [...$form, 'allergens_known' => 1])->assertSessionHasNoErrors();
+    expect($unknown->fresh()->allergens)->toBe([]);
+    $this->post(route('admin.catalog.save', ['product', $unknown->id]), [...$form, 'allergens_known' => 0, 'allergens' => ['gluten']])->assertSessionHasNoErrors();
+    expect($unknown->fresh()->allergens)->toBeNull();
+    $this->post(route('admin.catalog.save', ['product', $unknown->id]), [...$form, 'allergens_known' => 1, 'allergens' => ['tomate']])->assertSessionHasErrors('allergens.0');
+});
+
+test('the week of opening hours is saved in one form', function () {
+    $days = collect(range(1, 7))->mapWithKeys(fn (int $day) => [$day => ['is_open' => $day >= 5 ? '1' : '0', 'starts_at' => '18:30', 'ends_at' => '22:30']])->all();
+    $this->actingAs($this->admin)->post(route('admin.hours'), ['days' => $days])->assertSessionHasNoErrors();
+    expect(DB::table('opening_hours')->orderBy('weekday')->pluck('is_open')->map(fn ($open) => (bool) $open)->all())->toBe([false, false, false, false, true, true, true])
+        ->and(DB::table('opening_hours')->where('weekday', 6)->value('starts_at'))->toStartWith('18:30');
+    $days[3]['ends_at'] = '17:00';
+    $this->post(route('admin.hours'), ['days' => $days])->assertSessionHasErrors('days.3.ends_at');
+    $this->get(route('admin.calendar'))->assertOk()->assertSee('name="days[7][is_open]"', false)->assertSee('Copier sur les autres jours')->assertSee('data-unsaved-warning', false);
+});
+
+test('one click closes or opens a single date, back to the usual hours without leaving an exception', function () {
+    // 18/09/2026 is a Friday, open by default.
+    $this->actingAs($this->admin)->post(route('admin.calendar.toggle', '2026-09-18'))->assertSessionHas('success', fn ($message) => str_contains($message, 'restaurant fermé'));
+    expect(app(SlotService::class)->hours('2026-09-18')['open'])->toBeFalse();
+    $this->post(route('admin.calendar.toggle', '2026-09-18'));
+    expect(app(SlotService::class)->hours('2026-09-18')['open'])->toBeTrue()->and(DB::table('opening_exceptions')->count())->toBe(0);
+    $this->get(route('admin.calendar', ['month' => '2026-09']))->assertSee(route('admin.calendar.toggle', '2026-09-25'), false)->assertDontSee(route('admin.calendar.toggle', '2026-09-17'), false);
+    $this->post('/admin/calendrier/2026-02-31/basculer')->assertNotFound();
+});
+
+test('the service board shows the next pickup in large with its orders', function () {
+    $order = restaurantPlace($this);
+    $this->actingAs($this->admin)->get(route('admin.orders'))->assertOk()
+        ->assertSee('data-next-pickup="2026-09-18T18:00:00+02:00"', false)->assertSee('Prochain retrait')->assertSee('dans 60 min')->assertSee($order->label())
+        ->assertSee('data-kitchen-screen', false);
+    $this->getJson(route('admin.feed'))->assertOk()->assertJsonPath('html', fn (string $html) => str_contains($html, 'Prochain retrait'));
+    $this->get(route('admin.orders', ['date' => '2026-09-19']))->assertDontSee('Prochain retrait');
+});
+
+test('dishes are ordered by drag and drop and switched out of stock from the menu card list', function () {
+    $category = Category::query()->create(['name' => 'Entrées', 'code' => 'starter']);
+    $this->product->update(['category_id' => $category->id]);
+    $other = Product::query()->create(['name' => 'Bobun', 'price' => 900, 'available' => true, 'category_id' => $category->id]);
+    $this->actingAs($this->admin)->get(route('admin.card'))->assertOk()->assertSee('data-sortable', false)->assertSeeInOrder(['Bobun', 'Nems']);
+
+    $this->postJson(route('admin.card.reorder'), ['ids' => [$this->product->id, $other->id]])->assertOk();
+    $this->get(route('admin.card'))->assertSeeInOrder(['Nems', 'Bobun']);
+    $this->get(route('menu', ['category' => $category->id]))->assertSeeInOrder(['Nems', 'Bobun']);
+    $this->get(route('menu'))->assertSeeInOrder(['Nems', 'Bobun']);
+
+    $this->patchJson(route('admin.card.availability', $other), ['available' => 0])->assertOk()->assertJson(['available' => false]);
+    expect($other->fresh()->available)->toBeFalse();
+    $this->patch(route('admin.card.availability', $other), ['available' => 1])->assertSessionHas('success');
+    expect($other->fresh()->available)->toBeTrue();
+    $this->actingAs($this->client)->postJson(route('admin.card.reorder'), ['ids' => [$other->id]])->assertForbidden();
+});

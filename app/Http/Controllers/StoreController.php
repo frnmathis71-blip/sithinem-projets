@@ -15,6 +15,7 @@ use App\Services\OrderService;
 use App\Services\PaymentService;
 use App\Services\PhoneVerificationService;
 use App\Services\PromotionService;
+use App\Services\ReorderService;
 use App\Services\SlotService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -60,7 +61,7 @@ class StoreController extends Controller
             $query->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()));
         }
 
-        $items = $query->orderBy('name')->get();
+        $items = ($type === 'product' ? $query->orderBy('position') : $query)->orderBy('name')->get();
         if ($request->routeIs('home') && $type === 'product') {
             // Current offers come first, limited-time ones ahead, then the most ordered dishes.
             $items = $this->currentOffers($catalog)->concat(app(FeaturedProductService::class)->select($items));
@@ -72,6 +73,8 @@ class StoreController extends Controller
             $rank = fn (CatalogItem $item) => $order[$item instanceof Product ? (int) $item->displayCategoryId() : 0] ?? PHP_INT_MAX - 1;
             $items = $this->currentOffers($catalog)->concat($items->sortBy([
                 fn (CatalogItem $a, CatalogItem $b) => $rank($a) <=> $rank($b),
+                // Inside a category: the order dragged in the back office, then the name.
+                fn (CatalogItem $a, CatalogItem $b) => ($a instanceof Product ? (int) $a->getAttribute('position') : 0) <=> ($b instanceof Product ? (int) $b->getAttribute('position') : 0),
                 fn (CatalogItem $a, CatalogItem $b) => $a->name <=> $b->name,
             ])->values());
         }
@@ -192,7 +195,7 @@ class StoreController extends Controller
         return view('restaurant.cart', ['lines' => $lines, 'discounts' => $discounts, 'hints' => $hints, 'total' => $total, 'date' => $date, 'slots' => $date ? $slots->forDate($date, $total) : [], 'settings' => $settings, 'bookingDates' => $bookingDates, 'weekdays' => $weekdays, 'paymentMethods' => $paymentMethods]);
     }
 
-    public function updateCart(Request $request, CatalogService $catalog): RedirectResponse
+    public function updateCart(Request $request, CatalogService $catalog): RedirectResponse|JsonResponse
     {
         if ($request->filled('key')) {
             $data = $request->validate(['key' => 'required|string|max:3000', 'quantity' => 'required|integer|min:0|max:50']);
@@ -212,10 +215,10 @@ class StoreController extends Controller
         $data = $request->validate(['type' => 'required|in:product,menu,offer', 'id' => 'required|integer|min:1', 'quantity' => 'required|integer|min:0|max:50', 'mode' => 'sometimes|in:add,set']);
         $item = $catalog->model($data['type'])::withTrashed()->whereKey($data['id'])->firstOrFail();
         if ($data['type'] === 'menu' && (int) $data['quantity'] > 0) {
-            return redirect()->route('menus.index');
+            return $request->wantsJson() ? response()->json(['redirect' => route('menus.index')]) : redirect()->route('menus.index');
         }
         if ((int) $data['quantity'] > 0 && ! $catalog->available($item)) {
-            return back()->withErrors(['cart' => 'Cet article n’est plus disponible.']);
+            return $request->wantsJson() ? response()->json(['message' => 'Cet article n’est plus disponible.'], 422) : back()->withErrors(['cart' => 'Cet article n’est plus disponible.']);
         }
         /** @var array<string, int> $cart */
         $cart = $request->session()->get('cart', []);
@@ -234,8 +237,46 @@ class StoreController extends Controller
         abort_if(count($cart) > 50, 422, 'Le panier contient trop de références.');
         $request->session()->put('cart', $cart);
         $request->session()->put('checkout_key', (string) Str::uuid());
+        if ($request->wantsJson()) {
+            // Added from the menu card: the page stays, a side panel shows the cart.
+            return response()->json(['count' => array_sum($cart), 'added' => $item instanceof Product ? $item->displayName() : $item->name,
+                'html' => view('restaurant.cart-drawer', ['summary' => $this->cartSummary($cart, $catalog), 'added' => $key])->render()]);
+        }
 
         return back()->with('success', 'Panier mis à jour.');
+    }
+
+    /**
+     * Short view of the cart for the side panel: names, quantities and prices before promotional offers.
+     *
+     * @param  array<string, int>  $cart
+     * @return array{lines: list<array{key: string, name: string, quantity: int, price: int}>, total: int}
+     */
+    private function cartSummary(array $cart, CatalogService $catalog): array
+    {
+        $lines = [];
+        $total = 0;
+        foreach ($cart as $key => $quantity) {
+            try {
+                if (str_starts_with($key, 'composed:')) {
+                    $quoted = app(DynamicMenuService::class)->quote($key, $quantity);
+                    [$name, $price] = [$quoted['name'], $quoted['unit_price']];
+                } else {
+                    [$type, $id] = explode(':', $key);
+                    $item = $catalog->model($type)::query()->find($id);
+                    if (! $item) {
+                        continue;
+                    }
+                    [$name, $price] = [$item instanceof Product ? $item->displayName() : $item->name, $item->price];
+                }
+            } catch (ValidationException) {
+                continue;
+            }
+            $lines[] = ['key' => $key, 'name' => $name, 'quantity' => $quantity, 'price' => $price];
+            $total += $price * $quantity;
+        }
+
+        return ['lines' => $lines, 'total' => $total];
     }
 
     public function slots(Request $request, SlotService $slots): JsonResponse
@@ -316,6 +357,30 @@ class StoreController extends Controller
         abort_unless(($order->user_id !== null && $order->user_id === $request->user()?->id) || $request->user()?->role === 'admin', 404);
 
         return $this->orderPage($request, $order);
+    }
+
+    /** "Recommander": the past order's articles join the cart at today's prices; those no longer sold are listed. */
+    public function reorder(Request $request, Order $order, ReorderService $reorder): RedirectResponse
+    {
+        abort_unless($order->user_id !== null && $order->user_id === $request->user()?->id, 404);
+        ['cart' => $lines, 'missing' => $missing] = $reorder->cartFrom($order->load('items'));
+        if ($lines === []) {
+            return back()->withErrors(['cart' => 'Les articles de cette commande ne sont plus disponibles. Composez un nouveau panier depuis la carte.']);
+        }
+        /** @var array<string, int> $cart */
+        $cart = $request->session()->get('cart', []);
+        foreach ($lines as $key => $quantity) {
+            $cart[$key] = min(50, ($cart[$key] ?? 0) + $quantity);
+        }
+        abort_if(count($cart) > 50, 422, 'Le panier contient trop de références.');
+        $request->session()->put('cart', $cart);
+        $request->session()->put('checkout_key', (string) Str::uuid());
+        $message = 'Les articles de la commande '.$order->label().' sont dans votre panier, aux prix du jour.';
+        if ($missing !== []) {
+            $message .= ' Plus disponible'.(count($missing) > 1 ? 's' : '').' : '.implode(', ', array_unique($missing)).'.';
+        }
+
+        return redirect()->route('cart')->with('success', $message);
     }
 
     /** What a guest sees right after ordering: a summary, without tracking. */

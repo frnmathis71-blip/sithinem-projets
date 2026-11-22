@@ -53,6 +53,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/mes-commandes', [StoreController::class, 'orders'])->name('orders.index');
     Route::get('/suivi-commandes', [StoreController::class, 'liveOrders'])->middleware('throttle:120,1')->name('orders.live');
     Route::get('/mes-commandes/{order}', [StoreController::class, 'show'])->name('orders.show');
+    Route::post('/mes-commandes/{order}/recommander', [StoreController::class, 'reorder'])->middleware('throttle:20,1')->name('orders.reorder');
     Route::get('/mes-commandes/{order}/suivi', [StoreController::class, 'tracking'])->middleware('throttle:60,1')->name('orders.tracking');
     Route::get('/mon-compte', [StoreController::class, 'account'])->name('account');
     Route::patch('/mon-compte', [StoreController::class, 'saveAccount'])->name('account.update');
@@ -85,6 +86,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
     Route::get('/statistiques', [AdminController::class, 'dashboard'])->name('statistics');
     Route::get('/commandes', [AdminController::class, 'orders'])->name('orders');
+    Route::get('/recherche', [AdminController::class, 'search'])->middleware('throttle:120,1')->name('search');
     Route::get('/commandes/flux', [AdminController::class, 'orderFeed'])->name('feed');
     Route::get('/commandes/nouvelle', [StaffOrderController::class, 'create'])->name('orders.create');
     Route::post('/commandes', [StaffOrderController::class, 'store'])->block()->middleware('throttle:30,1')->name('orders.store');
@@ -109,10 +111,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::get('/contact', [AdminController::class, 'contact'])->name('contact');
     Route::patch('/contact', [AdminController::class, 'saveContact'])->name('contact.update');
     Route::post('/horaires', [AdminController::class, 'saveHours'])->name('hours');
+    Route::post('/calendrier/{date}/basculer', [AdminController::class, 'toggleDay'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('calendar.toggle');
     Route::post('/exceptions', [AdminController::class, 'saveException'])->name('exceptions');
     Route::delete('/exceptions/{exception}', [AdminController::class, 'deleteException'])->name('exceptions.delete');
     Route::get('/categories', [AdminController::class, 'categories'])->name('categories');
     Route::get('/carte', [AdminController::class, 'card'])->name('card');
+    Route::post('/carte/ordre', [AdminController::class, 'reorderProducts'])->name('card.reorder');
+    Route::patch('/carte/{product}/disponibilite', [AdminController::class, 'productAvailability'])->whereNumber('product')->name('card.availability');
     Route::post('/categories', [AdminController::class, 'saveCategory'])->name('categories.save');
     Route::delete('/categories/{category}', [AdminController::class, 'deleteCategory'])->name('categories.delete');
     Route::post('/categories/onglets/{tab}/deplacer', [AdminController::class, 'moveTab'])->where('tab', 'offers|menus|[0-9]+')->name('tabs.move');

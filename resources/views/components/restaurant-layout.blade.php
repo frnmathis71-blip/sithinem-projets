@@ -37,6 +37,7 @@ $adminLinks = [
 {{-- Left sidebar on computers, compact top bar on tablets and phones. --}}
 <aside class="admin-header">
     <a href="{{ route('admin.orders') }}" class="admin-brand"><img src="{{ asset('images/sithinem-logo.png') }}" alt="" width="48" height="48"><span><strong>Sithinem</strong><small>Administration</small></span></a>
+    <form class="admin-search-trigger" method="get" action="{{ route('admin.search') }}" role="search" data-admin-search-trigger><label class="sr-only" for="admin-search-q">Rechercher une commande</label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="admin-search-q" type="search" name="q" placeholder="Rechercher…" autocomplete="off"><kbd aria-hidden="true">Ctrl K</kbd></form>
     <nav class="admin-nav" aria-label="Administration">
         @foreach($adminLinks as $link)
             <a href="{{ route($link['route']) }}" @class(['active' => request()->routeIs(...$link['active'])]) @if(request()->routeIs(...$link['active'])) aria-current="page" @endif><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ $link['icon'] }}"/></svg>{{ $link['label'] }}</a>
@@ -48,6 +49,11 @@ $adminLinks = [
         <form method="post" action="{{ route('logout') }}">@csrf<button class="button secondary small" data-test="admin-logout">Se déconnecter</button></form>
     </div>
 </aside>
+<dialog class="admin-search" data-admin-search data-url="{{ route('admin.search') }}" aria-label="Rechercher une commande">
+    <form method="dialog" class="admin-search-box" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="N° de commande, nom, téléphone…" autocomplete="off" aria-label="Numéro, nom ou téléphone" aria-controls="admin-search-results" data-admin-search-input><kbd>Échap</kbd></form>
+    <ul id="admin-search-results" class="search-results" role="listbox" aria-label="Résultats" data-admin-search-results></ul>
+    <p class="admin-search-help" data-admin-search-help>« 12 » : les commandes N°12 des derniers jours · « 12-221126 » : la N°12 du 22/11/2026 · « 221126 » : toute la journée · un nom ou un téléphone.</p>
+</dialog>
 @else
 @php($onlinePayment = app(\App\Services\PaymentService::class)->onlineAvailable())
 <div class="announcement"><span class="announcement-long">CUISINÉ AVEC CŒUR · À EMPORTER UNIQUEMENT · {{ $onlinePayment ? 'PAIEMENT EN LIGNE OU AU RETRAIT' : 'PAIEMENT AU RETRAIT' }}</span><span class="announcement-short" aria-hidden="true">À EMPORTER · {{ $onlinePayment ? 'PAIEMENT EN LIGNE OU AU RETRAIT' : 'PAIEMENT AU RETRAIT' }}</span></div>
@@ -74,12 +80,13 @@ $adminLinks = [
 @endif
 <main id="content" @class(['page-shell', 'admin-shell' => $admin])>
     @if(config('restaurant.demo'))<p class="muted">Carte de démonstration · Produits et tarifs d’exemple.</p>@endif
-    @if(session('success'))<div class="notice success" role="status">{{ session('success') }}</div>@endif
+    @if(session('success'))@if($admin)<div class="toast" role="status" data-toast><span>{{ session('success') }}</span><button type="button" aria-label="Fermer le message" data-toast-close>×</button></div>@else<div class="notice success" role="status">{{ session('success') }}</div>@endif @endif
     @if(session('error'))<div class="notice error" role="alert">{{ session('error') }}</div>@endif
     @if($errors->any())<div class="notice error" role="alert"><strong>Vérifiez ces informations :</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     @if(!$admin && request()->routeIs('home', 'menu', 'menus.*', 'offers', 'cart', 'checkout'))@include('restaurant.menu-proposal')@endif
     {{ $slot }}
 </main>
+@unless($admin)<aside class="cart-drawer" aria-label="Votre panier" data-cart-drawer data-url="{{ route('cart.update') }}" hidden><div class="cart-drawer-panel" tabindex="-1" data-cart-drawer-content></div></aside>@endunless
 @if(!$admin && ($cartCount ?? 0) > 0 && !request()->routeIs('cart', 'checkout', 'menus.show', 'menus.builder'))
 <a class="mobile-cart" href="{{ route('cart') }}"><span class="mobile-cart-count" aria-hidden="true">{{ $cartCount }}</span><span>Voir mon panier</span></a>
 @endif

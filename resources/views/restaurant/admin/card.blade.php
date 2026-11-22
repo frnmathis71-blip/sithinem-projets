@@ -62,10 +62,10 @@
     @foreach($categories->map(fn($category) => ['id' => $category->id, 'name' => $category->name, 'menu_only' => $category->menu_only])->push(['id' => null, 'name' => 'Sans catégorie', 'menu_only' => false]) as $category)
         @php($group = $products->where('offer_only', false)->filter(fn ($product) => $product->displayCategoryId() === $category['id']))
         @if($group->isNotEmpty())
-            <section class="card-group"><div class="section-heading"><h2>{{ $category['name'] }}@if($category['menu_only']) <span class="badge">Uniquement en menu</span>@endif</h2><span class="muted">{{ $group->count() }} plat(s)</span></div><div class="order-list">@foreach($group as $product)@include('restaurant.admin.product-row')@endforeach</div></section>
+            <section class="card-group"><div class="section-heading"><h2>{{ $category['name'] }}@if($category['menu_only']) <span class="badge">Uniquement en menu</span>@endif</h2><span class="muted">{{ $group->count() }} plat(s) · glissez pour changer l’ordre</span></div><div class="order-list" data-sortable data-url="{{ route('admin.card.reorder') }}">@foreach($group as $product)@include('restaurant.admin.product-row')@endforeach</div></section>
         @endif
     @endforeach
-    @if($products->where('offer_only', false)->isEmpty())<div class="empty-state"><h2>Ajoutez votre premier plat</h2><p>Vous pourrez ensuite lui ajouter des tailles, garnitures ou variantes.</p></div>@endif
+    @if($products->where('offer_only', false)->isEmpty())<div class="empty-state"><x-empty-art/><h2>Ajoutez votre premier plat</h2><p>Vous pourrez ensuite lui ajouter des tailles, garnitures ou variantes.</p></div>@endif
     <section class="panel"><h2>Les formules de menu</h2><p>Vous choisissez les catégories et le prix de chaque formule. Vos clients personnalisent uniquement les produits.</p><a class="button" href="{{ route('admin.menu-rules') }}">Gérer les formules et leurs prix</a></section>
     @php($offerTab = request('offres') === 'promotions' ? 'promotions' : 'grouped')
     @php($promotionService = app(\App\Services\PromotionService::class))
@@ -82,7 +82,7 @@
         <div class="promotion-list">@forelse($promotions as $promotion)
             @php($status = !$promotion->active ? 'Inactive' : ($promotion->ends_on && $promotion->ends_on->format('Y-m-d') < $today->format('Y-m-d') ? 'Terminée' : ($promotion->starts_on && $promotion->starts_on->format('Y-m-d') > $today->format('Y-m-d') ? 'À venir' : 'En cours')))
             <a class="panel order-summary promotion-item" href="{{ route('admin.promotions.edit', $promotion) }}"><div><h3>{{ $promotion->name }}</h3><p>{{ ucfirst($promotionService->summary($promotion)) }}</p>@if($promotion->periodLabel())<p class="muted">{{ $promotion->periodLabel() }}</p>@endif<span @class(['badge', 'promo' => $status === 'En cours', 'muted-badge' => $status !== 'En cours'])>{{ $status }}</span></div><strong>Modifier</strong></a>
-        @empty<div class="empty-state"><h3>Aucune offre promotionnelle</h3><p>Prix barré, boisson offerte pour une entrée achetée, 2 achetés = le 3e offert, remise dès un montant d’achat…</p><a class="button" href="{{ route('admin.promotions.create') }}">Créer une offre promotionnelle</a></div>@endforelse</div>
+        @empty<div class="empty-state"><x-empty-art kind="bag"/><h3>Aucune offre promotionnelle</h3><p>Prix barré, boisson offerte pour une entrée achetée, 2 achetés = le 3e offert, remise dès un montant d’achat…</p><a class="button" href="{{ route('admin.promotions.create') }}">Créer une offre promotionnelle</a></div>@endforelse</div>
         @endif
     </section>
     @if($products->where('offer_only', true)->isNotEmpty())<section class="card-group"><h2>Produits réservés aux offres</h2><p class="muted">Ces produits sont absents de la carte classique. Ils sont disponibles uniquement dans la composition d’une offre.</p><div class="order-list">@foreach($products->where('offer_only', true) as $product)@include('restaurant.admin.product-row')@endforeach</div></section>@endif
