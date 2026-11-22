@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\MenuRule;
+use App\Models\PaymentSetting;
 use App\Models\RestaurantSetting;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -34,10 +35,18 @@ class SiteController extends Controller
         ]);
     }
 
+    public function salesTerms(): View
+    {
+        return view('restaurant.legal.sales-terms', [
+            'settings' => RestaurantSetting::query()->find(1),
+            'payment' => PaymentSetting::query()->find(1),
+        ]);
+    }
+
     public function sitemap(): Response
     {
         $base = $this->origin();
-        $paths = ['/', '/menu', '/menus', '/offres', '/allergenes', '/contact', '/mentions-legales', '/confidentialite', '/cgu', '/cookies'];
+        $paths = ['/', '/menu', '/menus', '/offres', '/allergenes', '/contact', '/mentions-legales', '/confidentialite', '/cgv', '/cgu', '/cookies'];
         foreach (MenuRule::query()->where('visible', true)->where('available', true)->pluck('id') as $id) {
             $paths[] = '/menus/'.$id;
         }

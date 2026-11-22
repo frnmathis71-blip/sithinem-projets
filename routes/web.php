@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::view('/confidentialite', 'restaurant.legal.privacy')->name('privacy');
 Route::view('/cgu', 'restaurant.legal.terms')->name('terms');
+Route::get('/cgv', [SiteController::class, 'salesTerms'])->name('sales-terms');
 Route::view('/cookies', 'restaurant.legal.cookies')->name('cookies');
 Route::view('/mentions-legales', 'restaurant.legal.notice')->name('legal-notice');
 Route::view('/allergenes', 'restaurant.legal.allergens')->name('allergens');
