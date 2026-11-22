@@ -87,8 +87,13 @@ $adminLinks = [
     {{ $slot }}
 </main>
 @unless($admin)<aside class="cart-drawer" aria-label="Votre panier" data-cart-drawer data-url="{{ route('cart.update') }}" hidden><div class="cart-drawer-panel" tabindex="-1" data-cart-drawer-content></div></aside>@endunless
-@if(!$admin && ($cartCount ?? 0) > 0 && !request()->routeIs('cart', 'checkout', 'menus.show', 'menus.builder'))
-<a class="mobile-cart" href="{{ route('cart') }}"><span class="mobile-cart-count" aria-hidden="true">{{ $cartCount }}</span><span>Voir mon panier</span></a>
+@if(!$admin && !request()->routeIs('cart', 'checkout', 'menus.show', 'menus.builder'))
+{{-- Phones: the cart stays one tap away, with its subtotal, as soon as it holds something (shown by app.js after an add). --}}
+<a class="mobile-cart" href="{{ route('cart') }}" data-mobile-cart @if(($cartCount ?? 0) === 0) hidden @endif>
+<span class="mobile-cart-count" aria-hidden="true">{{ $cartCount }}</span>
+<span>Voir mon panier</span>
+<strong class="mobile-cart-total" data-mobile-cart-total>@if(($cartCount ?? 0) > 0){{ number_format(app(\App\Services\CatalogService::class)->summary(session('cart', []))['total'] / 100, 2, ',', ' ') }} €@endif</strong>
+</a>
 @endif
 @if($admin)
 <footer class="admin-footer"><span>Sithinem · Administration</span><a href="{{ route('home') }}">Voir le site</a></footer>

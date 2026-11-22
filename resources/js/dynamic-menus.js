@@ -62,9 +62,9 @@ if (selection) {
         submit.disabled = !complete;
         selection.querySelector('[data-story-progress]').textContent = 'Étape ' + (index + 1) + ' / ' + screens.length;
         selection.querySelector('[data-story-bar]').value = index + 1;
-        status.textContent = last ? (complete ? 'Votre menu est prêt à être ajouté au panier.' : 'Complétez tous les choix pour ajouter au panier.') : current ? 'Votre choix est enregistré. Passez à la suite.' : 'Sélectionnez un produit pour continuer.';
+        status.textContent = last ? (complete ? 'Votre menu est prêt à être ajouté au panier.' : 'Complétez tous les choix pour ajouter au panier.') : current ? 'Votre choix est enregistré. Passez à la suite.' : 'Touchez un plat pour le choisir.';
         const names = screens.map(screen => options.find(p => p.id === Number(selected(screen.dataset.formulaStep)?.value))?.name).filter(Boolean);
-        selection.querySelector('[data-formula-summary]').textContent = names.length ? names.join(' · ') : 'Aucun produit sélectionné.';
+        selection.querySelector('[data-formula-summary]').textContent = names.length ? names.join(' · ') : 'Aucun choix pour le moment.';
         const side = selected('side');
         const sidePrice = options.find(p => p.id === Number(side?.value));
         const price = Number(selection.dataset.basePrice) + (pair ? sidePrice?.sale_price ?? sidePrice?.price ?? 0 : 0);
@@ -74,7 +74,7 @@ if (selection) {
     };
     const move = direction => {
         if (direction > 0 && !selected(screens[index].dataset.formulaStep)) {
-            status.textContent = 'Sélectionnez un produit avant de passer à la suite.';
+            status.textContent = 'Choisissez un plat avant de passer à la suite.';
             return;
         }
         const destination = Math.max(0, Math.min(screens.length - 1, index + direction));
@@ -203,13 +203,14 @@ if (stepMenu) {
         stepMenu.querySelector('[data-story-bar]').value = index + 1;
         const missing = screens.find(other => !valid(other));
         status.textContent = last && complete ? 'Votre menu est prêt à être ajouté au panier.'
-            : !valid(screen) ? (screen.dataset.required === '1' || checked(screen).length ? 'Choisissez ' + (screen.dataset.min === screen.dataset.max ? screen.dataset.min : 'entre ' + screen.dataset.min + ' et ' + screen.dataset.max) + ' produit(s) pour continuer.' : '')
+            : !valid(screen) ? (screen.dataset.required === '1' || checked(screen).length ? (screen.dataset.max === '1' ? 'Touchez un article pour le choisir.' : 'Choisissez ' + (screen.dataset.min === screen.dataset.max ? screen.dataset.min : 'entre ' + screen.dataset.min + ' et ' + screen.dataset.max) + ' articles pour continuer.') : '')
             : last ? 'Complétez l’étape « ' + missing.dataset.title + ' » pour ajouter le menu.' : checked(screen).length ? 'Votre choix est enregistré. Passez à la suite.' : 'Étape facultative : vous pouvez passer à la suite.';
-        const parts = [...screens.flatMap(other => checked(other).map(input => {
+        const parts = screens.flatMap(other => checked(other).map(input => {
             const option = input.closest('[data-step-option]');
             return option.dataset.name + (Number(option.dataset.supplement) > 0 ? ' (+' + money(Number(option.dataset.supplement)) + ')' : '');
-        })), ...shownItems.map(item => item.dataset.name)];
-        stepMenu.querySelector('[data-formula-summary]').textContent = parts.length ? parts.join(' · ') : 'Aucun produit sélectionné.';
+        }));
+        const included = shownItems.length ? 'Inclus : ' + shownItems.map(item => item.dataset.name).join(', ') : '';
+        stepMenu.querySelector('[data-formula-summary]').textContent = [parts.join(' · '), included].filter(Boolean).join(' · ') || 'Aucun choix pour le moment.';
         const supplements = screens.flatMap(checked).reduce((sum, input) => sum + Number(input.closest('[data-step-option]').dataset.supplement), 0);
         stepMenu.querySelector('[data-formula-total]').textContent = money(Number(stepMenu.dataset.basePrice) + supplements);
     };
@@ -412,11 +413,91 @@ export function bindCatalogCards(root = document) {
                 form.requestSubmit();
             }, true, form.querySelector('button'));
         });
-        form.closest('[data-catalog-card]').addEventListener('click', event => {
+        const card = form.closest('[data-catalog-card]');
+        const sheet = root.querySelector('[data-product-sheet]');
+        // The dish name becomes a button: keyboard users open the sheet as a tap on the card does.
+        const title = card.querySelector('h3');
+        if (sheet && title && !title.querySelector('button')) {
+            const opener = document.createElement('button');
+            opener.type = 'button';
+            opener.className = 'product-title-button';
+            opener.dataset.sheetOpen = '';
+            opener.append(...title.childNodes);
+            opener.setAttribute('aria-haspopup', 'dialog');
+            title.append(opener);
+        }
+        card.addEventListener('click', event => {
+            if (event.target.closest('[data-sheet-open]')) { openSheet(sheet, card, form, products, genericId); return; }
             if (event.target.closest('button, a, input, form')) return;
-            if (!form.querySelector('button').disabled) form.requestSubmit();
+            if (sheet) openSheet(sheet, card, form, products, genericId);
+            else if (!form.querySelector('button').disabled) form.requestSubmit();
         });
     });
+}
+
+// Dish sheet, as on the big ordering sites: large photo, whole description, allergens, quantity, then « Ajouter ».
+function openSheet(sheet, card, form, products, genericId) {
+    const $ = selector => sheet.querySelector(selector);
+    const image = card.querySelector('.product-image');
+    $('[data-sheet-image]').src = image?.currentSrc || image?.src || '';
+    $('[data-sheet-image]').alt = image?.alt ?? '';
+    $('[data-sheet-title]').textContent = card.querySelector('h3')?.textContent.trim() ?? '';
+    $('[data-sheet-badges]').replaceChildren(...[...card.querySelectorAll('.product-content > .badge')].map(badge => badge.cloneNode(true)));
+    const description = card.querySelector('.product-description')?.cloneNode(true);
+    description?.querySelector('[data-description-toggle]')?.remove();
+    $('[data-sheet-description]').replaceChildren(...(description ? description.childNodes : []));
+    $('[data-sheet-description]').hidden = !description;
+    const allergens = card.querySelector('.allergen-line')?.textContent ?? '';
+    $('[data-sheet-allergens]').textContent = allergens;
+    $('[data-sheet-allergens]').hidden = !allergens;
+    // Dishes with variants choose theirs afterwards: no quantity here, the price shown is « à partir de ».
+    const single = products.filter(product => product.group_id === genericId).length <= 1;
+    const unit = single ? products.find(product => product.id === genericId) : null;
+    const unitPrice = unit ? (unit.sale_price ?? unit.price) : null;
+    let quantity = 1;
+    const stepper = $('[data-sheet-stepper]');
+    stepper.hidden = !single;
+    const actions = $('[data-sheet-actions]');
+    const disabled = form.querySelector('button').disabled;
+    const buttons = [...card.querySelectorAll('.product-bottom form button, .product-bottom > a.button')].map(source => {
+        const proxy = document.createElement(source.tagName === 'A' ? 'a' : 'button');
+        proxy.className = source.className.replace('small', '').trim();
+        if (source.tagName === 'A') { proxy.href = source.href; proxy.textContent = source.textContent; return proxy; }
+        proxy.type = 'button';
+        proxy.disabled = disabled;
+        proxy.dataset.label = source.textContent.trim();
+        proxy.addEventListener('click', () => {
+            form.elements.quantity.value = String(quantity);
+            sheet.close();
+            form.requestSubmit();
+            // The request already read the form: the card's own button adds one portion again.
+            setTimeout(() => { form.elements.quantity.value = '1'; }, 0);
+        });
+        return proxy;
+    });
+    actions.replaceChildren(...buttons);
+    const render = () => {
+        $('[data-sheet-quantity]').textContent = String(quantity);
+        $('[data-sheet-less]').disabled = quantity <= 1;
+        $('[data-sheet-more]').disabled = quantity >= 20;
+        buttons.filter(button => button.tagName === 'BUTTON').forEach(button => {
+            button.textContent = disabled ? 'Indisponible' : button.dataset.label + (unitPrice !== null ? ' · ' + money(unitPrice * quantity) : '');
+        });
+    };
+    $('[data-sheet-less]').onclick = () => { quantity = Math.max(1, quantity - 1); render(); };
+    $('[data-sheet-more]').onclick = () => { quantity = Math.min(20, quantity + 1); render(); };
+    $('[data-sheet-close]').onclick = () => sheet.close();
+    sheet.onclick = event => {
+        if (event.target !== sheet) return;
+        const box = sheet.getBoundingClientRect();
+        if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) sheet.close();
+    };
+    const trigger = document.activeElement;
+    sheet.onclose = () => { if (trigger instanceof HTMLElement && document.contains(trigger)) trigger.focus({preventScroll: true}); };
+    render();
+    sheet.showModal();
+    sheet.scrollTop = 0;
+    sheet.focus({preventScroll: true});
 }
 
 bindCatalogCards();

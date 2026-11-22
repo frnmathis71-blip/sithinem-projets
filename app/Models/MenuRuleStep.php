@@ -58,6 +58,16 @@ class MenuRuleStep extends Model
     }
 
     /** "1 choix", "1 à 2 choix", "Facultatif · jusqu’à 2 choix"… */
+    /** What the customer reads under a step: « 1 choix à faire », « Entre 1 et 3 choix », « Facultatif · jusqu’à 2 choix ». */
+    public function customerHint(): string
+    {
+        if (! $this->required) {
+            return 'Facultatif · jusqu’à '.$this->maximum().' choix';
+        }
+
+        return $this->minimum() === $this->maximum() ? $this->minimum().' choix à faire' : 'Entre '.$this->minimum().' et '.$this->maximum().' choix';
+    }
+
     public function hint(): string
     {
         $range = $this->minimum() === $this->maximum() ? $this->minimum().' choix' : $this->minimum().' à '.$this->maximum().' choix';

@@ -159,4 +159,37 @@ class CatalogService
 
         return ['lines' => [...$promoted['lines'], ...$promoted['discounts']], 'total' => $promoted['total'], 'subtotal' => $promoted['subtotal'], 'hints' => $promoted['hints']];
     }
+
+    /**
+     * Short view of the cart for the side panel and the phone cart bar: names, quantities and prices before promotional offers.
+     *
+     * @param  array<string, int>  $cart
+     * @return array{lines: list<array{key: string, name: string, quantity: int, price: int}>, total: int}
+     */
+    public function summary(array $cart): array
+    {
+        $lines = [];
+        $total = 0;
+        foreach ($cart as $key => $quantity) {
+            try {
+                if (str_starts_with($key, 'composed:')) {
+                    $quoted = app(DynamicMenuService::class)->quote($key, $quantity);
+                    [$name, $price] = [$quoted['name'], $quoted['unit_price']];
+                } else {
+                    [$type, $id] = explode(':', $key);
+                    $item = $this->model($type)::query()->find($id);
+                    if (! $item) {
+                        continue;
+                    }
+                    [$name, $price] = [$item instanceof Product ? $item->displayName() : $item->name, $item->price];
+                }
+            } catch (ValidationException) {
+                continue;
+            }
+            $lines[] = ['key' => $key, 'name' => $name, 'quantity' => $quantity, 'price' => $price];
+            $total += $price * $quantity;
+        }
+
+        return ['lines' => $lines, 'total' => $total];
+    }
 }

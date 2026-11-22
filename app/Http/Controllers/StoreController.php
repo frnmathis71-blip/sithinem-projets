@@ -79,7 +79,9 @@ class StoreController extends Controller
             ])->values());
         }
 
-        return view('restaurant.catalog', ['items' => $items, 'categories' => $categories, 'type' => $type, 'catalog' => $catalog, 'home' => $request->routeIs('home'), 'slides' => $request->routeIs('home') ? $this->heroSlides($catalog) : [], 'currentOrders' => $request->routeIs('home') ? $this->currentOrders($request) : collect()]);
+        return view('restaurant.catalog', ['items' => $items, 'categories' => $categories, 'type' => $type, 'catalog' => $catalog, 'home' => $request->routeIs('home'), 'slides' => $request->routeIs('home') ? $this->heroSlides($catalog) : [], 'currentOrders' => $request->routeIs('home') ? $this->currentOrders($request) : collect(),
+            'opening' => $request->routeIs('home') ? app(SlotService::class)->openingStatus($settings = RestaurantSetting::query()->findOrFail(1)) : null,
+            'contactSettings' => $settings ?? null, 'lastOrder' => $request->routeIs('home') ? $this->lastOrder($request) : null]);
     }
 
     /**
@@ -100,6 +102,17 @@ class StoreController extends Controller
             ->whereIn('status', [...Order::ACTIVE, 'awaiting_payment'])
             ->whereHas('slot', fn ($q) => $q->whereDate('date', '>=', $today))->get()
             ->sortBy(fn (Order $order) => $order->slot->date->format('Y-m-d').' '.$order->slot->starts_at)->values();
+    }
+
+    /** The signed-in customer's last collected order, offered again on the home page (« Reprendre ma commande »). */
+    private function lastOrder(Request $request): ?Order
+    {
+        if (! $request->user() || $request->user()->role === 'admin') {
+            return null;
+        }
+
+        return Order::query()->with('items')->where('user_id', $request->user()->id)->where('source', 'online')
+            ->where('status', 'completed')->latest('id')->first();
     }
 
     /**
@@ -192,7 +205,28 @@ class StoreController extends Controller
         $user = $request->user();
         $paymentMethods = app(PaymentService::class)->allowedPaymentMethods($user, $user?->phone, $user ? null : app(PaymentService::class)->guestPhoneVerifiedAt($request->session(), null));
 
-        return view('restaurant.cart', ['lines' => $lines, 'discounts' => $discounts, 'hints' => $hints, 'total' => $total, 'date' => $date, 'slots' => $date ? $slots->forDate($date, $total) : [], 'settings' => $settings, 'bookingDates' => $bookingDates, 'weekdays' => $weekdays, 'paymentMethods' => $paymentMethods]);
+        return view('restaurant.cart', ['suggestions' => $request->routeIs('admin.*') || $lines === [] ? collect() : $this->suggestions($cart, $catalog, $date ? CarbonImmutable::parse($date.' 12:00', $settings->timezone) : null), 'lines' => $lines, 'discounts' => $discounts, 'hints' => $hints, 'total' => $total, 'date' => $date, 'slots' => $date ? $slots->forDate($date, $total) : [], 'settings' => $settings, 'bookingDates' => $bookingDates, 'weekdays' => $weekdays, 'paymentMethods' => $paymentMethods]);
+    }
+
+    /**
+     * Desserts and drinks offered at the bottom of the cart, as the big ordering sites do: available, sold alone,
+     * without variants to choose, and not already in the cart.
+     *
+     * @param  array<string, int>  $cart
+     * @return Collection<int, Product>
+     */
+    private function suggestions(array $cart, CatalogService $catalog, ?CarbonImmutable $pickup): Collection
+    {
+        $categories = Category::query()->whereIn('code', ['dessert', 'drink'])->where('menu_only', false)->pluck('id');
+        if ($categories->isEmpty()) {
+            return collect();
+        }
+
+        return Product::query()->where('available', true)->whereNull('parent_id')->where('has_variants', false)->soldAlone()
+            ->where(fn ($q) => $q->whereIn('display_category_id', $categories)->orWhere(fn ($q) => $q->whereNull('display_category_id')->whereIn('category_id', $categories)))
+            ->orderBy('position')->orderBy('name')->get()
+            ->reject(fn (Product $product) => isset($cart['product:'.$product->id]) || $product->requiresSide() || ! $catalog->productAvailable($product, pickup: $pickup))
+            ->take(6)->values();
     }
 
     public function updateCart(Request $request, CatalogService $catalog): RedirectResponse|JsonResponse
@@ -239,44 +273,13 @@ class StoreController extends Controller
         $request->session()->put('checkout_key', (string) Str::uuid());
         if ($request->wantsJson()) {
             // Added from the menu card: the page stays, a side panel shows the cart.
-            return response()->json(['count' => array_sum($cart), 'added' => $item instanceof Product ? $item->displayName() : $item->name,
-                'html' => view('restaurant.cart-drawer', ['summary' => $this->cartSummary($cart, $catalog), 'added' => $key])->render()]);
+            $summary = $catalog->summary($cart);
+
+            return response()->json(['count' => array_sum($cart), 'total' => $summary['total'], 'added' => $item instanceof Product ? $item->displayName() : $item->name,
+                'html' => view('restaurant.cart-drawer', ['summary' => $summary, 'added' => $key])->render()]);
         }
 
         return back()->with('success', 'Panier mis à jour.');
-    }
-
-    /**
-     * Short view of the cart for the side panel: names, quantities and prices before promotional offers.
-     *
-     * @param  array<string, int>  $cart
-     * @return array{lines: list<array{key: string, name: string, quantity: int, price: int}>, total: int}
-     */
-    private function cartSummary(array $cart, CatalogService $catalog): array
-    {
-        $lines = [];
-        $total = 0;
-        foreach ($cart as $key => $quantity) {
-            try {
-                if (str_starts_with($key, 'composed:')) {
-                    $quoted = app(DynamicMenuService::class)->quote($key, $quantity);
-                    [$name, $price] = [$quoted['name'], $quoted['unit_price']];
-                } else {
-                    [$type, $id] = explode(':', $key);
-                    $item = $catalog->model($type)::query()->find($id);
-                    if (! $item) {
-                        continue;
-                    }
-                    [$name, $price] = [$item instanceof Product ? $item->displayName() : $item->name, $item->price];
-                }
-            } catch (ValidationException) {
-                continue;
-            }
-            $lines[] = ['key' => $key, 'name' => $name, 'quantity' => $quantity, 'price' => $price];
-            $total += $price * $quantity;
-        }
-
-        return ['lines' => $lines, 'total' => $total];
     }
 
     public function slots(Request $request, SlotService $slots): JsonResponse

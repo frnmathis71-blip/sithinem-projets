@@ -1454,3 +1454,178 @@ html.kitchen-screen .restaurant .kitchen-toggle { border-color:#f5c26b; color:#f
 /* Dish with a side: the two buttons sit side by side only when each has room for its words, else one under the other. */
 .restaurant .product-bottom.has-choice { grid-template-columns:repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); }
 .restaurant .product-bottom.has-choice .button { overflow-wrap:normal; word-break:normal; hyphens:none; }
+
+/* ==========================================================================
+   Customer experience, November 2026: slim cookie notice, opening status,
+   practical links, reorder card, sticky categories, dish sheet, cart steppers,
+   pickup days, suggestions. Later rules here win over the older layers above.
+   ========================================================================== */
+
+/* Slim cookie notice: one line on computers, two at most on phones; it never hides the page. */
+.restaurant .cookie-banner { position:fixed; left:50%; right:auto; bottom:max(12px, env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:60; display:flex; align-items:center; gap:14px; width:min(760px, calc(100% - 24px)); margin:0; padding:10px 10px 10px 18px; border:1px solid var(--line); border-radius:16px; background:var(--surface, #fffdf8); box-shadow:0 10px 30px #263f3224; animation:none; }
+.restaurant .cookie-banner > p { flex:1; margin:0; color:var(--muted); font-size:.82rem; line-height:1.45; }
+.restaurant .cookie-banner .cookie-details { color:var(--ink); text-decoration:underline; text-underline-offset:3px; white-space:nowrap; }
+.restaurant .cookie-banner .cookie-form { display:block; margin:0; }
+.restaurant .cookie-banner .cookie-form .button { width:auto; min-height:40px; padding:8px 20px; border-radius:999px; }
+@media (max-width:600px) {
+    .restaurant .cookie-banner { left:8px; right:8px; transform:none; width:auto; gap:10px; padding:8px 8px 8px 14px; border-radius:14px; }
+    .restaurant .cookie-banner > p { font-size:.74rem; }
+}
+
+/* Opening status under the home title: the customer knows at once whether orders can be collected tonight. */
+.restaurant .opening-status { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; width:fit-content; max-width:100%; margin:18px 0 0; padding:9px 16px 9px 12px; border:1px solid #cad9b8; border-radius:14px; background:#f0f5ea; color:var(--ink); font-size:.9rem; line-height:1.35; }
+.restaurant .opening-status strong { font-weight:700; }
+.restaurant .opening-status span:last-child { color:var(--muted); }
+.restaurant .opening-dot { width:10px; height:10px; flex:none; border-radius:50%; background:#3f8a4f; box-shadow:0 0 0 4px #3f8a4f2e; }
+.restaurant .opening-status.is-today .opening-dot { background:#c98a1c; box-shadow:0 0 0 4px #c98a1c2e; }
+.restaurant .opening-status.is-later, .restaurant .opening-status.is-closed { border-color:var(--line); background:#f5f3ec; }
+.restaurant .opening-status.is-later .opening-dot, .restaurant .opening-status.is-closed .opening-dot { background:#9a9d92; box-shadow:0 0 0 4px #9a9d922e; }
+@media (prefers-reduced-motion:no-preference) { .restaurant .opening-status.is-open .opening-dot { animation:opening-pulse 2s ease-in-out infinite; } }
+@keyframes opening-pulse { 50% { box-shadow:0 0 0 7px #3f8a4f12; } }
+.restaurant .hero-copy > p.opening-status + p { margin-top:16px; }
+.restaurant .hero-practical { display:flex; flex-wrap:wrap; gap:8px 20px; margin:18px 0 0; font-size:.9rem; }
+.restaurant .hero-practical a { display:inline-flex; align-items:center; gap:7px; color:var(--ink); font-weight:600; text-decoration:none; }
+.restaurant .hero-practical a:hover { color:var(--orange); }
+.restaurant .hero-practical svg, .restaurant .contact-directions svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
+.restaurant .contact-directions { display:inline-block; margin-top:6px; font-weight:600; }
+
+/* « Reprendre ma dernière commande »: signed-in customers who already collected an order. */
+.restaurant .reorder-card { display:flex; align-items:center; justify-content:space-between; gap:16px 24px; flex-wrap:wrap; margin:8px 0 28px; padding:20px 24px; border:1px solid var(--line); border-radius:20px; background:var(--surface, #fffdf8); box-shadow:var(--shadow-sm, 0 2px 8px #263f3214); }
+.restaurant .reorder-card h2 { margin:0 0 4px; font-size:1.3rem; }
+.restaurant .reorder-card .eyebrow { margin-bottom:6px; color:var(--orange); }
+.restaurant .reorder-card p.muted { margin:0; }
+.restaurant .reorder-card form { margin:0; }
+
+/* Sticky category chips: they stay under the header while the menu scrolls (offsets measured by app.js). */
+.restaurant #carte .category-links { position:sticky; top:var(--header-h, 0px); z-index:30; margin-bottom:18px; padding-top:10px; padding-bottom:10px; background:rgb(250 248 242 / 94%); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+.restaurant .catalog-group { grid-column:1 / -1; margin:22px 0 -4px; font-size:clamp(1.35rem, 2vw, 1.7rem); scroll-margin-top:calc(var(--header-h, 0px) + var(--chips-h, 0px) + 12px); }
+.restaurant .product-grid > .catalog-group:first-child { margin-top:0; }
+.restaurant #carte { scroll-margin-top:var(--header-h, 0px); }
+
+/* Filters folded behind one button, with the number of active filters. */
+.restaurant .catalog-filters { margin:-4px 0 22px; }
+.restaurant .catalog-filters > summary { display:inline-flex; align-items:center; gap:8px; min-height:42px; padding:8px 16px; border:1px solid var(--line); border-radius:999px; background:var(--surface); font-size:.88rem; font-weight:600; cursor:pointer; list-style:none; }
+.restaurant .catalog-filters > summary::-webkit-details-marker { display:none; }
+.restaurant .catalog-filters > summary svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+.restaurant .catalog-filters[open] > summary { border-color:var(--ink); }
+.restaurant .filter-count { display:inline-grid; place-items:center; min-width:22px; height:22px; padding:0 6px; border-radius:999px; background:var(--orange); color:#fff; font-size:.75rem; }
+.restaurant .catalog-filters[open] .catalog-filter-chips { margin-top:12px; }
+.restaurant .catalog-filter-status:empty { display:none; }
+.restaurant .catalog-filter-status { margin:10px 0 0; }
+
+/* Cards: names written the same way whatever was typed, the price always left and the button always right. */
+.restaurant .product-content h3 { text-transform:uppercase; letter-spacing:-.01em; font-size:1.12rem; line-height:1.2; }
+.restaurant .product-title-button { all:unset; cursor:pointer; }
+.restaurant .product-title-button:focus-visible { outline:3px solid #c56136; outline-offset:3px; border-radius:4px; }
+.restaurant [data-catalog-card] { cursor:pointer; }
+.restaurant .badge.popular { background:#fdf0e2; color:#8a3b17; }
+.restaurant .product-bottom:not(.has-choice) { display:flex; flex-wrap:nowrap; align-items:flex-end; justify-content:space-between; gap:10px; margin-top:auto; }
+.restaurant .product-bottom:not(.has-choice) > strong { display:flex; flex-direction:column; min-width:0; line-height:1.15; }
+.restaurant .product-bottom:not(.has-choice) > form { flex:none; margin:0; }
+.restaurant .price-from { display:block; color:var(--muted); font-size:.72rem; font-weight:500; letter-spacing:0; }
+.restaurant .product-bottom.has-choice > strong .price-from { display:inline; }
+
+/* Dish sheet: bottom sheet on phones, centred window on computers. */
+.restaurant .product-sheet { width:min(560px, calc(100% - 32px)); max-height:calc(100dvh - 48px); margin:auto; padding:0; overflow:auto; border:0; border-radius:24px; background:var(--surface); color:var(--ink); box-shadow:0 24px 64px #263f3247; }
+.restaurant .product-sheet::backdrop { background:#1a261f8c; }
+.restaurant .product-sheet:focus { outline:none; }
+.restaurant .product-sheet-close { position:sticky; top:12px; float:right; z-index:2; display:grid; place-items:center; width:44px; height:44px; margin:12px 12px -56px 0; border:0; border-radius:50%; background:#fffdf8f0; color:var(--ink); font-size:1.6rem; line-height:1; box-shadow:var(--shadow-sm); cursor:pointer; }
+.restaurant .product-sheet-image { display:block; width:100%; aspect-ratio:4 / 3; object-fit:cover; background:var(--cream); }
+.restaurant .product-sheet-body { padding:20px 24px 8px; }
+.restaurant .product-sheet-badges { display:flex; flex-wrap:wrap; gap:6px; }
+.restaurant .product-sheet-badges:not(:empty) { margin-bottom:10px; }
+.restaurant .product-sheet-badges .badge { margin:0; }
+.restaurant .product-sheet h2 { margin:0 0 10px; font-size:1.5rem; text-transform:uppercase; letter-spacing:-.01em; }
+.restaurant .product-sheet-description { color:var(--muted); font-size:.95rem; line-height:1.6; }
+.restaurant .product-sheet-description .veggie-logo { width:1.2em; height:1.2em; vertical-align:-.2em; }
+.restaurant .product-sheet .allergen-line { margin:0 0 8px; font-size:.85rem; }
+.restaurant .product-sheet-foot { position:sticky; bottom:0; display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:14px 24px max(18px, env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--surface); }
+.restaurant .product-sheet-actions { display:flex; flex:1; flex-wrap:wrap; gap:8px; min-width:min(100%, 220px); }
+.restaurant .product-sheet-actions .button { flex:1; justify-content:center; min-height:50px; border-radius:999px; white-space:normal; text-align:center; }
+.restaurant .product-sheet-actions .button.secondary { background:var(--surface); color:var(--ink); border-color:var(--ink); }
+
+/* − 1 + quantity control, used by the dish sheet and the cart. */
+.restaurant .quantity-stepper { display:inline-flex; align-items:center; flex:none; border:1px solid var(--line); border-radius:999px; background:var(--surface); }
+.restaurant .quantity-stepper button { display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:none; color:var(--ink); font-size:1.35rem; line-height:1; cursor:pointer; }
+.restaurant .quantity-stepper button:hover:not(:disabled) { background:var(--soft); }
+.restaurant .quantity-stepper button:disabled { color:#b5b9ad; cursor:default; }
+.restaurant .quantity-stepper :is(output, .quantity-value) { min-width:28px; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; }
+@media (max-width:640px) {
+    .restaurant .product-sheet { width:100%; max-width:none; max-height:92dvh; margin:auto 0 0; border-radius:24px 24px 0 0; }
+    .restaurant .product-sheet[open] { animation:sheet-up .28s var(--motion-ease, ease-out); }
+    .restaurant .product-sheet-body { padding:18px 18px 6px; }
+    .restaurant .product-sheet-foot { padding-left:18px; padding-right:18px; }
+}
+@keyframes sheet-up { from { transform:translateY(40px); opacity:.4; } }
+@media (prefers-reduced-motion:reduce) { .restaurant .product-sheet[open] { animation:none; } }
+
+/* Cart rows: − quantity + instead of a number field and « Mettre à jour ». */
+.restaurant .cart-row .inline-form { flex-wrap:nowrap; gap:10px; }
+.restaurant .cart-row .inline-form .text-button { margin:0; }
+.restaurant .cart-row .quantity-stepper button { width:40px; height:40px; }
+.restaurant .cart-row .quantity-stepper svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+@media (max-width:700px) {
+    .restaurant .cart-row .inline-form { width:auto; margin-left:0; }
+    .restaurant .cart-row > strong { margin-left:auto; }
+}
+
+/* Pickup days as chips that scroll sideways on phones. */
+.restaurant .day-picker { margin:20px 0 4px; }
+.restaurant .day-picker-title { margin:0 0 8px; font-weight:600; }
+.restaurant .day-chips { display:flex; gap:8px; overflow-x:auto; padding:2px 2px 8px; scroll-snap-type:x proximity; scrollbar-width:none; }
+.restaurant .day-chips::-webkit-scrollbar { display:none; }
+.restaurant .day-chip { display:flex; flex:none; flex-direction:column; align-items:center; justify-content:center; min-width:76px; padding:8px 10px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); line-height:1.15; text-decoration:none; scroll-snap-align:start; }
+.restaurant .day-chip span { font-size:.74rem; color:var(--muted); }
+.restaurant .day-chip strong { font-size:1.3rem; letter-spacing:-.03em; }
+.restaurant .day-chip small { font-size:.72rem; color:var(--muted); }
+.restaurant .day-chip:hover { border-color:#9baa91; color:var(--ink); }
+.restaurant .day-chip.active { border-color:var(--ink); background:var(--ink); color:#fff; }
+.restaurant .day-chip.active :is(span, small) { color:#dfe7da; }
+
+/* Slots: the time alone, « Au plus tôt » on the first one, « Bientôt complet » when it is. */
+.restaurant .slot-option { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:58px; }
+.restaurant .slot-option .slot-tag { margin-top:2px; color:var(--muted); font-size:.7rem; font-weight:600; }
+.restaurant .slot-option.almost-full .slot-tag { color:var(--orange); }
+
+/* Desserts and drinks offered in the cart. */
+.restaurant .cart-suggestions { margin:22px 0 6px; padding:16px 0 4px; border-top:1px solid var(--line); }
+.restaurant .cart-suggestions h3 { margin:0 0 12px; font-size:1.05rem; }
+.restaurant .cart-suggestions ul { display:flex; gap:10px; margin:0; padding:2px 2px 10px; overflow-x:auto; list-style:none; scrollbar-width:thin; }
+.restaurant .cart-suggestions li { position:relative; display:flex; flex:none; flex-direction:column; width:136px; overflow:hidden; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
+.restaurant .cart-suggestions img { width:100%; height:84px; object-fit:cover; background:var(--cream); }
+.restaurant .cart-suggestion-name { padding:8px 10px 0; font-size:.82rem; font-weight:600; line-height:1.25; }
+.restaurant .cart-suggestion-price { padding:2px 10px 10px; color:var(--muted); font-size:.8rem; }
+.restaurant .cart-suggestions form { position:absolute; top:52px; right:8px; margin:0; }
+.restaurant .cart-suggestion-add { display:grid; place-items:center; width:40px; height:40px; padding:0; border:2px solid var(--surface); border-radius:50%; background:var(--ink); color:#fff; font-size:1.4rem; line-height:1; cursor:pointer; box-shadow:var(--shadow-sm); }
+.restaurant .cart-suggestion-add:hover { background:#a83e20; }
+
+/* Drawer after an add: one main action, « Continuer mes achats » as a quiet link. */
+.restaurant .cart-drawer-continue { display:block; width:100%; min-height:44px; margin:6px 0 0; color:var(--ink); font-size:.92rem; font-weight:600; text-align:center; }
+
+/* Phone cart bar: count, label and subtotal. */
+.restaurant .mobile-cart-total { margin-left:auto; font-variant-numeric:tabular-nums; }
+.restaurant .mobile-cart span:nth-child(2) { flex:1; }
+.restaurant .slot-option { min-height:64px; }
+
+/* Customer order page: the pickup date in words and its three shortcuts. */
+.restaurant .pickup-when { display:flex; flex-direction:column; margin-bottom:14px; }
+.restaurant .pickup-when span { color:var(--orange); font-size:.75em; }
+.restaurant .pickup-actions { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; }
+.restaurant .pickup-actions .button { display:inline-flex; align-items:center; gap:8px; border-radius:999px; }
+.restaurant .pickup-actions svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
+
+/* Phones: a shorter home intro, so dishes show on the first screen. */
+@media (max-width:600px) {
+    .restaurant .home-intro { gap:12px; }
+    .restaurant .hero-copy .eyebrow { margin-bottom:8px; }
+    .restaurant .hero-copy h1 { font-size:clamp(1.9rem, 8.4vw, 2.4rem); margin-bottom:0; }
+    .restaurant .hero-copy > .opening-status { margin-top:12px; font-size:.84rem; }
+    .restaurant .hero-copy > p:not(.eyebrow):not(.opening-status):not(.hero-practical) { display:none; }
+    .restaurant .hero-copy > .button { min-height:52px; margin-top:14px; padding:12px 24px; font-size:1rem; }
+    .restaurant .hero-practical { margin-top:12px; font-size:.86rem; }
+    .restaurant .home-intro .hero-carousel { --slide-h:230px; margin-top:0; }
+    .restaurant .reorder-card { padding:16px 18px; }
+    .restaurant .reorder-card form, .restaurant .reorder-card .button { width:100%; }
+}
+/* Phones, customer order page: when and where to collect comes before the list of dishes. */
+@media (max-width:900px) { .restaurant .order-summary-grid > .panel:last-child { order:-1; } }
