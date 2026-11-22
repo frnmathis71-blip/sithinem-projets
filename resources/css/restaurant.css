@@ -1450,3 +1450,7 @@ html.kitchen-screen .restaurant .kitchen-toggle { border-color:#f5c26b; color:#f
     .restaurant .variant-card-price { font-size:1.08rem; }
     .restaurant .variant-card-action { padding:7px 18px!important; font-size:.88rem; }
 }
+
+/* Dish with a side: the two buttons sit side by side only when each has room for its words, else one under the other. */
+.restaurant .product-bottom.has-choice { grid-template-columns:repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); }
+.restaurant .product-bottom.has-choice .button { overflow-wrap:normal; word-break:normal; hyphens:none; }
