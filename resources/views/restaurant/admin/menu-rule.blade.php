@@ -17,6 +17,12 @@
 <h3 class="form-subtitle">Disponibilité</h3>
 <input type="hidden" name="available" value="0"><label class="switch-row"><input type="checkbox" role="switch" name="available" value="1" @checked(old('available', $rule->available))><span><strong>Formule active</strong><small>Une formule inactive ne peut plus être commandée ni proposée en conversion.</small></span></label>
 <input type="hidden" name="visible" value="0"><label class="switch-row"><input type="checkbox" role="switch" name="visible" value="1" @checked(old('visible', $rule->visible))><span><strong>Visible dans l’onglet Menus</strong><small>Une formule masquée mais active reste accessible par son lien et peut être proposée si elle fait économiser sur le panier.</small></span></label>
+<h3 class="form-subtitle">Aperçu côté client</h3>
+<div class="formula-preview" data-formula-preview aria-live="polite">
+<div class="menu-tile formula-preview-tile">@if($rule->image)<img src="{{ Storage::disk('public')->url($rule->image) }}" alt="" data-preview-image>@else<img alt="" data-preview-image hidden>@endif<span class="menu-tile-art" aria-hidden="true" data-preview-initial @if($rule->image) hidden @endif>{{ mb_strtoupper(mb_substr($rule->name ?: 'F', 0, 1)) }}</span><span class="menu-tile-label"><strong data-preview-name>{{ $rule->name ?: 'Nom de la formule' }}</strong><small><span data-preview-price>{{ number_format($rule->price / 100, 2, ',', ' ') }}</span> € · Composer</small></span></div>
+<div class="formula-preview-card"><span class="eyebrow">FORMULE À PERSONNALISER</span><strong data-preview-name>{{ $rule->name ?: 'Nom de la formule' }}</strong><p data-preview-description @if(!$rule->description) hidden @endif>{{ $rule->description }}</p><p class="muted" data-preview-parts></p><p class="formula-preview-state" data-preview-state></p></div>
+</div>
+<p class="muted">L’aperçu se met à jour pendant la saisie ; rien n’est publié avant l’enregistrement.</p>
 </section>
 @php($menuTypes = app(\App\Services\MenuTypeService::class)->ordered()->filter(fn ($type) => $type->categories->isNotEmpty()))
 @php($mode = (string) old('mode', $rule->menu_type_id && $menuTypes->contains('id', $rule->menu_type_id) ? 'type:'.$rule->menu_type_id : ($rule->uses_steps ? 'steps' : 'categories')))

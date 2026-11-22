@@ -11,6 +11,7 @@ use App\Models\Promotion;
 use App\Models\RestaurantSetting;
 use App\Models\TimeSlot;
 use App\Services\AdminOperations;
+use App\Services\CatalogManagementService;
 use App\Services\CatalogService;
 use App\Services\OrderPrintingService;
 use App\Services\OrderSearch;
@@ -160,6 +161,24 @@ class AdminController extends Controller
         return view('restaurant.admin.calendar', ['weekly' => DB::table('opening_hours')->orderBy('weekday')->get(), 'exceptions' => DB::table('opening_exceptions')->orderByDesc('date')->get(), ...$calendar]);
     }
 
+    public function reorderProducts(Request $request): JsonResponse
+    {
+        $data = $request->validate(['ids' => 'required|array|min:1|max:500', 'ids.*' => 'integer|distinct|exists:products,id']);
+        app(CatalogManagementService::class)->reorder(array_values(array_map('intval', $data['ids'])));
+
+        return response()->json(['message' => 'Ordre enregistré.']);
+    }
+
+    public function productAvailability(Request $request, Product $product): RedirectResponse|JsonResponse
+    {
+        abort_if($product->parent_id !== null, 404);
+        $available = (bool) $request->validate(['available' => 'required|boolean'])['available'];
+        app(CatalogManagementService::class)->setAvailable($product, $available);
+        $message = '« '.$product->name.' » '.($available ? 'est de nouveau en vente.' : 'est indiqué en rupture : il n’est plus proposé aux clients.');
+
+        return $request->wantsJson() ? response()->json(['message' => $message, 'available' => $available]) : back()->with('success', $message);
+    }
+
     public function toggleDay(string $date): RedirectResponse
     {
         $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $date);
@@ -194,7 +213,7 @@ class AdminController extends Controller
 
     public function card(): View
     {
-        return view('restaurant.admin.card', ['categories' => Category::query()->orderBy('position')->orderBy('id')->get(), 'products' => Product::query()->with('variants')->whereNull('parent_id')->orderBy('name')->get(), 'menus' => Menu::query()->orderBy('name')->get(), 'offers' => Offer::query()->orderBy('name')->get(), 'promotions' => Promotion::query()->orderByDesc('active')->orderBy('name')->get()]);
+        return view('restaurant.admin.card', ['categories' => Category::query()->orderBy('position')->orderBy('id')->get(), 'products' => Product::query()->with('variants')->whereNull('parent_id')->orderBy('position')->orderBy('name')->get(), 'menus' => Menu::query()->orderBy('name')->get(), 'offers' => Offer::query()->orderBy('name')->get(), 'promotions' => Promotion::query()->orderByDesc('active')->orderBy('name')->get()]);
     }
 
     public function catalog(): RedirectResponse

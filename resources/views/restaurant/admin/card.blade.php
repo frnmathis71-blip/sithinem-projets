@@ -62,7 +62,7 @@
     @foreach($categories->map(fn($category) => ['id' => $category->id, 'name' => $category->name, 'menu_only' => $category->menu_only])->push(['id' => null, 'name' => 'Sans catégorie', 'menu_only' => false]) as $category)
         @php($group = $products->where('offer_only', false)->filter(fn ($product) => $product->displayCategoryId() === $category['id']))
         @if($group->isNotEmpty())
-            <section class="card-group"><div class="section-heading"><h2>{{ $category['name'] }}@if($category['menu_only']) <span class="badge">Uniquement en menu</span>@endif</h2><span class="muted">{{ $group->count() }} plat(s)</span></div><div class="order-list">@foreach($group as $product)@include('restaurant.admin.product-row')@endforeach</div></section>
+            <section class="card-group"><div class="section-heading"><h2>{{ $category['name'] }}@if($category['menu_only']) <span class="badge">Uniquement en menu</span>@endif</h2><span class="muted">{{ $group->count() }} plat(s) · glissez pour changer l’ordre</span></div><div class="order-list" data-sortable data-url="{{ route('admin.card.reorder') }}">@foreach($group as $product)@include('restaurant.admin.product-row')@endforeach</div></section>
         @endif
     @endforeach
     @if($products->where('offer_only', false)->isEmpty())<div class="empty-state"><x-empty-art/><h2>Ajoutez votre premier plat</h2><p>Vous pourrez ensuite lui ajouter des tailles, garnitures ou variantes.</p></div>@endif

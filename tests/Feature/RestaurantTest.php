@@ -608,3 +608,21 @@ test('the service board shows the next pickup in large with its orders', functio
     $this->getJson(route('admin.feed'))->assertOk()->assertJsonPath('html', fn (string $html) => str_contains($html, 'Prochain retrait'));
     $this->get(route('admin.orders', ['date' => '2026-09-19']))->assertDontSee('Prochain retrait');
 });
+
+test('dishes are ordered by drag and drop and switched out of stock from the menu card list', function () {
+    $category = Category::query()->create(['name' => 'Entrées', 'code' => 'starter']);
+    $this->product->update(['category_id' => $category->id]);
+    $other = Product::query()->create(['name' => 'Bobun', 'price' => 900, 'available' => true, 'category_id' => $category->id]);
+    $this->actingAs($this->admin)->get(route('admin.card'))->assertOk()->assertSee('data-sortable', false)->assertSeeInOrder(['Bobun', 'Nems']);
+
+    $this->postJson(route('admin.card.reorder'), ['ids' => [$this->product->id, $other->id]])->assertOk();
+    $this->get(route('admin.card'))->assertSeeInOrder(['Nems', 'Bobun']);
+    $this->get(route('menu', ['category' => $category->id]))->assertSeeInOrder(['Nems', 'Bobun']);
+    $this->get(route('menu'))->assertSeeInOrder(['Nems', 'Bobun']);
+
+    $this->patchJson(route('admin.card.availability', $other), ['available' => 0])->assertOk()->assertJson(['available' => false]);
+    expect($other->fresh()->available)->toBeFalse();
+    $this->patch(route('admin.card.availability', $other), ['available' => 1])->assertSessionHas('success');
+    expect($other->fresh()->available)->toBeTrue();
+    $this->actingAs($this->client)->postJson(route('admin.card.reorder'), ['ids' => [$other->id]])->assertForbidden();
+});

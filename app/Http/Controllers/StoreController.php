@@ -61,7 +61,7 @@ class StoreController extends Controller
             $query->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()));
         }
 
-        $items = $query->orderBy('name')->get();
+        $items = ($type === 'product' ? $query->orderBy('position') : $query)->orderBy('name')->get();
         if ($request->routeIs('home') && $type === 'product') {
             // Current offers come first, limited-time ones ahead, then the most ordered dishes.
             $items = $this->currentOffers($catalog)->concat(app(FeaturedProductService::class)->select($items));
@@ -73,6 +73,8 @@ class StoreController extends Controller
             $rank = fn (CatalogItem $item) => $order[$item instanceof Product ? (int) $item->displayCategoryId() : 0] ?? PHP_INT_MAX - 1;
             $items = $this->currentOffers($catalog)->concat($items->sortBy([
                 fn (CatalogItem $a, CatalogItem $b) => $rank($a) <=> $rank($b),
+                // Inside a category: the order dragged in the back office, then the name.
+                fn (CatalogItem $a, CatalogItem $b) => ($a instanceof Product ? (int) $a->getAttribute('position') : 0) <=> ($b instanceof Product ? (int) $b->getAttribute('position') : 0),
                 fn (CatalogItem $a, CatalogItem $b) => $a->name <=> $b->name,
             ])->values());
         }

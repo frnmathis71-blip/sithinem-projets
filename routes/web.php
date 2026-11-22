@@ -116,6 +116,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::delete('/exceptions/{exception}', [AdminController::class, 'deleteException'])->name('exceptions.delete');
     Route::get('/categories', [AdminController::class, 'categories'])->name('categories');
     Route::get('/carte', [AdminController::class, 'card'])->name('card');
+    Route::post('/carte/ordre', [AdminController::class, 'reorderProducts'])->name('card.reorder');
+    Route::patch('/carte/{product}/disponibilite', [AdminController::class, 'productAvailability'])->whereNumber('product')->name('card.availability');
     Route::post('/categories', [AdminController::class, 'saveCategory'])->name('categories.save');
     Route::delete('/categories/{category}', [AdminController::class, 'deleteCategory'])->name('categories.delete');
     Route::post('/categories/onglets/{tab}/deplacer', [AdminController::class, 'moveTab'])->where('tab', 'offers|menus|[0-9]+')->name('tabs.move');
