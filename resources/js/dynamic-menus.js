@@ -338,24 +338,39 @@ function chooseVariant(products, onChoose, showPrice, trigger) {
     if (products.length === 1) { onChoose(products[0]); return; }
     const dialog = document.querySelector('[data-variant-dialog]');
     const grid = dialog.querySelector('[data-variant-grid]');
-    dialog.querySelector('h2').textContent = products[0].group_name + ' — votre déclinaison';
+    dialog.querySelector('h2').textContent = products[0].group_name;
+    // Under the name: how many choices and, for the menu card, the lowest price.
+    const sub = dialog.querySelector('[data-variant-sub]');
+    const prices = products.map(product => product.sale_price ?? product.price).filter(Number.isFinite);
+    sub.textContent = products.length + ' déclinaisons' + (showPrice && prices.length ? ' · à partir de ' + money(Math.min(...prices)) : '');
+    sub.hidden = false;
     grid.replaceChildren(...products.map(product => {
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'variant-card';
         const image = document.createElement('img');
-        image.src = product.image_url; image.alt = product.has_photo ? product.name : 'Illustration — photo à venir';
+        image.src = product.image_url; image.alt = '';
         image.draggable = false;
         image.decoding = 'async';
+        image.loading = 'lazy';
+        const text = document.createElement('span');
+        text.className = 'variant-card-text';
         const label = document.createElement('strong'); label.textContent = product.variant_name || product.name;
         if (product.veggie_logo) { const logo = document.createElement('img'); logo.className = 'veggie-logo'; logo.src = product.veggie_logo; logo.alt = 'Veggie'; logo.title = 'Veggie'; label.prepend(logo, ' '); }
-        button.append(image, label);
+        text.append(label);
         if (showPrice) {
             const price = document.createElement('span');
+            price.className = 'variant-card-price';
             // Promotional price: the usual one struck through before it.
             if (product.sale_price < product.price) { const old = document.createElement('s'); old.className = 'old-price'; old.textContent = money(product.price); price.append(old, ' '); }
             price.append(money(product.sale_price ?? product.price));
-            button.append(price);
+            text.append(price);
         }
+        const action = document.createElement('span');
+        action.className = 'variant-card-action';
+        action.setAttribute('aria-hidden', 'true');
+        action.textContent = 'Choisir';
+        button.setAttribute('aria-label', (product.variant_name || product.name) + (showPrice ? ', ' + money(product.sale_price ?? product.price) : ''));
+        button.append(image, text, action);
         button.addEventListener('click', () => { dialog.close(); onChoose(product); });
         return button;
     }));

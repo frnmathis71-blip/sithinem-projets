@@ -1,5 +1,7 @@
 <dialog class="menu-dialog variant-dialog" data-variant-dialog aria-labelledby="variant-dialog-title" tabindex="-1">
-    <div class="section-heading"><h2 id="variant-dialog-title">Choisissez votre déclinaison</h2></div>
-    <div class="story-product-grid" data-variant-grid></div>
-    <div class="variant-dialog-footer"><button type="button" class="button secondary small" data-variant-close aria-label="Fermer les déclinaisons">Fermer ×</button></div>
+    <header class="variant-dialog-head">
+        <div><p class="eyebrow">Choisissez votre déclinaison</p><h2 id="variant-dialog-title">Choisissez votre déclinaison</h2><p class="variant-dialog-sub" data-variant-sub hidden></p></div>
+        <button type="button" class="variant-dialog-close" data-variant-close aria-label="Fermer les déclinaisons">×</button>
+    </header>
+    <div class="variant-list" data-variant-grid></div>
 </dialog>
