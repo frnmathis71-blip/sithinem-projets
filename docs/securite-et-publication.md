@@ -25,3 +25,7 @@ Piège invisible sur inscription, récupération du mot de passe, vérification 
 /sitemap.xml utilise APP_URL et les menus visibles disponibles. /robots.txt bloque tout en local ou en démonstration ; en production, il indique le sitemap et exclut les pages privées. robots.txt ne constitue pas un contrôle d’accès. Les pages privées portent aussi X-Robots-Tag et Cache-Control private,no-store. Les URL inexistantes renvoient le statut HTTP 404 avec un écran personnalisé.
 
 Sources de rédaction : https://www.cnil.fr/fr/conformite-rgpd-information-des-personnes-et-transparence et https://www.cnil.fr/fr/cookies-et-traceurs-comment-mettre-mon-site-web-en-conformite
+
+## Tâches planifiées sur OVH mutualisé
+
+OVH ne lance une tâche planifiée qu’une fois par heure au plus et l’arrête après 60 minutes : un `schedule:run` chaque minute est impossible. Déclarer `scripts/ovh-cron.php` dans l’espace client (Hébergement > Tâches planifiées - Cron, langage PHP 8.4, toutes les heures, chemin relatif au dossier d’accueil FTP, par exemple `www/scripts/ovh-cron.php` si le projet est dans `www/`). Pendant 58 minutes, il lance `schedule:run` chaque minute et garde un `queue:work` actif (notifications push), avec un verrou `storage/framework/ovh-cron.lock` pour n’avoir qu’une instance.
