@@ -3,8 +3,8 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminSecurityController;
 use App\Http\Controllers\ArchiveController;
+use App\Http\Controllers\CheckoutPhoneVerificationController;
 use App\Http\Controllers\DynamicMenuController;
-use App\Http\Controllers\GuestPhoneVerificationController;
 use App\Http\Controllers\OrderPrintController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentSettingsController;
@@ -42,9 +42,9 @@ Route::get('/creneaux', [StoreController::class, 'slots'])->middleware('throttle
 // Ordering is open to guests (first name, last name and phone). They get no online tracking:
 // only a confirmation page, reachable from the browser session that placed the order.
 Route::post('/commandes', [StoreController::class, 'place'])->block()->middleware('throttle:20,1')->name('orders.store');
-// Customers ordering without an account verify their phone by SMS from the checkout form, to pay on site.
-Route::post('/panier/telephone/envoi', [GuestPhoneVerificationController::class, 'send'])->block()->middleware('throttle:10,1')->name('guest-phone.send');
-Route::post('/panier/telephone', [GuestPhoneVerificationController::class, 'check'])->block()->middleware('throttle:20,1')->name('guest-phone.check');
+// Customers verify their phone by SMS from the checkout form (with or without an account), to pay on site.
+Route::post('/panier/telephone/envoi', [CheckoutPhoneVerificationController::class, 'send'])->block()->middleware('throttle:10,1')->name('checkout-phone.send');
+Route::post('/panier/telephone', [CheckoutPhoneVerificationController::class, 'check'])->block()->middleware('throttle:20,1')->name('checkout-phone.check');
 Route::get('/commande-confirmee/{order}', [StoreController::class, 'confirmation'])->middleware('throttle:60,1')->name('orders.confirmation');
 // Online payment (SumUp hosted checkout), for the account or the guest session that placed the order.
 Route::post('/commandes/{order}/paiement', [PaymentController::class, 'pay'])->block()->middleware('throttle:20,1')->name('orders.pay');

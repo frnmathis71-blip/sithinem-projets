@@ -736,9 +736,9 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 .restaurant .payment-option.unavailable { cursor:not-allowed; }
 .restaurant .payment-option.unavailable strong { color:var(--muted); }
 .restaurant .payment-option small a { pointer-events:auto; }
-.restaurant .guest-phone-check { display:none; gap:10px; margin:12px 0; padding:14px 16px; border:1px solid var(--line); border-radius:12px; background:var(--soft); }
-.restaurant .guest-phone-check p { margin:0; }
-.restaurant form:has(input[name="payment_method"][value="onsite"]:checked) .guest-phone-check { display:grid; }
+.restaurant .phone-check { display:none; gap:10px; margin:12px 0; padding:14px 16px; border:1px solid var(--line); border-radius:12px; background:var(--soft); }
+.restaurant .phone-check p { margin:0; }
+.restaurant form:has(input[name="payment_method"][value="onsite"]:checked) .phone-check { display:grid; }
 .restaurant form:has(input[name="payment_method"][value="onsite"]:checked) [data-needs-verification] { display:none; }
 .restaurant .payment-pending { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 20px; }
 .restaurant .payment-pending p { margin:0; max-width:620px; }

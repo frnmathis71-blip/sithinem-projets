@@ -267,7 +267,7 @@ test('who may pay how', function () {
         ->and($service->allowedPaymentMethods(null)['online']['allowed'])->toBeTrue()
         // A verified account ordering for another number is not verified for that number.
         ->and($service->allowedPaymentMethods($verified, '06 99 99 99 99')['onsite']['allowed'])->toBeFalse()
-        // A guest whose phone was verified by SMS (GuestPhoneVerificationController).
+        // A guest whose phone was verified by SMS (CheckoutPhoneVerificationController).
         ->and($service->allowedPaymentMethods(null, '06 12 34 56 78', now())['onsite']['allowed'])->toBeTrue();
 
     // The restaurant may stop requiring the verification.

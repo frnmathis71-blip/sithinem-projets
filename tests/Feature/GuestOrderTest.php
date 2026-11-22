@@ -81,21 +81,21 @@ test('without online payment, a guest verifies their phone by SMS in the checkou
     Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 1], 201)]);
     $sentCode = fn () => (string) Http::recorded()->map(fn ($pair) => preg_match('/\b(\d{6})\b/', (string) $pair[0]['content'], $m) ? $m[1] : null)->filter()->last();
     $this->withSession(['cart' => $this->cart])->get(route('cart'))->assertOk()
-        ->assertSee('name="first_name"', false)->assertSee('Recevoir un code par SMS')->assertSee(route('guest-phone.send'), false)
+        ->assertSee('name="first_name"', false)->assertSee('Recevoir un code par SMS')->assertSee(route('checkout-phone.send'), false)
         ->assertSee('Vérifiez votre numéro par SMS pour payer sur place.')->assertDontSee('Me connecter');
     // Not verified yet: refused.
     $this->post(route('orders.store'), ($this->order)())->assertSessionHasErrors('payment_method');
 
     // The code is sent from the checkout form, which comes back filled in.
-    $this->post(route('guest-phone.send'), [...($this->order)(), 'date' => '2026-09-18', 'payment_method' => 'onsite'])
+    $this->post(route('checkout-phone.send'), [...($this->order)(), 'date' => '2026-09-18', 'payment_method' => 'onsite'])
         ->assertRedirect(route('cart', ['date' => '2026-09-18']))->assertSessionHasNoErrors()
         ->assertSessionHasInput('first_name', 'Marie')->assertSessionHasInput('payment_method', 'onsite');
     expect(session('guest_pending_phone'))->toBe('+33612345678');
     $this->get(route('cart'))->assertSee('Code reçu sur +33612345678')->assertSee('Vérifier mon numéro');
     $code = $sentCode();
-    $this->post(route('guest-phone.check'), ['code' => $code === '000000' ? '111111' : '000000'])->assertSessionHasErrors('code');
+    $this->post(route('checkout-phone.check'), ['code' => $code === '000000' ? '111111' : '000000'])->assertSessionHasErrors('code');
     expect(session('verified_guest_phones'))->toBeNull();
-    $this->post(route('guest-phone.check'), ['code' => $code, 'first_name' => 'Marie'])->assertSessionHasNoErrors()
+    $this->post(route('checkout-phone.check'), ['code' => $code, 'first_name' => 'Marie'])->assertSessionHasNoErrors()
         ->assertSessionHasInput('first_name', 'Marie')->assertSessionHasInput('phone', '+33612345678');
     expect(session('verified_guest_phones'))->toHaveKey('+33612345678')->and(session('guest_pending_phone'))->toBeNull();
     $this->get(route('cart'))->assertSee('Numéro vérifié : +33612345678')->assertDontSee('Recevoir un code par SMS');
@@ -108,14 +108,46 @@ test('without online payment, a guest verifies their phone by SMS in the checkou
         ->and($order->phone_verified_at)->not->toBeNull();
 });
 
-test('the guest phone verification is closed to accounts, foreign numbers and when SMS checks are off', function () {
-    $this->post(route('guest-phone.send'), ['phone' => '0612345678'])->assertNotFound();
+test('the checkout phone verification is closed when SMS checks are off, and to foreign numbers', function () {
+    $this->post(route('checkout-phone.send'), ['phone' => '0612345678'])->assertNotFound();
     config(['services.phone_verification.enabled' => true]);
     Http::fake();
-    $this->post(route('guest-phone.send'), ['phone' => '+44 7700 900123'])->assertSessionHasErrors('phone');
-    $this->post(route('guest-phone.check'), ['code' => '123456'])->assertSessionHasErrors('code');
-    $this->actingAs(User::factory()->create())->post(route('guest-phone.send'), ['phone' => '0612345678'])->assertNotFound();
+    $this->post(route('checkout-phone.send'), ['phone' => '+44 7700 900123'])->assertSessionHasErrors('phone');
+    $this->post(route('checkout-phone.check'), ['code' => '123456'])->assertSessionHasErrors('code');
     Http::assertNothingSent();
+});
+
+test('a signed-in customer with an unverified phone verifies it in the checkout to pay on site', function () {
+    config(['services.phone_verification.enabled' => true, 'services.phone_verification.simulate' => false,
+        'services.brevo.api_key' => 'xkeysib-test', 'services.brevo.sms_sender' => 'Sithinem']);
+    Cache::flush();
+    Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 1], 201)]);
+    $sentCode = fn () => (string) Http::recorded()->map(fn ($pair) => preg_match('/\b(\d{6})\b/', (string) $pair[0]['content'], $m) ? $m[1] : null)->filter()->last();
+    $client = User::factory()->create(['phone' => '+33612345678', 'phone_verified_at' => null]);
+    $order = fn (array $data = []) => ['slot_id' => $this->slot->id, 'phone' => '06 12 34 56 78', 'idempotency_key' => (string) Str::uuid(), 'payment_method' => 'onsite', ...$data];
+
+    $this->actingAs($client)->withSession(['cart' => $this->cart])->get(route('cart'))->assertOk()
+        ->assertSee('Recevoir un code par SMS')->assertSee(route('checkout-phone.send'), false)
+        ->assertSee('Vérifiez votre numéro par SMS pour payer sur place.')->assertDontSee('name="first_name"', false);
+    $this->post(route('orders.store'), $order())->assertSessionHasErrors('payment_method');
+
+    $this->post(route('checkout-phone.send'), [...$order(), 'date' => '2026-09-18', 'customer_message' => 'Sans oignons'])
+        ->assertRedirect(route('cart', ['date' => '2026-09-18']))->assertSessionHasNoErrors()
+        ->assertSessionHasInput('customer_message', 'Sans oignons')->assertSessionHasInput('payment_method', 'onsite');
+    expect($client->fresh()->pending_phone)->toBe('+33612345678')->and(session('guest_pending_phone'))->toBeNull();
+    $this->get(route('cart'))->assertSee('Code reçu sur +33612345678');
+    $code = $sentCode();
+    $this->post(route('checkout-phone.check'), ['code' => $code === '000000' ? '111111' : '000000'])->assertSessionHasErrors('code');
+    expect($client->fresh()->phone_verified_at)->toBeNull();
+    $this->post(route('checkout-phone.check'), ['code' => $code])->assertSessionHasNoErrors();
+    $client->refresh();
+    expect($client->phone_verified_at)->not->toBeNull()->and($client->phone)->toBe('+33612345678')->and($client->pending_phone)->toBeNull()
+        ->and(session('verified_guest_phones'))->toBeNull();
+    $this->get(route('cart'))->assertSee('Téléphone vérifié : +33612345678')->assertDontSee('Recevoir un code par SMS');
+
+    $this->post(route('orders.store'), $order())->assertSessionHasNoErrors();
+    $placed = Order::query()->firstOrFail();
+    expect($placed->user_id)->toBe($client->id)->and($placed->payment_method)->toBe('onsite')->and($placed->status)->toBe('received');
 });
 
 test('online payment switched off is shown as unavailable and refused', function () {

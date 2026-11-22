@@ -46,7 +46,7 @@ class PaymentService
      *
      * - card: anyone, without phone verification, while online payment is on;
      * - on site: an account whose phone is verified (and is the phone of the order), or a guest whose phone was verified
-     *   ($guestPhoneVerifiedAt, filled by the guest SMS verification once it exists), unless the restaurant no longer
+     *   ($guestPhoneVerifiedAt, from the SMS check of the checkout form), unless the restaurant no longer
      *   requires it. The verification is only demanded when the customer has a way out: paying by card, or verifying
      *   their number (SMS verification on). Otherwise nobody could order, so on site stays open to everyone.
      *
@@ -81,7 +81,7 @@ class PaymentService
     }
 
     /**
-     * Guest phone verification: GuestPhoneVerificationController stores each number verified by SMS in the session,
+     * Guest phone verification: CheckoutPhoneVerificationController stores each number verified by SMS in the session,
      * as "verified_guest_phones" => [normalized phone => ISO date]. With a phone, only that number counts.
      */
     public function guestPhoneVerifiedAt(Session $session, ?string $phone): ?CarbonImmutable
