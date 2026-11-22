@@ -26,4 +26,15 @@ class RestaurantSetting extends Model
     {
         return $this->contact_phone ? 'tel:'.preg_replace('/(?!^\+)[^0-9]/', '', $this->contact_phone) : null;
     }
+
+    /** The public phone number as French readers expect it: "09 72 15 68 19" (other formats are shown as typed). */
+    public function contactPhoneLabel(): ?string
+    {
+        if (! $this->contact_phone) {
+            return null;
+        }
+        $digits = (string) preg_replace('/\D/', '', $this->contact_phone);
+
+        return strlen($digits) === 10 && str_starts_with($digits, '0') ? trim(chunk_split($digits, 2, ' ')) : $this->contact_phone;
+    }
 }

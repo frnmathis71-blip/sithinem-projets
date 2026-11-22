@@ -8,14 +8,14 @@
 <form method="post" action="{{ route('menus.add') }}" class="formula-story" data-step-menu data-base-price="{{ $rule->price }}">@csrf
 <input type="hidden" name="rule_id" value="{{ $rule->id }}"><input type="hidden" name="menu_steps" value="1">
 @if($included)<div class="notice included-items" data-included-items><strong>Inclus dans le menu :</strong> @foreach($included as $entry)@foreach($entry['options'] as $option)<span data-included-item data-id="{{ $option['id'] }}" data-name="{{ $option['name'] }}" data-depends-on="{{ $entry['step']->depends_on }}">{{ $option['name'] }}{{ $loop->parent->last && $loop->last ? '' : ', ' }}</span>@endforeach @endforeach<span data-included-none hidden>selon le plat choisi</span></div>@endif
-<div class="story-progress" @if(!$steps) hidden @endif><span data-story-progress aria-live="polite">Étape 1 / {{ count($steps) }}</span><span class="muted">Un choix par écran</span><progress data-story-bar max="{{ count($steps) }}" value="1" aria-label="Progression dans le menu"></progress></div>
+<div class="story-progress" @if(count($steps) < 2) hidden @endif><span data-story-progress aria-live="polite">Étape 1 / {{ count($steps) }}</span><progress data-story-bar max="{{ count($steps) }}" value="1" aria-label="Progression dans le menu"></progress></div>
 <noscript><p class="notice">Sans JavaScript, toutes les étapes s’affichent : faites un choix dans chacune puis ajoutez le menu au panier.</p></noscript>
 <div class="story-surface">
 @foreach($steps as $entry)
 @php($step = $entry['step'])
 <fieldset class="story-screen" data-step-screen data-rank="{{ $entry['rank'] }}" data-required="{{ $step->required ? '1' : '0' }}" data-min="{{ $step->minimum() }}" data-max="{{ $step->maximum() }}" data-depends-on="{{ $step->depends_on }}" data-title="{{ $step->title() }}">
 <legend tabindex="-1">{{ $step->title() }}</legend>
-<p class="muted">{{ $step->hint() }}{{ $step->depends_on ? ' · selon le plat choisi' : '' }}{{ $step->required ? '' : ' · vous pouvez passer cette étape' }}</p>
+<p class="muted">{{ $step->customerHint() }}{{ $step->depends_on ? ' · selon le plat choisi' : '' }}{{ $step->required ? '' : ' · vous pouvez passer cette étape' }}</p>
 <div class="story-product-grid">
 @foreach($entry['options'] as $option)
 <label class="story-product" data-step-option data-allows="{{ json_encode($option['allows']) }}" data-name="{{ $option['name'] }}" data-supplement="{{ $option['supplement'] }}">
@@ -31,5 +31,5 @@
 </fieldset>
 @endforeach
 </div>
-<footer class="story-controls"><div class="story-recap"><div data-formula-summary aria-live="polite">Aucun produit sélectionné.</div><strong data-formula-total>{{ $money($rule->price) }}</strong></div><div class="story-buttons"><button type="button" class="button secondary" data-story-previous hidden>Précédent</button><button type="button" class="button" data-story-next hidden>Suivant →</button><button class="button" data-formula-submit>Ajouter au panier</button></div><p class="muted" data-formula-status aria-live="polite"></p></footer>
+<footer class="story-controls"><div class="story-recap"><div data-formula-summary aria-live="polite">Aucun choix pour le moment.</div><strong data-formula-total>{{ $money($rule->price) }}</strong></div><div class="story-buttons"><button type="button" class="button secondary" data-story-previous hidden>Précédent</button><button type="button" class="button" data-story-next hidden>Suivant →</button><button class="button" data-formula-submit>Ajouter au panier</button></div><p class="muted" data-formula-status aria-live="polite"></p></footer>
 </form></x-restaurant-layout>

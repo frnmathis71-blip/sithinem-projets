@@ -14,7 +14,10 @@ test('legal pages are accessible and show missing operator details honestly', fu
         $this->get(route($route))->assertOk();
     }
     $this->get(route('privacy'))->assertSee('Document en cours de finalisation');
-    $this->get(route('home'))->assertSee('Vos préférences de cookies')->assertSee('Refuser les cookies facultatifs')->assertSee('Accepter les cookies facultatifs');
+    // Only necessary cookies: the home page shows a slim notice, the full choice stays on the cookies page.
+    $this->get(route('home'))->assertSee('cookies nécessaires', false)->assertSee('Compris')->assertDontSee('Vos préférences de cookies');
+    $this->get(route('cookies'))->assertSee('Refuser les cookies facultatifs')->assertSee('Accepter les cookies facultatifs');
+    $this->withCookie('site_cookie_choice', 'v1:rejected')->get(route('home'))->assertDontSee('Compris, fermer ce message');
 });
 
 test('cookie refusal is persisted and preference can be changed', function () {

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\RestaurantSetting;
 use App\Models\TimeSlot;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class SlotService
@@ -19,10 +20,7 @@ class SlotService
     public function bookingDates(RestaurantSetting $settings): array
     {
         $now = CarbonImmutable::now($settings->timezone);
-        $weeklyHours = DB::table('opening_hours')->get()->keyBy('weekday');
-        $exceptions = DB::table('opening_exceptions')
-            ->whereBetween('date', [$now->format('Y-m-d'), $now->addDays(self::HORIZON)->format('Y-m-d')])
-            ->get()->keyBy('date');
+        [$weeklyHours, $exceptions] = $this->schedule($now);
         $dates = [];
         for ($i = 0; $i <= self::HORIZON; $i++) {
             $day = $now->startOfDay()->addDays($i);
@@ -41,6 +39,63 @@ class SlotService
         }
 
         return $dates;
+    }
+
+    /**
+     * Weekly hours and the exceptions of the booking horizon, read fresh and kept for openingStatus() just after.
+     *
+     * @return array{0: Collection<int|string, \stdClass>, 1: Collection<int|string, \stdClass>}
+     */
+    private function schedule(CarbonImmutable $now): array
+    {
+        return $this->schedule = [
+            DB::table('opening_hours')->get()->keyBy('weekday'),
+            DB::table('opening_exceptions')->whereBetween('date', [$now->format('Y-m-d'), $now->addDays(self::HORIZON)->format('Y-m-d')])->get()->keyBy('date'),
+        ];
+    }
+
+    /** @var array{0: Collection<int|string, \stdClass>, 1: Collection<int|string, \stdClass>}|null */
+    private ?array $schedule = null;
+
+    /**
+     * What the home page says about opening: open now, opening later today, or the next day orders can be collected.
+     * The first pickup time follows the lead time and the 20-minute grid; capacity is checked in the cart.
+     *
+     * @return array{state: string, title: string, detail: string}
+     */
+    public function openingStatus(RestaurantSetting $settings): array
+    {
+        $now = CarbonImmutable::now($settings->timezone);
+        $dates = $this->bookingDates($settings);
+        if ($dates === []) {
+            return ['state' => 'closed', 'title' => 'Commandes en ligne fermées pour le moment', 'detail' => 'Les prochaines dates de retrait seront bientôt ouvertes.'];
+        }
+        $date = $dates[0]['date'];
+        [$weekly, $exceptions] = $this->schedule ?? $this->schedule($now);
+        $hoursOf = fn (CarbonImmutable $day) => $this->formatHours($exceptions->get($day->format('Y-m-d')) ?? $weekly->get($day->isoWeekday()));
+        $hours = $hoursOf(CarbonImmutable::parse($date, $settings->timezone));
+        $opening = CarbonImmutable::parse($date.' '.$hours['start'], $settings->timezone);
+        $pickup = $opening;
+        while ($pickup->lt($now->addMinutes(self::LEAD_TIME))) {
+            $pickup = $pickup->addMinutes(self::DURATION);
+        }
+        $evening = $opening->hour >= 17;
+        if ($date === $now->format('Y-m-d')) {
+            return $now->gte($opening)
+                ? ['state' => 'open', 'title' => $evening ? 'Ouvert ce soir' : 'Ouvert aujourd’hui', 'detail' => 'Retrait possible dès '.self::clock($pickup)]
+                : ['state' => 'today', 'title' => ($evening ? 'Ouvre ce soir à ' : 'Ouvre aujourd’hui à ').self::clock($opening), 'detail' => 'Commandez dès maintenant · retrait dès '.self::clock($pickup)];
+        }
+        $day = $date === $now->addDay()->format('Y-m-d') ? 'demain' : $dates[0]['label'];
+
+        $title = $hoursOf($now)['open'] ? 'Service terminé pour aujourd’hui' : 'Fermé aujourd’hui';
+
+        return ['state' => 'later', 'title' => $title, 'detail' => 'Commandez dès maintenant pour '.$day.' · retrait dès '.self::clock($pickup)];
+    }
+
+    /** "18 h 30" or "18 h", as written in French. */
+    public static function clock(CarbonImmutable $time): string
+    {
+        return $time->format('G').' h'.($time->minute ? ' '.$time->format('i') : '');
     }
 
     /** @return array{open: bool, start: string, end: string, reason: string} */

@@ -162,7 +162,7 @@ test('booking date list follows weekly hours and exceptions and rejects closed d
     foreach ($dates as $day) {
         expect(CarbonImmutable::parse($day['date'])->isoWeekday())->toBeIn([5, 6]);
     }
-    $this->withSession(['cart' => $this->cart])->get('/panier')->assertOk()->assertSee('vendredi 18 septembre')->assertDontSee('value="2026-09-20"', false);
+    $this->withSession(['cart' => $this->cart])->get('/panier')->assertOk()->assertSee('Vendredi 18 septembre')->assertDontSee('date=2026-09-20', false);
     $this->get('/panier?date=2026-09-20')->assertRedirect(route('cart'))->assertSessionHasErrors('date');
     $this->actingAs($this->admin)->post(route('admin.exceptions'), ['date' => '2026-09-20', 'is_open' => 1, 'starts_at' => '18:00', 'ends_at' => '23:00'])->assertSessionHasNoErrors();
     $this->post(route('admin.exceptions'), ['date' => '2026-09-18', 'is_open' => 0, 'starts_at' => '18:00', 'ends_at' => '23:00'])->assertSessionHasNoErrors();

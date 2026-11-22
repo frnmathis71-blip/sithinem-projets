@@ -12,30 +12,34 @@ if (slotGrid) {
             const response = await fetch(slotGrid.dataset.slotsUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
             if (!response.ok) throw new Error();
             const { slots, dates } = await response.json();
-            const dateSelect = document.querySelector('#pickup-date');
-            if (dateSelect && dates) {
-                const selected = dateSelect.value;
-                dateSelect.replaceChildren(...dates.map(day => new Option(day.label, day.date, false, day.date === selected)));
-                if (!dates.some(day => day.date === selected)) dateSelect.value = '';
-                dateSelect.disabled = dates.length === 0;
-            }
+            // A pickup day that closed in the meantime loses its chip.
+            document.querySelectorAll('[data-day-picker] .day-chip').forEach(chip => {
+                const day = new URL(chip.href, location.href).searchParams.get('date');
+                if (dates && !dates.some(open => open.date === day)) chip.remove();
+            });
             // Only bookable slots are shown: the grid is rebuilt, keeping the customer's choice while it stays available.
             const chosen = slotGrid.querySelector('input[name="slot_id"]:checked')?.value;
             const open = slots.filter(slot => slot.selectable);
             const selectionLost = Boolean(chosen) && !open.some(slot => String(slot.id) === chosen);
             const legend = slotGrid.querySelector('legend');
-            slotGrid.replaceChildren(...(legend ? [legend] : []), ...open.map(slot => {
+            // Without a choice, the earliest slot is chosen, as on the cart's first display; a lost choice is left empty.
+            const keep = selectionLost ? '' : chosen || String(open[0]?.id ?? '');
+            slotGrid.replaceChildren(...(legend ? [legend] : []), ...open.map((slot, index) => {
                 const label = document.createElement('label');
                 const almostFull = slot.status === 'Presque complet';
                 label.className = 'slot-option' + (almostFull ? ' almost-full' : '');
                 label.dataset.slot = slot.id;
-                const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'slot_id', value: slot.id, required: true, checked: String(slot.id) === chosen });
+                const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'slot_id', value: slot.id, required: true, checked: String(slot.id) === keep });
                 const time = document.createElement('strong');
                 time.textContent = slot.start;
-                const state = document.createElement('span');
-                state.dataset.slotLabel = '';
-                state.textContent = almostFull ? 'Bientôt complet' : 'Disponible';
-                label.append(input, time, state);
+                label.append(input, time);
+                if (index === 0 || almostFull) {
+                    const state = document.createElement('span');
+                    state.className = 'slot-tag';
+                    state.dataset.slotLabel = '';
+                    state.textContent = almostFull ? 'Bientôt complet' : 'Au plus tôt';
+                    label.append(state);
+                }
                 return label;
             }));
             if (!open.length) {
@@ -528,6 +532,8 @@ if (document.querySelector('#carte') && location.pathname !== '/') {
             if (mainNav) document.querySelector('.main-nav')?.replaceWith(mainNav);
             bindCatalogCards(next);
             centerActiveTab(next.querySelector('.category-links'));
+            measureSticky();
+            bindCatalogFilters(next);
             document.title = page.title;
             shownUrl = url.split('#')[0];
             if (push) history.pushState({ catalog: true }, '', shownUrl);
@@ -545,6 +551,8 @@ if (document.querySelector('#carte') && location.pathname !== '/') {
         const link = event.target.closest('.category-links a, a[data-catalog-switch]');
         if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.origin !== location.origin) return;
         event.preventDefault();
+        // « Tout voir » lists every category in its own section: a chip then scrolls to it instead of filtering.
+        if (scrollToSection(link)) return;
         if (link.href.split('#')[0] !== shownUrl) switchCatalog(link.href, true);
     });
     window.addEventListener('popstate', () => {
@@ -618,14 +626,63 @@ if (siteHeader && navToggle) {
 }
 
 // Category tabs: the active tab is scrolled into view, so the page you are on is never hidden off-screen.
-function centerActiveTab(tabs) {
+function centerActiveTab(tabs, smooth = false) {
     const active = tabs?.querySelector('a.active');
     if (active && tabs.scrollWidth > tabs.clientWidth) {
         const tab = active.getBoundingClientRect(), bar = tabs.getBoundingClientRect();
-        tabs.scrollLeft += (tab.left + tab.width / 2) - (bar.left + bar.width / 2);
+        tabs.scrollTo({ left: tabs.scrollLeft + (tab.left + tab.width / 2) - (bar.left + bar.width / 2), behavior: smooth ? 'smooth' : 'instant' });
     }
 }
-document.querySelectorAll('.category-links').forEach(centerActiveTab);
+document.querySelectorAll('.category-links').forEach(tabs => centerActiveTab(tabs));
+
+// The category chips stay under the header while the menu scrolls: their offsets follow the real heights.
+function measureSticky() {
+    const header = document.querySelector('[data-site-header]');
+    const sticky = header && getComputedStyle(header).position === 'sticky';
+    document.documentElement.style.setProperty('--header-h', `${sticky ? Math.round(header.getBoundingClientRect().height) : 0}px`);
+    const chips = document.querySelector('#carte .category-links');
+    document.documentElement.style.setProperty('--chips-h', `${chips ? Math.round(chips.getBoundingClientRect().height) : 0}px`);
+}
+measureSticky();
+window.addEventListener('resize', measureSticky);
+
+// Category sections of « Tout voir »: the chip of the section being read lights up (scroll spy).
+const chipFor = group => [...document.querySelectorAll('#carte .category-links a')].find(link => {
+    const url = new URL(link.href, location.href);
+    return url.pathname === '/menu' && (url.searchParams.get('category') ?? '') === group;
+});
+function scrollToSection(link) {
+    if (!link.closest('.category-links') || !document.querySelector('[data-catalog-group]')) return false;
+    const url = new URL(link.href, location.href);
+    if (url.pathname !== '/menu') return false;
+    const group = url.searchParams.get('category');
+    const target = group ? document.getElementById('rubrique-' + group) : document.querySelector('#carte');
+    if (!target) return false;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'smooth' });
+    setActiveChip(link);
+    return true;
+}
+function setActiveChip(link) {
+    const tabs = link?.closest('.category-links');
+    if (!tabs || link.classList.contains('active')) return;
+    tabs.querySelectorAll('a.active').forEach(other => { other.classList.remove('active'); other.removeAttribute('aria-current'); });
+    link.classList.add('active');
+    link.setAttribute('aria-current', 'true');
+    centerActiveTab(tabs, true);
+}
+let spyFrame = 0;
+window.addEventListener('scroll', () => {
+    if (spyFrame) return;
+    spyFrame = requestAnimationFrame(() => {
+        spyFrame = 0;
+        const headings = [...document.querySelectorAll('[data-catalog-group]')].filter(heading => !heading.hidden);
+        if (!headings.length) return;
+        const line = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) + parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chips-h')) + 24;
+        const current = headings.filter(heading => heading.getBoundingClientRect().top <= line).pop();
+        setActiveChip(chipFor(current ? current.dataset.catalogGroup : ''));
+    });
+}, { passive: true });
 
 // Back-office promotional offer form: only the fields of the chosen type and target are shown.
 const promotionForm = document.querySelector('[data-promotion-form]');
@@ -746,7 +803,7 @@ if (cartDrawer) {
         document.documentElement.classList.add('cart-drawer-open');
         content.focus();
     };
-    const updateCounts = count => {
+    const updateCounts = (count, total) => {
         document.querySelectorAll('.cart-link').forEach(link => {
             link.classList.toggle('has-items', count > 0);
             link.setAttribute('aria-label', 'Mon panier, ' + count + ' article(s)');
@@ -756,8 +813,12 @@ if (cartDrawer) {
                 badge.animate?.([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
             }
         });
-        const mobile = document.querySelector('.mobile-cart-count');
-        if (mobile) mobile.textContent = count;
+        const mobile = document.querySelector('[data-mobile-cart]');
+        if (mobile) {
+            mobile.hidden = count === 0;
+            mobile.querySelector('.mobile-cart-count').textContent = count;
+            if (Number.isFinite(total)) mobile.querySelector('[data-mobile-cart-total]').textContent = (total / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+        }
     };
     cartDrawer.addEventListener('click', event => {
         if (event.target === cartDrawer || event.target.closest('[data-cart-drawer-close]')) close();
@@ -765,7 +826,7 @@ if (cartDrawer) {
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && !cartDrawer.hidden) close(); });
     document.addEventListener('submit', async event => {
         const form = event.target;
-        if (event.defaultPrevented || !(form instanceof HTMLFormElement) || form.closest('[data-cart-drawer]')) return;
+        if (event.defaultPrevented || !(form instanceof HTMLFormElement) || form.closest('[data-cart-drawer]') || form.hasAttribute('data-no-drawer')) return;
         if (form.elements.mode?.value !== 'add' || new URL(form.action, location.href).pathname !== new URL(cartDrawer.dataset.url, location.href).pathname) return;
         event.preventDefault();
         const button = event.submitter ?? form.querySelector('button');
@@ -776,7 +837,7 @@ if (cartDrawer) {
             const data = await response.json().catch(() => ({}));
             if (data.redirect) { location.href = data.redirect; return; }
             if (!response.ok || !data.html) { form.submit(); return; }
-            updateCounts(data.count);
+            updateCounts(data.count, data.total);
             open(data.html);
         } catch {
             form.submit();
@@ -788,11 +849,14 @@ if (cartDrawer) {
 }
 
 // Menu card filters: vegetarian, without an allergen. Dishes whose allergens are not filled in are hidden as soon as an allergen is excluded.
-const catalogFilters = document.querySelector('[data-catalog-filters]');
-if (catalogFilters) {
-    const cards = [...document.querySelectorAll('[data-filter-card]')];
+function bindCatalogFilters(root = document) {
+    const catalogFilters = root.querySelector('[data-catalog-filters]');
+    if (!catalogFilters) return;
+    const cards = [...root.querySelectorAll('[data-filter-card]')];
+    const headings = [...root.querySelectorAll('[data-catalog-group]')];
     const status = catalogFilters.querySelector('[data-filter-status]');
     const reset = catalogFilters.querySelector('[data-filter-reset]');
+    const count = catalogFilters.querySelector('[data-filter-count]');
     const inputs = [...catalogFilters.querySelectorAll('input')];
     const storageKey = 'sithinem-menu-filters';
     try { const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]'); inputs.forEach(input => { input.checked = saved.includes(input.value); }); } catch { /* private browsing: filters start empty */ }
@@ -807,8 +871,13 @@ if (catalogFilters) {
             card.hidden = !visible;
             if (visible) shown++;
         });
-        const active = veggie || excluded.length > 0;
+        // A section title without any dish left disappears with its dishes.
+        headings.forEach(heading => { heading.hidden = !cards.some(card => card.dataset.group === heading.dataset.catalogGroup && !card.hidden); });
+        const chosen = inputs.filter(input => input.checked).length;
+        const active = chosen > 0;
         reset.hidden = !active;
+        if (count) { count.hidden = !active; count.textContent = String(chosen); }
+        if (active) catalogFilters.open = true;
         status.textContent = !active ? '' : shown === 0 ? 'Aucun plat ne correspond à ces filtres dans cette rubrique.' : shown + ' plat' + (shown > 1 ? 's' : '') + ' correspond' + (shown > 1 ? 'ent' : '') + (excluded.length ? ' (les plats sans information sur les allergènes sont masqués).' : '.');
         try { sessionStorage.setItem(storageKey, JSON.stringify(inputs.filter(input => input.checked).map(input => input.value))); } catch { /* not saved */ }
     };
@@ -816,6 +885,7 @@ if (catalogFilters) {
     reset.addEventListener('click', () => { inputs.forEach(input => { input.checked = false; }); apply(); });
     apply();
 }
+bindCatalogFilters();
 
 // Back office: confirmation messages leave by themselves (later when long, never while hovered or focused).
 document.querySelectorAll('[data-toast]').forEach(toast => {
@@ -1014,3 +1084,19 @@ if (formulaPreview) {
     });
     render();
 }
+
+// Cart: changing a quantity or adding a suggestion reloads the page; it comes back where the customer was.
+const cartScrollKey = 'sithinem-cart-scroll';
+document.addEventListener('submit', event => {
+    if (event.target.closest?.('.cart-row, .cart-suggestions')) {
+        try { sessionStorage.setItem(cartScrollKey, String(window.scrollY)); } catch { /* not kept */ }
+    }
+});
+try {
+    const saved = sessionStorage.getItem(cartScrollKey);
+    if (saved !== null) {
+        sessionStorage.removeItem(cartScrollKey);
+        if (document.querySelector('.cart-row')) window.scrollTo({ top: Number(saved), behavior: 'instant' });
+    }
+} catch { /* private browsing */ }
+

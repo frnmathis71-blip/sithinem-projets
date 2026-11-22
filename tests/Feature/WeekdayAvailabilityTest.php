@@ -74,7 +74,7 @@ test('the cart only offers pickup dates every item allows and explains why', fun
     $this->get(route('menu'))->assertOk()->assertSee('Uniquement le samedi');
 
     $cart = $this->withSession(['cart' => ['product:'.$saturdayOnly->id => 1]])->get(route('cart'))->assertOk()
-        ->assertSee('value="2026-09-19"', false)->assertDontSee('value="2026-09-18"', false)
+        ->assertSee('date=2026-09-19', false)->assertDontSee('date=2026-09-18', false)
         ->assertSee('seules les dates compatibles sont affichées');
     $this->withSession(['cart' => ['product:'.$saturdayOnly->id => 1]])->get(route('cart', ['date' => '2026-09-18']))->assertRedirect(route('cart'));
 

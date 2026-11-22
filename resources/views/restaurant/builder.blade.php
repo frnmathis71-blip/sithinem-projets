@@ -4,7 +4,7 @@
 <form method="post" action="{{ route('menus.add') }}" class="formula-story" data-formula-selection data-base-price="{{ $basePrice }}" data-pair="{{ $product ? '1' : '0' }}">@csrf
 <script type="application/json" data-formula-options>@json($options)</script>
 @if($rule)<input type="hidden" name="rule_id" value="{{ $rule->id }}">@else<input type="hidden" name="selections[main]" value="{{ $product->id }}">@endif
-<div class="story-progress"><span data-story-progress aria-live="polite">Étape 1 / {{ count($steps) }}</span><span class="muted">Un choix par écran</span><progress data-story-bar max="{{ count($steps) }}" value="1" aria-label="Progression dans le menu"></progress></div>
+<div class="story-progress"><span data-story-progress aria-live="polite">Étape 1 / {{ count($steps) }}</span><progress data-story-bar max="{{ count($steps) }}" value="1" aria-label="Progression dans le menu"></progress></div>
 <noscript><p class="notice">Activez JavaScript pour parcourir les écrans de sélection de votre menu.</p></noscript>
 <div data-story-surface class="story-surface">
 @foreach($steps as $code)
@@ -32,5 +32,5 @@
 </fieldset>
 @endforeach
 </div>
-<footer class="story-controls"><div class="story-recap"><div data-formula-summary aria-live="polite">Aucun produit sélectionné.</div><strong data-formula-total>{{ number_format($basePrice / 100, 2, ',', ' ') }} €{{ $product ? ' + accompagnement' : '' }}</strong></div><div class="story-buttons"><button type="button" class="button secondary" data-story-previous disabled>Précédent</button><span class="story-swipe-hint muted">Glissez pour changer d’écran</span><button type="button" class="button" data-story-next disabled @if(count($steps) === 1) hidden @endif>Suivant →</button><button class="button" data-formula-submit disabled @if(count($steps) !== 1) hidden @endif>Ajouter au panier</button></div><p class="muted" data-formula-status aria-live="polite">Sélectionnez un produit pour continuer.</p></footer>
+<footer class="story-controls"><div class="story-recap"><div data-formula-summary aria-live="polite">Aucun choix pour le moment.</div><strong data-formula-total>{{ number_format($basePrice / 100, 2, ',', ' ') }} €{{ $product ? ' + accompagnement' : '' }}</strong></div><div class="story-buttons"><button type="button" class="button secondary" data-story-previous disabled>Précédent</button><span class="story-swipe-hint muted">Glissez pour changer d’écran</span><button type="button" class="button" data-story-next disabled @if(count($steps) === 1) hidden @endif>Suivant →</button><button class="button" data-formula-submit disabled @if(count($steps) !== 1) hidden @endif>Ajouter au panier</button></div><p class="muted" data-formula-status aria-live="polite">Sélectionnez un produit pour continuer.</p></footer>
 </form>@include('restaurant.variant-dialog')</x-restaurant-layout>

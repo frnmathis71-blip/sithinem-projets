@@ -11,5 +11,5 @@
 <p class="cart-drawer-total"><span>Sous-total</span><strong>{{ $money($summary['total']) }}</strong></p>
 <p class="muted">Les offres en cours et le créneau de retrait se choisissent dans le panier.</p>
 <a class="button full" href="{{ route('cart') }}">Voir mon panier et commander</a>
-<button type="button" class="button secondary full" data-cart-drawer-close>Continuer mes achats</button>
+<button type="button" class="text-button cart-drawer-continue" data-cart-drawer-close>Continuer mes achats</button>
 </div>
