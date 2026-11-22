@@ -1290,7 +1290,8 @@ html.cart-drawer-open { overflow:hidden; }
 .restaurant .catalog-filters { margin:-8px 0 22px; }
 .restaurant .catalog-filter-chips { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .restaurant .filter-chip { display:inline-flex!important; align-items:center; gap:7px; min-height:38px; padding:7px 14px; border:1px dashed #c3cab6; border-radius:999px; background:transparent; font-size:.82rem; font-weight:500; cursor:pointer; }
-.restaurant .filter-chip input { position:absolute; opacity:0; pointer-events:none; }
+.restaurant .filter-chip { position:relative; }
+.restaurant .filter-chip input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none; }
 .restaurant .filter-chip:has(input:focus-visible) { outline:3px solid #c56136; outline-offset:2px; }
 .restaurant .filter-chip:has(input:checked) { border-style:solid; border-color:var(--ink); background:var(--ink); color:#fff; }
 .restaurant .filter-chip:has(input:checked)::before { content:'✓'; font-weight:700; }
@@ -1405,3 +1406,32 @@ html.kitchen-screen .restaurant .kitchen-toggle { border-color:#f5c26b; color:#f
 .restaurant .formula-preview.is-off .formula-preview-state { color:#8b432c; }
 .restaurant .formula-preview.is-off .menu-tile { opacity:.55; }
 @media (max-width:600px) { .restaurant .formula-preview { grid-template-columns:minmax(0,1fr); } .restaurant .formula-preview .menu-tile { aspect-ratio:16 / 9; } }
+
+/* ==========================================================================
+   Variant choice: a clear header and one row per variant (photo, name, price, "Choisir").
+   ========================================================================== */
+.restaurant .variant-dialog { width:min(720px, calc(100vw - 32px)); max-width:none; padding:0; overflow:hidden; display:none; }
+.restaurant .variant-dialog[open] { display:flex; flex-direction:column; }
+.restaurant .variant-dialog-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:24px 24px 16px; border-bottom:1px solid var(--line); }
+.restaurant .variant-dialog-head .eyebrow { margin:0 0 6px; color:var(--orange); font-size:.68rem; text-transform:uppercase; }
+.restaurant .variant-dialog-head h2 { margin:0; font-size:clamp(1.3rem, 2.4vw, 1.7rem); letter-spacing:-.035em; line-height:1.15; }
+.restaurant .variant-dialog-sub { margin:6px 0 0; color:var(--muted); font-size:.85rem; }
+.restaurant .variant-dialog-close { display:grid; place-items:center; flex:none; width:42px; height:42px; border:1px solid var(--line); border-radius:50%; background:var(--surface); color:var(--ink); font-size:1.5rem; line-height:1; cursor:pointer; }
+.restaurant .variant-dialog-close:hover { border-color:var(--ink); }
+.restaurant .variant-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:16px 24px 24px; overflow-y:auto; }
+.restaurant .variant-dialog .variant-card { display:grid; grid-template-columns:72px minmax(0,1fr); grid-template-rows:1fr auto; align-items:center; column-gap:14px; row-gap:6px; padding:10px 12px 10px 10px; border:1px solid var(--line); border-radius:16px; background:var(--surface); text-align:left; }
+.restaurant .variant-dialog .variant-card img:not(.veggie-logo) { grid-row:1 / span 2; width:72px; height:72px; aspect-ratio:1; border-radius:12px; object-fit:cover; }
+.restaurant .variant-card-text { display:flex; flex-direction:column; gap:2px; min-width:0; padding:0!important; }
+.restaurant .variant-dialog .variant-card strong { padding:0; font-size:.95rem; font-weight:600; line-height:1.3; }
+.restaurant .variant-card-price { padding:0!important; color:var(--ink); font-size:.9rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.restaurant .variant-card-action { justify-self:start; padding:4px 12px!important; border-radius:999px; background:var(--soft); color:var(--ink); font-size:.75rem; font-weight:600; transition:background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out; }
+.restaurant .variant-dialog .variant-card:hover { border-color:var(--ink); }
+.restaurant .variant-dialog .variant-card:hover .variant-card-action, .restaurant .variant-dialog .variant-card:focus-visible .variant-card-action { background:var(--ink); color:#fff; }
+.restaurant .variant-list:has(> :only-child) { grid-template-columns:minmax(0,1fr); }
+@media (max-width:600px) {
+    .restaurant .variant-dialog { width:100%; max-height:88dvh; margin:auto 0 0; border-radius:22px 22px 0 0; }
+    .restaurant .variant-dialog-head { padding:20px 16px 14px; }
+    .restaurant .variant-list { grid-template-columns:minmax(0,1fr); padding:12px 16px max(16px, env(safe-area-inset-bottom)); }
+    .restaurant .variant-dialog .variant-card { grid-template-columns:64px minmax(0,1fr) auto; grid-template-rows:auto; }
+    .restaurant .variant-dialog .variant-card img:not(.veggie-logo) { grid-row:auto; width:64px; height:64px; }
+}
