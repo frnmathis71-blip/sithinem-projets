@@ -84,6 +84,7 @@
 @endif
 @if($canPay)
 <button class="button full" @disabled(!collect($slots)->contains('selectable', true) || collect($lines)->contains('available', false))>{{ $staffOrder ? 'Enregistrer la commande' : 'Confirmer ma commande' }} · {{ number_format($total / 100, 2, ',', ' ') }} €</button>
+@if(!$staffOrder)<p class="muted">En confirmant, vous acceptez nos <a href="{{ route('sales-terms') }}">conditions générales de vente</a>.</p>@endif
 @if(!$staffOrder && $methods['online']['allowed'])<p class="muted">Avec le paiement en ligne, vous êtes redirigé vers la page sécurisée de SumUp ; la commande est transmise au restaurant dès le paiement confirmé.</p>@endif
 @else
 <div class="notice" role="status">@foreach($methods as $option)<p>{{ $option['label'] }} : {{ $option['reason'] }}</p>@endforeach</div>
