@@ -6,6 +6,7 @@ use App\Models\CatalogItem;
 use App\Models\Category;
 use App\Models\Offer;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\RestaurantSetting;
 use App\Services\CatalogService;
@@ -451,9 +452,26 @@ class StoreController extends Controller
         ];
     }
 
-    public function account(): View
+    public function account(Request $request): View
     {
-        return view('restaurant.account');
+        $user = $request->user();
+        abort_unless($user !== null, 401);
+        // Only the customer's own website orders: those an admin keys in for a phone customer are not theirs.
+        $orders = Order::query()->where('user_id', $user->id)->where('source', 'online');
+        $counted = (clone $orders)->whereNotIn('status', ['cancelled', 'awaiting_payment']);
+        $favorite = OrderItem::query()->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.user_id', $user->id)->where('orders.source', 'online')->whereNotIn('orders.status', ['cancelled', 'awaiting_payment'])
+            ->where('order_items.item_type', '!=', 'promotion')
+            ->selectRaw('order_items.name as name, SUM(order_items.quantity) as units')->groupBy('order_items.name')
+            ->orderByDesc('units')->orderBy('order_items.name')->toBase()->first();
+
+        return view('restaurant.account', [
+            'user' => $user,
+            'stats' => ['orders' => (clone $counted)->count(), 'spent' => (int) (clone $counted)->sum('total'), 'favorite' => $favorite?->name],
+            'recentOrders' => (clone $orders)->with('slot')->latest('id')->take(3)->get(),
+            'activeOrder' => (clone $orders)->with('slot')->whereIn('status', [...Order::ACTIVE, 'awaiting_payment'])->latest('id')->first(),
+            'passkeys' => DB::table('passkeys')->where('user_id', $user->id)->count(),
+        ]);
     }
 
     public function saveAccount(Request $request): RedirectResponse

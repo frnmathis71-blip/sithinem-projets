@@ -110,3 +110,20 @@ test('the cookie notice is a slim bar closed with « Compris »', function () {
     $this->get(route('home'))->assertOk()->assertSee('Compris')->assertSee('cookies nécessaires');
     $this->from(route('home'))->post(route('cookies.save'), ['choice' => 'rejected'])->assertRedirect(route('home'))->assertCookie('site_cookie_choice', 'v1:rejected');
 });
+
+test('the account page shows the customer, their figures, their current order and their last orders', function () {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:00:00', 'UTC'));
+    $client = User::factory()->create(['first_name' => 'Marie', 'name' => 'Dupont', 'phone' => '+33612345678']);
+    $this->actingAs($client)->get(route('account'))->assertOk()
+        ->assertSee('Bonjour Marie')->assertSee('MD')->assertSee('Vous n’avez pas encore commandé en ligne.')
+        ->assertSee('Double authentification')->assertSee('Non activée')->assertSee('Aucune clé enregistrée')->assertSee('Supprimer mon compte');
+
+    $slot = app(SlotService::class)->forDate('2026-09-18')[0]['id'];
+    $done = app(OrderService::class)->place($client, $slot, '0612345678', (string) Str::uuid(), ['product:'.$this->nems->id => 3]);
+    Order::query()->whereKey($done->id)->update(['status' => 'completed']);
+    $current = app(OrderService::class)->place($client, $slot, '0612345678', (string) Str::uuid(), ['product:'.$this->mochi->id => 1]);
+    $this->actingAs($client)->get(route('account'))->assertOk()
+        ->assertSee('24,00 €')->assertSee('Nems')
+        ->assertSee('Commande '.$current->label().' · Reçue')->assertSee(route('orders.show', $current), false)
+        ->assertSee(route('orders.reorder', $done), false);
+});

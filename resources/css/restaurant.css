@@ -1629,3 +1629,83 @@ html.kitchen-screen .restaurant .kitchen-toggle { border-color:#f5c26b; color:#f
 }
 /* Phones, customer order page: when and where to collect comes before the list of dishes. */
 @media (max-width:900px) { .restaurant .order-summary-grid > .panel:last-child { order:-1; } }
+
+/* « Mon compte »: header with initials, key figures, current order, then details and settings side by side. */
+.restaurant .account-hero { display:flex; flex-wrap:wrap; align-items:center; gap:18px 24px; margin:0 0 22px; padding:26px 28px; border:1px solid var(--line); border-radius:24px; background:linear-gradient(135deg, #fffdf8 0%, #f2f0e4 100%); box-shadow:var(--shadow-sm); }
+.restaurant .account-avatar { display:grid; place-items:center; flex:none; width:76px; height:76px; border-radius:50%; background:var(--ink); color:#fff8e9; font-size:1.7rem; font-weight:700; letter-spacing:.02em; box-shadow:0 0 0 5px #fffdf8, 0 0 0 6px var(--line); }
+.restaurant .account-hero-text { flex:1; min-width:min(100%, 240px); }
+.restaurant .account-hero-text .eyebrow { margin-bottom:6px; color:var(--orange); }
+.restaurant .account-hero h1 { margin:0 0 6px; font-size:clamp(1.9rem, 3.4vw, 2.7rem); }
+.restaurant .account-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; margin:0; color:var(--muted); font-size:.9rem; }
+.restaurant .account-badge-admin { background:var(--ink); color:#fff; }
+.restaurant .account-hero-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.restaurant .account-hero-actions .button { border-radius:999px; white-space:nowrap; }
+.restaurant .account-stats { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin:0 0 22px; }
+.restaurant .account-stats > div { padding:16px 20px; border:1px solid var(--line); border-radius:18px; background:var(--surface); }
+.restaurant .account-stats dt { color:var(--muted); font-size:.78rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; }
+.restaurant .account-stats dd { margin:4px 0 0; font-size:1.55rem; font-weight:700; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+.restaurant .account-stats dd.account-favorite { overflow:hidden; font-size:1.1rem; line-height:1.4; text-overflow:ellipsis; white-space:nowrap; }
+.restaurant .account-active-order { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:0 0 22px; padding:16px 20px; border:1px solid #cad9b8; border-radius:18px; background:#f0f5ea; color:var(--ink); text-decoration:none; }
+.restaurant .account-active-order:hover { border-color:var(--ink); color:var(--ink); }
+.restaurant .account-active-order > span:nth-child(2) { display:flex; flex:1; flex-direction:column; min-width:200px; }
+.restaurant .account-active-order > span:nth-child(2) > span { color:var(--muted); font-size:.88rem; }
+.restaurant .account-active-link { font-weight:700; }
+.restaurant .account-grid { display:grid; grid-template-columns:minmax(0, 1.55fr) minmax(0, 1fr); gap:22px; align-items:start; }
+.restaurant .account-main, .restaurant .account-side { display:flex; flex-direction:column; gap:22px; min-width:0; }
+.restaurant .account-card { margin:0; padding:24px 26px; border-radius:22px; }
+.restaurant .account-card-head { margin-bottom:16px; }
+.restaurant .account-card-head h2 { margin:0 0 4px; font-size:1.35rem; }
+.restaurant .account-card-head p { margin:0; }
+.restaurant .account-card-head-row { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.restaurant .account-card-head-row a { font-weight:600; white-space:nowrap; }
+.restaurant .account-card label { display:block; margin-bottom:6px; font-weight:600; font-size:.88rem; }
+.restaurant .account-card input { width:100%; }
+.restaurant .account-field-help { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:6px 0 18px; color:var(--muted); font-size:.82rem; }
+.restaurant .account-readonly { display:flex; align-items:center; gap:12px; }
+.restaurant .account-readonly input { flex:1; background:#f5f3ec; color:var(--muted); }
+.restaurant .account-readonly a { font-weight:600; white-space:nowrap; }
+.restaurant .account-form-foot { display:flex; justify-content:flex-end; padding-top:14px; border-top:1px solid var(--line); }
+.restaurant .account-form-foot .button { border-radius:999px; }
+.restaurant .account-status { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-weight:600; }
+.restaurant .account-status::before { content:''; width:8px; height:8px; border-radius:50%; background:#9a9d92; }
+.restaurant .account-status.ok { color:#2c6b3f; }
+.restaurant .account-status.ok::before { background:#3f8a4f; }
+.restaurant .account-status.warn { color:#7d5200; }
+.restaurant .account-status.warn::before { background:#c98a1c; }
+.restaurant .account-order { display:flex; align-items:center; gap:10px; padding:12px 0; border-top:1px solid var(--line); }
+.restaurant .account-order:first-of-type { border-top:0; padding-top:0; }
+.restaurant .account-order form { margin:0; }
+.restaurant .account-order-link { display:flex; flex:1; flex-wrap:wrap; align-items:center; gap:6px 14px; min-width:0; color:var(--ink); text-decoration:none; }
+.restaurant .account-order-link:hover { color:var(--ink); }
+.restaurant .account-order-link:hover strong:first-child { color:var(--orange); }
+.restaurant .account-order-main { display:flex; flex:1; flex-direction:column; min-width:140px; }
+.restaurant .account-order-main span { color:var(--muted); font-size:.85rem; }
+.restaurant .account-order-total { font-variant-numeric:tabular-nums; }
+.restaurant .account-empty { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:18px; border:1px dashed var(--line); border-radius:14px; }
+.restaurant .account-empty p { margin:0; color:var(--muted); }
+.restaurant .account-settings, .restaurant .account-links { margin:0; padding:0; list-style:none; }
+.restaurant .account-settings li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-top:1px solid var(--line); }
+.restaurant .account-settings li:first-child { border-top:0; padding-top:0; }
+.restaurant .account-settings li > span { display:flex; flex-direction:column; min-width:0; }
+.restaurant .account-settings small { overflow:hidden; color:var(--muted); font-size:.82rem; text-overflow:ellipsis; }
+.restaurant .account-settings a { flex:none; font-weight:600; }
+.restaurant .account-links li + li { margin-top:8px; }
+.restaurant .account-links a { font-size:.92rem; }
+.restaurant .account-danger { color:#a3341f; }
+.restaurant .account-admin { background:#f0f5ea; border-color:#cad9b8; }
+.restaurant .account-logout { margin:0; }
+@media (max-width:900px) {
+    .restaurant .account-grid { grid-template-columns:minmax(0, 1fr); }
+}
+@media (max-width:600px) {
+    .restaurant .account-hero { padding:20px; }
+    .restaurant .account-avatar { width:60px; height:60px; font-size:1.35rem; }
+    .restaurant .account-meta { flex-direction:column; align-items:flex-start; }
+    .restaurant .account-meta > span[aria-hidden] { display:none; }
+    .restaurant .account-hero-actions, .restaurant .account-hero-actions .button { flex:1; }
+    .restaurant .account-stats { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .restaurant .account-stats > div:last-child { grid-column:1 / -1; }
+    .restaurant .account-card { padding:20px; }
+    .restaurant .account-order { flex-wrap:wrap; }
+    .restaurant .account-form-foot .button { width:100%; }
+}
