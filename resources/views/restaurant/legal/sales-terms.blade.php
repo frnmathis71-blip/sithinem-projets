@@ -27,7 +27,7 @@
 <p>Les moyens de règlement disponibles pour votre commande sont affichés sur la page de commande. Le ticket remis au retrait indique le règlement de la commande.</p>
 
 <h2>6. Retrait</h2>
-<p>La commande est à retirer au restaurant@if(config('site.address')), {{ config('site.address') }},@endif à l’heure choisie. En cas de retard, prévenez-nous@if($phone) au {{ $phone }}@endif. Les plats sont préparés pour l’heure de retrait : le restaurant ne peut pas garantir leur qualité au-delà, ni les conserver après la fermeture.</p>
+<p>La commande est à retirer au restaurant{{ config('site.address') ? ', '.config('site.address').',' : '' }} à l’heure choisie. En cas de retard, prévenez-nous{{ $phone ? ' au '.$phone : '' }}. Les plats sont préparés pour l’heure de retrait : le restaurant ne peut pas garantir leur qualité au-delà, ni les conserver après la fermeture.</p>
 
 <h2>7. Modification et annulation</h2>
 <p><strong>Par le client :</strong> pour modifier ou annuler une commande, contactez le restaurant par téléphone le plus tôt possible. Une demande est acceptée tant que la préparation n’a pas commencé ; une fois la commande en préparation, elle ne peut plus être annulée.</p>
@@ -37,7 +37,7 @@
 <p>Conformément à l’article L221-28 du Code de la consommation, le droit de rétractation ne s’applique pas à la fourniture de denrées susceptibles de se détériorer ou de se périmer rapidement, ni aux prestations de restauration fournies à une date ou selon une période déterminée. Les commandes passées sur ce site ne peuvent donc pas faire l’objet d’une rétractation ; elles restent modifiables ou annulables dans les conditions de l’article 7.</p>
 
 <h2>9. Réclamations et garanties</h2>
-<p>Vérifiez votre commande au moment du retrait et signalez immédiatement toute erreur ou tout article manquant. Pour toute autre réclamation, contactez-nous@if($phone) au {{ $phone }}@endif@if(config('site.privacy_email')) ou à {{ config('site.privacy_email') }}@endif en indiquant la référence de la commande. Ces conditions ne limitent pas les garanties légales dont vous bénéficiez, notamment la garantie légale de conformité (articles L217-3 et suivants du Code de la consommation) et la garantie des vices cachés (articles 1641 et suivants du Code civil).</p>
+<p>Vérifiez votre commande au moment du retrait et signalez immédiatement toute erreur ou tout article manquant. Pour toute autre réclamation, contactez-nous{{ $phone ? ' au '.$phone : '' }}{{ config('site.privacy_email') ? ' ou à '.config('site.privacy_email') : '' }} en indiquant la référence de la commande. Ces conditions ne limitent pas les garanties légales dont vous bénéficiez, notamment la garantie légale de conformité (articles L217-3 et suivants du Code de la consommation) et la garantie des vices cachés (articles 1641 et suivants du Code civil).</p>
 
 <h2>10. Médiation de la consommation</h2>
 @if(config('site.mediator'))
