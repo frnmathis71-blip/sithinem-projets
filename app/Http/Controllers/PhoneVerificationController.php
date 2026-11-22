@@ -4,18 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\PhoneVerificationService;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 class PhoneVerificationController extends Controller
 {
-    public function show(): View
+    /** The phone is verified on the account page; this address stays for old links. */
+    public function show(): RedirectResponse
     {
         abort_unless(config('services.phone_verification.enabled'), 404);
 
-        return view('restaurant.verify-phone');
+        return $this->toAccount();
     }
 
     public function send(Request $request, PhoneVerificationService $verification): RedirectResponse
@@ -30,7 +30,7 @@ class PhoneVerificationController extends Controller
         $verification->send($phone);
         $user->forceFill(['pending_phone' => $phone])->save();
 
-        return redirect()->route('phone.show')->with('success', 'Un code vous a été envoyé par SMS.');
+        return $this->toAccount()->with('success', 'Un code vous a été envoyé par SMS.');
     }
 
     public function check(Request $request, PhoneVerificationService $verification): RedirectResponse
@@ -55,7 +55,17 @@ class PhoneVerificationController extends Controller
         if (! $updated) {
             throw ValidationException::withMessages(['phone' => 'Le numéro a changé. Demandez un nouveau code.']);
         }
+        $user->refresh();
 
-        return redirect()->route('cart')->with('success', 'Votre téléphone est vérifié. Vous pouvez confirmer votre commande.');
+        $message = $request->session()->get('cart', []) !== []
+            ? 'Votre téléphone est vérifié. Vous pouvez finaliser votre commande.'
+            : 'Votre téléphone est vérifié.';
+
+        return $this->toAccount()->with('success', $message);
+    }
+
+    private function toAccount(): RedirectResponse
+    {
+        return redirect()->to(route('account').'#telephone');
     }
 }
