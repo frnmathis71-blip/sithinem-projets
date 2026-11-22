@@ -3,6 +3,8 @@
 
 @if($state !== 'enabled' && $required)
 <div class="notice error" role="alert"><strong>Obligatoire pour accéder à l’administration.</strong> Les commandes, les coordonnées de vos clients et les remboursements sont protégés par un code à usage unique en plus du mot de passe. Activez la double authentification pour continuer.</div>
+@elseif($state !== 'enabled')
+<div class="notice" role="status"><strong>Facultative, mais recommandée.</strong> Vous pouvez utiliser l’administration sans elle ; l’activer protège les commandes, les coordonnées de vos clients et les remboursements même si votre mot de passe est volé.</div>
 @endif
 
 <div class="checkout-grid">

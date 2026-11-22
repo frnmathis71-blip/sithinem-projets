@@ -148,6 +148,19 @@ test('the back-office requires a confirmed two-factor authentication', function 
     $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => time()])->get(route('admin.security'))->assertForbidden();
 });
 
+test('two-factor authentication is optional for administrators by default', function () {
+    config(['site.admin_two_factor' => false]);
+    $admin = adminWithTwoFactor(false);
+
+    $this->actingAs($admin)->get('/admin')->assertOk();
+    $this->actingAs($admin)->getJson(route('admin.feed'))->assertOk();
+    // It can still be enabled from the security page, which says it is optional.
+    $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()])->get(route('admin.security'))
+        ->assertOk()->assertSee('Facultative, mais recommandée')->assertSee('Commencer l’activation')->assertDontSee('Obligatoire pour accéder');
+    // Those who enabled it keep it.
+    $this->actingAs(adminWithTwoFactor(true))->get('/admin')->assertOk();
+});
+
 test('an administrator enables two-factor authentication from the back-office', function () {
     config(['site.admin_two_factor' => true]);
     $admin = adminWithTwoFactor(false);
