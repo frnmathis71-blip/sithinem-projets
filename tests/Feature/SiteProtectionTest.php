@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\MenuRule;
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 
 beforeEach(function () {
@@ -79,4 +80,17 @@ test('registration flood is rate limited independently of validation', function 
         $this->post('/register', [])->assertSessionHasErrors();
     }
     $this->post('/register', [])->assertStatus(429)->assertHeader('Retry-After');
+});
+
+test('public pages carry link preview tags with an absolute share image', function () {
+    $this->get(route('contact'))->assertOk()
+        ->assertSee('<meta property="og:title" content="Contact · Sithinem">', false)
+        ->assertSee('<meta property="og:url" content="'.url('/contact').'">', false)
+        ->assertSee('<meta property="og:image" content="'.url('/images/og-sithinem.png').'">', false)
+        ->assertSee('<meta name="twitter:card" content="summary_large_image">', false);
+    expect(public_path('images/og-sithinem.png'))->toBeFile()
+        ->and(getimagesize(public_path('images/og-sithinem.png')))->toMatchArray([0 => 1200, 1 => 630]);
+
+    $admin = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($admin)->get(route('admin.orders'))->assertOk()->assertDontSee('og:image', false);
 });

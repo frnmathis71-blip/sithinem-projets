@@ -1,4 +1,4 @@
-@props(['title' => 'Sithinem', 'admin' => false])
+@props(['title' => 'Sithinem', 'admin' => false, 'description' => 'Votre cuisine préférée à emporter. Choisissez vos plats et réservez votre heure de retrait chez Sithinem.'])
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -6,8 +6,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#263f32">
-    <meta name="description" content="Votre cuisine préférée à emporter. Choisissez vos plats et réservez votre heure de retrait chez Sithinem.">
+    <meta name="description" content="{{ $description }}">
     <title>{{ $title }} · Sithinem</title>
+    @unless($admin)
+    {{-- Link previews (Facebook, Instagram, WhatsApp, SMS…): the image must be an absolute URL. --}}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Sithinem">
+    <meta property="og:locale" content="fr_FR">
+    <meta property="og:title" content="{{ $title }} · Sithinem">
+    <meta property="og:description" content="{{ $description }}">
+    <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:image" content="{{ url('/images/og-sithinem.png') }}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Sithinem, traiteur asiatique : commandez en ligne, retirez vos plats à l’heure choisie.">
+    <meta name="twitter:card" content="summary_large_image">
+    @endunless
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
