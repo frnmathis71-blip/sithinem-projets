@@ -20,12 +20,13 @@
         li li { margin: 3px 0; }
         .payment { font-size: 14px; border: 1px solid #000; padding: 4px; margin-top: 8px; }
         .comment { border-top: 1px dashed #000; padding-top: 8px; white-space: pre-wrap; }
-        @page { margin: 0; }
+        {{-- Without an explicit paper size, mobile browsers fall back to A4 and shrink the ticket. --}}
+        @page { size: {{ $width }}mm 200mm; margin: 0; }
         @media print {
             body { background: #fff; }
             .toolbar { display: none; }
-            .ticket { margin: 0; break-after: page; page-break-after: always; }
-            .ticket:last-child { break-after: auto; page-break-after: auto; }
+            .ticket { width: {{ $width }}mm; margin: 0; break-after: page; page-break-after: always; }
+            .ticket:last-of-type { break-after: auto; page-break-after: auto; }
         }
     </style>
 </head>
@@ -36,6 +37,7 @@
             <button type="button" onclick="window.print()" @disabled($orders->isEmpty())>Imprimer les tickets</button>
         </form>
         <p>Sélectionnez l’imprimante thermique et son format rouleau, avec une échelle de 100 %, sans en-têtes ni pieds de page.</p>
+        <p>Sur téléphone, si l’aperçu reste en A4, choisissez « {{ $width }} mm » ou « Rouleau » dans « Format du papier » de la fenêtre d’impression.</p>
         @if($orders->isEmpty())<p>Aucune commande à imprimer aujourd’hui.</p>@endif
     </div>
     @foreach($orders as $order)
@@ -63,6 +65,29 @@
             <p class="comment">{{ $order->customer_message ?: 'Aucun commentaire.' }}</p>
         </article>
     @endforeach
+    <script>
+        // Give every ticket a page exactly as wide as the roll and as tall as its content,
+        // so phones print at 100 % instead of fitting the ticket on an A4 sheet.
+        (() => {
+            const width = {{ $width }};
+            const style = document.createElement('style');
+            document.head.appendChild(style);
+            const fit = () => {
+                const tickets = [...document.querySelectorAll('.ticket')];
+                const pxToMm = 25.4 / 96;
+                let tallest = 0;
+                const rules = tickets.map((ticket, index) => {
+                    const height = Math.ceil(ticket.scrollHeight * pxToMm) + 4;
+                    tallest = Math.max(tallest, height);
+                    return `@page ticket-${index} { size: ${width}mm ${height}mm; margin: 0; } .ticket:nth-of-type(${index + 1}) { page: ticket-${index}; }`;
+                });
+                style.textContent = (tallest ? `@page { size: ${width}mm ${tallest}mm; margin: 0; } ` : '') + rules.join(' ');
+            };
+            fit();
+            window.addEventListener('load', fit);
+            window.addEventListener('beforeprint', fit);
+        })();
+    </script>
     @if(request()->boolean('print') && $orders->isNotEmpty())
         <script>window.addEventListener('load', () => window.print(), { once: true });</script>
     @endif
