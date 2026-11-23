@@ -33,7 +33,7 @@ test('tickets require admin and contain escaped snapshots and only the restauran
         ->assertDontSee('data-ticket="'.$future->id.'"', false)
         ->assertSee('2 × Curry — Poulet')->assertSee($order->number)
         ->assertSee($order->customer_message)->assertDontSee('<script>alert(1)</script>', false)
-        ->assertSee('width: 58mm', false);
+        ->assertSee('width: 58mm', false)->assertSee('size: 58mm', false);
     $this->getJson(route('admin.orders.tickets', ['width' => 999]))->assertUnprocessable();
 });
 
