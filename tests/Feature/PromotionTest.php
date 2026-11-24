@@ -143,6 +143,19 @@ test('a discount on the whole menu lowers menus and formulas, not grouped offers
     $this->get(route('menus.index'))->assertOk()->assertSee('<s class="old-price">8,00 €</s>', false)->assertSee('7,20 €');
 });
 
+test('the cart page shows menus and formulas at their discounted price', function () {
+    // Bug: the menu card showed the -10 % but the cart page dropped it (menus were sent as "other").
+    promo(['name' => 'Ouverture', 'target_type' => 'all', 'value' => 10]);
+    $rule = MenuRule::create(['name' => 'Formule', 'category_key' => 'starter,drink', 'price' => 800]);
+    $formula = app(DynamicMenuService::class)->key(['starter' => $this->products['starter']->id, 'drink' => $this->products['drink']->id], $rule->id);
+    $paired = app(DynamicMenuService::class)->key(['main' => $this->products['main']->id, 'side' => $this->products['side']->id]);
+
+    $this->withSession(['cart' => [$formula => 1, $paired => 1]])->get(route('cart'))->assertOk()
+        ->assertSee('<s class="old-price">8,00 €</s> 7,20 € / unité', false)
+        ->assertSee('<s class="old-price">17,00 €</s> 15,30 € / unité', false)
+        ->assertSee('22,50 €');
+});
+
 test('a discount on a category or a dish leaves menus and formulas at their price', function () {
     promo(['target_type' => 'category', 'target_id' => $this->categories['starter']->id, 'value' => 50]);
     $rule = MenuRule::create(['name' => 'Formule', 'category_key' => 'starter,drink', 'price' => 800]);

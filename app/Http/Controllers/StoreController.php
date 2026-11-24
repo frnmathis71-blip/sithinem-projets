@@ -173,21 +173,21 @@ class StoreController extends Controller
             if (str_starts_with($key, 'composed:')) {
                 try {
                     $quoted = app(DynamicMenuService::class)->quote($key, $quantity);
-                    $lines[] = ['key' => $key, 'item' => null, 'name' => $quoted['name'], 'price' => $quoted['unit_price'], 'composition' => $quoted['composition'], 'quantity' => $quantity, 'available' => true];
+                    $lines[] = ['key' => $key, 'item' => null, 'item_type' => $quoted['item_type'], 'name' => $quoted['name'], 'price' => $quoted['unit_price'], 'composition' => $quoted['composition'], 'quantity' => $quantity, 'available' => true];
                     $total += $quoted['unit_price'] * $quantity;
                 } catch (ValidationException) {
-                    $lines[] = ['key' => $key, 'item' => null, 'name' => 'Composition à modifier', 'price' => 0, 'composition' => [], 'quantity' => $quantity, 'available' => false];
+                    $lines[] = ['key' => $key, 'item' => null, 'item_type' => 'unavailable', 'name' => 'Composition à modifier', 'price' => 0, 'composition' => [], 'quantity' => $quantity, 'available' => false];
                 }
 
                 continue;
             }
             [$type, $id] = explode(':', $key);
             $item = $catalog->model($type)::withTrashed()->find($id);
-            $lines[] = ['key' => $key, 'item' => $item, 'name' => $item instanceof Product ? $item->displayName() : ($item ? $item->name : 'Article retiré'), 'price' => $item ? $item->price : 0, 'composition' => [], 'quantity' => $quantity, 'available' => $type !== 'menu' && $item && $catalog->available($item)];
+            $lines[] = ['key' => $key, 'item' => $item, 'item_type' => $item ? $type : 'unavailable', 'name' => $item instanceof Product ? $item->displayName() : ($item ? $item->name : 'Article retiré'), 'price' => $item ? $item->price : 0, 'composition' => [], 'quantity' => $quantity, 'available' => $type !== 'menu' && $item && $catalog->available($item)];
             $total += ($item->price ?? 0) * $quantity;
         }
         // Promotional offers for the chosen pickup day, as the order will be priced.
-        $promotion = app(PromotionService::class)->apply(array_map(fn ($line) => ['item_type' => $line['item'] instanceof Product ? 'product' : 'other', 'item_id' => $line['item']?->id, 'quantity' => $line['quantity'], 'unit_price' => $line['price']], $lines),
+        $promotion = app(PromotionService::class)->apply(array_map(fn ($line) => ['item_type' => $line['item_type'], 'item_id' => $line['item']?->id, 'composition' => $line['composition'], 'quantity' => $line['quantity'], 'unit_price' => $line['price']], $lines),
             $date ? CarbonImmutable::parse($date.' 12:00', $settings->timezone) : null);
         foreach ($promotion['lines'] as $index => $promoted) {
             $lines[$index]['original_price'] = $promoted['unit_price'] !== $lines[$index]['price'] ? $lines[$index]['price'] : null;
