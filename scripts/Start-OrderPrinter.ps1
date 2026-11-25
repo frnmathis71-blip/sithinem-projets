@@ -8,6 +8,8 @@
 )
 
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 may still offer only TLS 1.0/1.1, which most hosts (OVH included) refuse.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 if ($SiteUrl.Scheme -ne 'https') { throw "Utilisez l'adresse HTTPS du site pour protéger le jeton d'impression." }
 if ($Token.Length -lt 32) { throw 'Définissez RESTAURANT_PRINT_TOKEN (32 caractères minimum) sur ce poste.' }
 Add-Type -AssemblyName System.Drawing
@@ -27,6 +29,22 @@ function Get-PrinterNames {
     @([System.Drawing.Printing.PrinterSettings]::InstalledPrinters | ForEach-Object { [string]$_ } | Select-Object -First 50)
 }
 $printersReportedAt = [DateTime]::MinValue
+
+# Plain-French reason for a failed call to the site, so the window says what to fix.
+function Get-SiteError($failure) {
+    $response = $failure.Exception.Response
+    $status = if ($response) { [int]$response.StatusCode } else { 0 }
+    switch ($status) {
+        401 { return "Clé refusée par le site (erreur 401) : la clé du PC doit être identique à RESTAURANT_PRINT_TOKEN dans le .env du site. Après une modification du .env, lancez « php artisan config:clear » sur le serveur." }
+        404 { return "Adresse introuvable (erreur 404) : vérifiez l'adresse du site dans site.txt, et que le site est bien à jour." }
+        419 { return "Requête refusée (erreur 419) : vérifiez l'adresse du site (sans /admin ni autre chemin)." }
+        429 { return "Trop de requêtes (erreur 429) : un autre poste d'impression utilise peut-être la même clé." }
+        500 { return "Erreur du site (erreur 500) : la mise à jour n'est peut-être pas terminée. Lancez « php artisan migrate » sur le serveur et consultez storage/logs/laravel.log." }
+        503 { return "Impression non configurée sur le site ou site en maintenance (erreur 503) : vérifiez RESTAURANT_PRINT_TOKEN (32 caractères minimum) dans le .env, puis « php artisan config:clear »." }
+        0 { return "Site injoignable : vérifiez la connexion Internet du PC et l'adresse du site. Détail : $($failure.Exception.Message)" }
+        default { return "Le site a répondu par une erreur $status. Détail : $($failure.Exception.Message)" }
+    }
+}
 
 function Save-Pending($entry) {
     $temporary = Join-Path $printerState 'pending-ack.tmp'
@@ -77,7 +95,8 @@ try {
             # Keep below the API rate limit even during a large batch.
             Start-Sleep -Seconds 2
         } catch {
-            Write-Warning 'Connexion ou confirmation indisponible. Nouvelle tentative dans 10 secondes ; aucun ticket ne sera réimprimé automatiquement.'
+            Write-Warning ("$(Get-Date -Format 'HH:mm:ss') " + (Get-SiteError $_))
+            Write-Warning 'Nouvelle tentative dans 10 secondes ; aucun ticket ne sera réimprimé automatiquement.'
             Start-Sleep -Seconds 10
         }
     }
