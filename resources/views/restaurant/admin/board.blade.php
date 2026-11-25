@@ -48,6 +48,25 @@
                 <a class="button full" href="{{ route('admin.orders.tickets', ['print' => 1]) }}" target="_blank" rel="noopener">Imprimer toutes les commandes du jour</a>
             @endif
             <a class="text-button" href="{{ route('admin.orders.tickets') }}" target="_blank" rel="noopener">Aperçu des tickets · 58 / 80 mm</a>
+            @if($printingConfigured)
+                <form method="post" action="{{ route('admin.printing.printer') }}" class="printer-choice">@csrf @method('PUT')
+                    <p @class(['muted' => ! $printer['connected']])>{{ $printer['connected'] ? 'Poste d’impression connecté.' : 'Poste d’impression non connecté : lancez-le sur l’ordinateur du restaurant.' }}</p>
+                    @if($printer['printers'])
+                        <label for="printer">Imprimante utilisée</label>
+                        <select id="printer" name="printer" required>
+                            @if($printer['printer'] === null)<option value="" selected disabled>Choisir une imprimante</option>@endif
+                            @foreach($printer['printers'] as $name)<option value="{{ $name }}" @selected($printer['printer'] === $name)>{{ $name }}</option>@endforeach
+                            @if($printer['printer'] !== null && ! in_array($printer['printer'], $printer['printers'], true))<option value="{{ $printer['printer'] }}" selected disabled>{{ $printer['printer'] }} (introuvable)</option>@endif
+                        </select>
+                        <label for="printer-width">Largeur du rouleau</label>
+                        <select id="printer-width" name="width"><option value="80" @selected($printer['width'] === 80)>80 mm</option><option value="58" @selected($printer['width'] === 58)>58 mm</option></select>
+                        @error('printer')<p class="notice error">{{ $message }}</p>@enderror
+                        <button class="button secondary full">Enregistrer l’imprimante</button>
+                    @else
+                        <p class="muted">La liste des imprimantes apparaîtra dès que le poste d’impression sera connecté.</p>
+                    @endif
+                </form>
+            @endif
             @foreach($printIssues as $issue)
                 <div class="notice error"><strong>Ticket #{{ $issue->order_id }} : envoi à vérifier</strong><p>{{ $issue->error }}</p>
                     <form method="post" action="{{ route('admin.printing.retry', $issue->id) }}">@csrf<button class="button secondary small">J’ai vérifié l’imprimante : relancer ce ticket</button></form>

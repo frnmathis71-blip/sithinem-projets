@@ -18,7 +18,9 @@ Le site peut être hébergé ailleurs. Le programme local contacte le site en HT
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-OrderPrinter.ps1 -SiteUrl https://votre-site.fr -PrinterName "Nom exact de l’imprimante Windows" -WidthMm 80
 ```
 
-Adapter l’URL, le nom exact du pilote et la largeur (58 ou 80). Utiliser un certificat HTTPS reconnu par Windows. Le programme ne choisit jamais l’imprimante par défaut à la place de celle demandée. Pour le démarrage quotidien, créer un raccourci de cette commande dans le dossier Démarrage de la session Windows. Aucun jeton ne doit figurer dans le raccourci.
+Adapter l’URL, le nom exact du pilote et la largeur (58 ou 80). `-PrinterName` est **facultatif** : il ne sert que d’imprimante de secours tant qu’aucune n’est choisie dans l’administration.
+
+6. Dans l’administration (Commandes, carte « Impression des commandes »), choisir l’**imprimante utilisée** et la largeur du rouleau. La liste est celle des imprimantes Windows du poste, envoyée par le programme à sa connexion puis chaque minute. Ce choix vaut pour tous les tickets suivants, sans relancer le programme. Sans imprimante choisie ni `-PrinterName`, les tickets restent en attente au lieu d’échouer. Utiliser un certificat HTTPS reconnu par Windows. Le programme ne choisit jamais l’imprimante par défaut à la place de celle demandée. Pour le démarrage quotidien, créer un raccourci de cette commande dans le dossier Démarrage de la session Windows. Aucun jeton ne doit figurer dans le raccourci.
 
 Le paramètre `-ExecutionPolicy Bypass` autorise ce script local pour ce processus uniquement, sans modifier la politique Windows enregistrée. Ne pas sélectionner un pilote virtuel « Print to PDF », qui demanderait un nom de fichier.
 
@@ -26,6 +28,7 @@ Le paramètre `-ExecutionPolicy Bypass` autorise ce script local pour ce process
 
 - À la connexion, toutes les commandes **en préparation pour aujourd’hui**, selon le fuseau du restaurant, qui n’ont pas encore été prises en charge sont ajoutées automatiquement. Les commandes futures attendent leur jour de retrait. Les commandes anciennes et les annulations ne sont pas imprimées automatiquement.
 - « Imprimer toutes les commandes du jour » ajoute un travail distinct par commande, y compris les commandes terminées et annulées (leur statut figure sur le ticket). Les filtres de la liste admin ne changent pas ce lot. Un deuxième clic intentionnel après rechargement crée une réimpression ; le renvoi du même formulaire ne duplique pas le lot.
+- « Imprimer le ticket » (page d’une commande) envoie directement ce ticket à l’imprimante choisie, quel que soit son jour de retrait, sans la fenêtre d’impression de Windows. Si le poste ne le prend pas en charge dans les 10 minutes (programme arrêté), la demande est abandonnée pour ne pas imprimer plus tard sans prévenir. « Voir le ticket » ouvre toujours l’aperçu navigateur.
 - Sans configuration, le bouton ouvre l’impression navigateur : choisir le pilote thermique, le bon papier, l’échelle 100 %, sans en-têtes ni pieds de page. Ce secours ouvre la boîte de dialogue du navigateur et ne fournit pas l’impression automatique.
 - Un ticket comporte le numéro court et la référence complète, les quantités, les noms/déclinaisons sauvegardés, la composition des menus (quantités par menu), le commentaire client, le retrait et le statut. Les textes longs sont renvoyés à la ligne et paginés, sans troncature.
 - L’état « transmis » signifie **accepté par le pilote Windows**, pas une preuve que le papier est sorti. En cas de papier épuisé ou de Wi-Fi coupé après acceptation, consulter la file Windows.

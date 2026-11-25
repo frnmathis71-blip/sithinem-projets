@@ -16,6 +16,58 @@ class OrderPrintingService
         return strlen((string) config('restaurant.printing.token')) >= 32;
     }
 
+    /** Seconds without a poll after which the printing agent is shown as disconnected. */
+    public const AGENT_TIMEOUT = 30;
+
+    /** Manual single-ticket requests older than this are dropped instead of printing out of the blue. */
+    public const SINGLE_TICKET_TTL_MINUTES = 10;
+
+    /** @return array{printer: ?string, width: int, printers: list<string>, connected: bool} */
+    public function settings(): array
+    {
+        $row = DB::table('printing_settings')->orderBy('id')->first();
+        $printers = json_decode((string) ($row->available_printers ?? '[]'), true);
+
+        return [
+            'printer' => $row->printer ?? null,
+            'width' => (int) ($row->width_mm ?? 80),
+            'printers' => is_array($printers) ? array_values(array_filter($printers, 'is_string')) : [],
+            'connected' => $row?->agent_seen_at !== null
+                && CarbonImmutable::parse($row->agent_seen_at)->greaterThan(now()->subSeconds(self::AGENT_TIMEOUT)),
+        ];
+    }
+
+    public function choosePrinter(string $printer, int $width): void
+    {
+        $this->settingsRow();
+        DB::table('printing_settings')->orderBy('id')->limit(1)
+            ->update(['printer' => $printer, 'width_mm' => $width, 'updated_at' => now()]);
+    }
+
+    /** @param list<string> $printers Windows printers installed on the agent's computer. */
+    public function reportAgent(?array $printers): void
+    {
+        $this->settingsRow();
+        $data = ['agent_seen_at' => now(), 'updated_at' => now()];
+        if ($printers !== null) {
+            $data['available_printers'] = json_encode(array_values(array_unique($printers)), JSON_UNESCAPED_UNICODE);
+        }
+        DB::table('printing_settings')->orderBy('id')->limit(1)->update($data);
+    }
+
+    private function settingsRow(): void
+    {
+        if (! DB::table('printing_settings')->exists()) {
+            DB::table('printing_settings')->insert(['width_mm' => 80, 'created_at' => now(), 'updated_at' => now()]);
+        }
+    }
+
+    /** Sends one order's ticket to the printing agent, whatever its pickup day. */
+    public function enqueueOne(Order $order, string $request): bool
+    {
+        return app(RestaurantLock::class)->run(fn () => $this->enqueue($order, 'order:'.$request.':'.$order->id, false) > 0);
+    }
+
     /** @return Builder<Order> */
     public function today(): Builder
     {
@@ -49,7 +101,7 @@ class OrderPrintingService
         ]);
     }
 
-    /** @return array{id: int, token: string, title: string, text: string}|null */
+    /** @return array{id: int, token: string, title: string, text: string, printer: ?string, width: int}|null */
     public function claim(): ?array
     {
         return app(RestaurantLock::class)->run(function () {
@@ -62,7 +114,11 @@ class OrderPrintingService
             while ($job = DB::table('order_print_jobs')->where('status', 'pending')->orderBy('id')->first()) {
                 $order = Order::query()->with(['slot', 'items'])->whereKey($job->order_id)->firstOrFail();
                 $today = CarbonImmutable::now(RestaurantSetting::query()->findOrFail(1)->timezone)->format('Y-m-d');
-                if ($order->slot->date->format('Y-m-d') !== $today || ($job->automatic && ! $order->isActive())) {
+                $single = str_starts_with($job->request_key, 'order:');
+                $stale = $single
+                    ? CarbonImmutable::parse($job->created_at)->lessThan(now()->subMinutes(self::SINGLE_TICKET_TTL_MINUTES))
+                    : $order->slot->date->format('Y-m-d') !== $today || ($job->automatic && ! $order->isActive());
+                if ($stale) {
                     DB::table('order_print_jobs')->where('id', $job->id)->update(['status' => 'skipped', 'updated_at' => now()]);
 
                     continue;
@@ -72,7 +128,10 @@ class OrderPrintingService
                     'status' => 'printing', 'claim_token' => $token, 'claimed_at' => now(), 'updated_at' => now(),
                 ]);
 
-                return ['id' => (int) $job->id, 'token' => $token, 'title' => 'Sithinem '.$order->label(), 'text' => $this->text($order)];
+                $settings = $this->settings();
+
+                return ['id' => (int) $job->id, 'token' => $token, 'title' => 'Sithinem '.$order->label(), 'text' => $this->text($order),
+                    'printer' => $settings['printer'], 'width' => $settings['width']];
             }
 
             return null;

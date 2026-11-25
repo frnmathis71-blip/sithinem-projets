@@ -1,6 +1,7 @@
 ﻿param(
     [Parameter(Mandatory = $true)][uri]$SiteUrl,
-    [Parameter(Mandatory = $true)][string]$PrinterName,
+    # Optional: the printer chosen in the back-office (« Impression des commandes ») takes precedence.
+    [string]$PrinterName,
     [ValidateSet(58, 80)][int]$WidthMm = 80,
     [string]$Token = $env:RESTAURANT_PRINT_TOKEN,
     [switch]$ReportStatus
@@ -21,6 +22,12 @@ $pendingFile = Join-Path $printerState 'pending-ack.json'
 $apiBase = $SiteUrl.AbsoluteUri.TrimEnd('/') + '/api/printing'
 $headers = @{ Authorization = "Bearer $Token"; Accept = 'application/json' }
 
+# Windows printers offered in the back-office list, refreshed every minute.
+function Get-PrinterNames {
+    @([System.Drawing.Printing.PrinterSettings]::InstalledPrinters | ForEach-Object { [string]$_ } | Select-Object -First 50)
+}
+$printersReportedAt = [DateTime]::MinValue
+
 function Save-Pending($entry) {
     $temporary = Join-Path $printerState 'pending-ack.tmp'
     $entry | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $temporary -Encoding UTF8
@@ -28,7 +35,8 @@ function Save-Pending($entry) {
 }
 
 try {
-    Write-Host "Impression Sithinem active : $PrinterName ($WidthMm mm). Ctrl+C pour arrêter."
+    if ($PrinterName) { Write-Host "Impression Sithinem active (imprimante de secours : $PrinterName, $WidthMm mm). Ctrl+C pour arrêter." }
+    else { Write-Host "Impression Sithinem active. Choisissez l'imprimante dans l'administration du site. Ctrl+C pour arrêter." }
     while ($true) {
         try {
             # A persisted acknowledgement is retried without printing the ticket again.
@@ -39,19 +47,30 @@ try {
                 Invoke-RestMethod -Method Post -Uri "$apiBase/jobs/$($pending.id)/acknowledge" -Headers $headers -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30 | Out-Null
                 Remove-Item -LiteralPath $pendingFile
             }
-            $response = Invoke-RestMethod -Method Post -Uri "$apiBase/claim" -Headers $headers -TimeoutSec 30
+            # Without a fallback printer, the server keeps tickets queued until one is chosen in the back-office.
+            $claim = @{ fallback = [bool]$PrinterName }
+            if (((Get-Date) - $printersReportedAt).TotalSeconds -ge 60) {
+                # @() keeps a single printer as a JSON array.
+                $claim.printers = @(Get-PrinterNames)
+            }
+            $claimBody = [Text.Encoding]::UTF8.GetBytes(($claim | ConvertTo-Json -Depth 3))
+            $response = Invoke-RestMethod -Method Post -Uri "$apiBase/claim" -Headers $headers -ContentType 'application/json' -Body $claimBody -TimeoutSec 30
+            if ($claim.ContainsKey('printers')) { $printersReportedAt = Get-Date }
             if ($ReportStatus) { Write-Host 'SITHINEM_CONNECTED' }
             if ($null -eq $response.job) { Start-Sleep -Seconds 5; continue }
             $job = $response.job
+            $targetPrinter = if ($job.printer) { [string]$job.printer } else { $PrinterName }
+            $targetWidth = if ($job.width -in 58, 80) { [int]$job.width } else { $WidthMm }
             $pending = @{ site = $apiBase; id = $job.id; token = $job.token; success = $false; error = "Envoi interrompu. Vérifiez le ticket sur l'imprimante avant toute relance." }
             Save-Pending $pending
             try {
-                [SithinemTicketPrinter]::Print($PrinterName, $WidthMm, $job.title, $job.text)
+                if (!$targetPrinter) { throw 'no-printer' }
+                [SithinemTicketPrinter]::Print($targetPrinter, $targetWidth, $job.title, $job.text)
                 $pending.success = $true
                 $pending.error = $null
-                Write-Host "Ticket $($job.id) transmis au pilote Windows."
+                Write-Host "Ticket $($job.id) transmis à $targetPrinter."
             } catch {
-                $pending.error = "Le pilote n'a pas confirmé l'envoi. Vérifiez la connexion et la file Windows avant de relancer."
+                $pending.error = if (!$targetPrinter) { "Aucune imprimante choisie : sélectionnez-la dans « Impression des commandes » puis relancez." } else { "Le pilote de « $targetPrinter » n'a pas confirmé l'envoi. Vérifiez la connexion et la file Windows avant de relancer." }
                 Write-Warning $pending.error
             }
             Save-Pending $pending

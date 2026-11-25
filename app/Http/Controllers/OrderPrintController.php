@@ -21,6 +21,34 @@ class OrderPrintController extends Controller
         return back()->with('success', $count.' ticket(s) ajouté(s) à la file d’impression du jour.');
     }
 
+    /** Prints one order's ticket on the chosen printer through the printing agent, without the Windows dialog. */
+    public function printOne(Request $request, Order $order, OrderPrintingService $printing): RedirectResponse
+    {
+        abort_unless($printing->configured(), 503, 'Le poste d’impression doit être configuré.');
+        $data = $request->validate(['request' => 'required|uuid']);
+        $settings = $printing->settings();
+        if ($settings['printer'] === null) {
+            return back()->with('error', 'Choisissez d’abord l’imprimante dans « Impression des commandes ».');
+        }
+        $printing->enqueueOne($order, $data['request']);
+
+        return back()->with('success', $settings['connected']
+            ? 'Ticket envoyé à l’imprimante « '.$settings['printer'].' ».'
+            : 'Ticket en attente : le poste d’impression n’est pas connecté. Il sera imprimé s’il se reconnecte dans les '.OrderPrintingService::SINGLE_TICKET_TTL_MINUTES.' minutes.');
+    }
+
+    public function choosePrinter(Request $request, OrderPrintingService $printing): RedirectResponse
+    {
+        abort_unless($printing->configured(), 503, 'Le poste d’impression doit être configuré.');
+        $data = $request->validate(['printer' => 'required|string|max:255', 'width' => 'required|integer|in:58,80']);
+        if (! in_array($data['printer'], $printing->settings()['printers'], true)) {
+            return back()->withErrors(['printer' => 'Cette imprimante n’est pas installée sur le poste d’impression.']);
+        }
+        $printing->choosePrinter($data['printer'], (int) $data['width']);
+
+        return back()->with('success', 'Imprimante enregistrée : « '.$data['printer'].' » ('.$data['width'].' mm).');
+    }
+
     public function retry(int $job, OrderPrintingService $printing): RedirectResponse
     {
         $printing->retry($job);
@@ -31,8 +59,13 @@ class OrderPrintController extends Controller
     public function claim(Request $request, OrderPrintingService $printing): JsonResponse
     {
         $this->authorizeAgent($request, $printing);
+        $data = $request->validate(['printers' => 'sometimes|array|max:50', 'printers.*' => 'string|max:255', 'fallback' => 'sometimes|boolean']);
+        $printing->reportAgent(isset($data['printers']) ? array_values($data['printers']) : null);
+        $settings = $printing->settings();
+        // An agent without its own printer waits for the back-office choice instead of failing every ticket.
+        $canPrint = $settings['printer'] !== null || (bool) ($data['fallback'] ?? true);
 
-        return response()->json(['job' => $printing->claim()])->header('Cache-Control', 'no-store');
+        return response()->json(['job' => $canPrint ? $printing->claim() : null, 'printer' => $settings['printer'], 'width' => $settings['width']])->header('Cache-Control', 'no-store');
     }
 
     public function acknowledge(Request $request, int $job, OrderPrintingService $printing): JsonResponse
