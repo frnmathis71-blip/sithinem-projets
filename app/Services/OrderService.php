@@ -17,6 +17,14 @@ use Illuminate\Validation\ValidationException;
 
 class OrderService
 {
+    /** What a guest must give to order without an account (also checked by the checkout form). */
+    public const GUEST_EMAIL_RULES = ['required', 'string', 'max:255', 'email:rfc'];
+
+    public const GUEST_MESSAGES = ['first_name.required' => 'Indiquez votre prénom.', 'last_name.required' => 'Indiquez votre nom.',
+        'email.required' => 'Indiquez votre adresse e-mail : la confirmation de commande y est envoyée.', 'email.email' => 'Cette adresse e-mail n’est pas valide.'];
+
+    public const GUEST_ATTRIBUTES = ['first_name' => 'prénom', 'last_name' => 'nom', 'email' => 'adresse e-mail'];
+
     /** @param array<string, int> $cart */
     public function place(User $user, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal = null, ?string $customerMessage = null, string $paymentMethod = 'onsite'): Order
     {
@@ -24,17 +32,19 @@ class OrderService
     }
 
     /**
-     * An order placed on the website without an account: the customer gives their first name, last name and phone.
+     * An order placed on the website without an account: the customer gives their first name, last name, e-mail
+     * address (where the order confirmation is sent) and phone.
      *
      * @param  array<string, int>  $cart
      */
-    public function placeAsGuest(string $firstName, string $lastName, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal = null, ?string $customerMessage = null, string $paymentMethod = 'onsite', ?CarbonInterface $phoneVerifiedAt = null): Order
+    public function placeAsGuest(string $firstName, string $lastName, string $email, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal = null, ?string $customerMessage = null, string $paymentMethod = 'onsite', ?CarbonInterface $phoneVerifiedAt = null): Order
     {
-        Validator::make(['first_name' => $firstName, 'last_name' => $lastName], [
-            'first_name' => 'required|string|max:120', 'last_name' => 'required|string|max:120',
-        ], ['first_name.required' => 'Indiquez votre prénom.', 'last_name.required' => 'Indiquez votre nom.'], ['first_name' => 'prénom', 'last_name' => 'nom'])->validate();
+        $email = User::normalizeEmail($email);
+        Validator::make(['first_name' => $firstName, 'last_name' => $lastName, 'email' => $email], [
+            'first_name' => 'required|string|max:120', 'last_name' => 'required|string|max:120', 'email' => self::GUEST_EMAIL_RULES,
+        ], self::GUEST_MESSAGES, self::GUEST_ATTRIBUTES)->validate();
 
-        return $this->placeOrder(null, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, trim($firstName).' '.trim($lastName), paymentMethod: $paymentMethod, guestPhoneVerifiedAt: $phoneVerifiedAt);
+        return $this->placeOrder(null, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, trim($firstName).' '.trim($lastName), paymentMethod: $paymentMethod, guestPhoneVerifiedAt: $phoneVerifiedAt, customerEmail: $email);
     }
 
     /** @param array<string, int> $cart */
@@ -49,7 +59,7 @@ class OrderService
     }
 
     /** @param array<string, int> $cart */
-    private function placeOrder(?User $user, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal, ?string $customerMessage, ?string $customerName = null, string $source = 'online', string $paymentMethod = 'onsite', ?CarbonInterface $guestPhoneVerifiedAt = null): Order
+    private function placeOrder(?User $user, int $slotId, string $phone, string $key, array $cart, ?int $expectedTotal, ?string $customerMessage, ?string $customerName = null, string $source = 'online', string $paymentMethod = 'onsite', ?CarbonInterface $guestPhoneVerifiedAt = null, ?string $customerEmail = null): Order
     {
         // Orders taken by the staff are always paid on site.
         if (! in_array($paymentMethod, ['onsite', 'online'], true) || ($source !== 'online' && $paymentMethod !== 'onsite')) {
@@ -60,7 +70,7 @@ class OrderService
         Validator::make(['customer_message' => $customerMessage], ['customer_message' => 'nullable|string|max:1000'])->validate();
         $customerMessage = trim($customerMessage ?? '');
 
-        return app(RestaurantLock::class)->run(function (RestaurantSetting $settings) use ($user, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, $customerName, $source, $paymentMethod, $guestPhoneVerifiedAt) {
+        return app(RestaurantLock::class)->run(function (RestaurantSetting $settings) use ($user, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, $customerName, $source, $paymentMethod, $guestPhoneVerifiedAt, $customerEmail) {
             $existing = Order::query()->where('user_id', $user?->id)->where('idempotency_key', $key)->first();
             if ($existing) {
                 return $existing;
@@ -80,7 +90,7 @@ class OrderService
                 throw ValidationException::withMessages(['cart' => 'Le tarif a changé. Consultez votre panier avant de confirmer à nouveau.']);
             }
             $order = Order::query()->create([...$this->dailyNumber($slot), 'user_id' => $user?->id, 'time_slot_id' => $slot->id, 'customer_name' => $customerName ?? trim($user?->first_name.' '.$user?->name), 'source' => $source, 'phone' => $phone, 'total' => $quote['total'], 'status' => $online ? 'awaiting_payment' : 'received', 'payment_method' => $paymentMethod, 'idempotency_key' => $key]);
-            $order->update(['customer_message' => $customerMessage === '' ? null : $customerMessage, 'phone_verified_at' => $user ? null : $guestPhoneVerifiedAt]);
+            $order->update(['customer_message' => $customerMessage === '' ? null : $customerMessage, 'phone_verified_at' => $user ? null : $guestPhoneVerifiedAt, 'customer_email' => $user ? null : $customerEmail]);
             $order->items()->createMany($quote['lines']);
             if ($user && $source === 'online' && $user->phone !== $phone) {
                 $user->forceFill(['phone' => $phone, 'phone_verified_at' => null, 'pending_phone' => null])->save();
@@ -89,6 +99,7 @@ class OrderService
             $this->history($order, $user, null, $online ? 'awaiting_payment' : 'received');
             if (! $online) {
                 $this->notifyKitchen($order);
+                $this->confirmToCustomer($order);
             }
 
             return $order;
@@ -126,6 +137,7 @@ class OrderService
         $this->history($order, null, 'awaiting_payment', 'received');
         $order->update(['status' => 'received']);
         $this->notifyKitchen($order);
+        $this->confirmToCustomer($order);
 
         return 'confirmed';
     }
@@ -141,6 +153,13 @@ class OrderService
             $this->history($order, $order->user, 'awaiting_payment', 'cancelled');
             $order->update(['status' => 'cancelled']);
         });
+    }
+
+    /** Order confirmation e-mail, once the order reaches the kitchen (paid online: once SumUp confirms), sent after commit. */
+    private function confirmToCustomer(Order $order): void
+    {
+        $orderId = $order->id;
+        DB::afterCommit(static fn () => app(CustomerNotifier::class)->orderConfirmed(Order::query()->findOrFail($orderId)));
     }
 
     private function notifyKitchen(Order $order): void

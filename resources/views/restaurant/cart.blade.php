@@ -60,6 +60,8 @@
 <p class="muted">Commandez sans compte, ou <a href="{{ route('login') }}">connectez-vous</a> pour retrouver vos commandes.</p>
 <div class="two-fields"><div><label for="first-name">Prénom</label><input id="first-name" name="first_name" maxlength="120" required autocomplete="given-name" value="{{ old('first_name') }}"></div>
 <div><label for="last-name">Nom</label><input id="last-name" name="last_name" maxlength="120" required autocomplete="family-name" value="{{ old('last_name') }}"></div></div>
+<label for="email">Adresse e-mail</label><input id="email" type="email" name="email" autocomplete="email" maxlength="255" required value="{{ old('email') }}" placeholder="vous@exemple.fr" aria-describedby="email-help">
+<p id="email-help" class="muted">La confirmation de votre commande vous est envoyée à cette adresse.</p>
 <label for="phone">Téléphone pour le retrait</label><input id="phone" type="tel" name="phone" autocomplete="tel" maxlength="30" required value="{{ old('phone', $phoneCheck['verified'] ?? $phoneCheck['pending']) }}" placeholder="06 12 34 56 78">
 @if($phoneCheck['verified'])<p class="muted">Numéro vérifié : {{ $phoneCheck['verified'] }}</p>@endif
 </fieldset>

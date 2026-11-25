@@ -304,8 +304,8 @@ class StoreController extends Controller
             'slot_id' => 'required|integer|exists:time_slots,id', 'phone' => 'required|string|max:30', 'idempotency_key' => 'required|uuid',
             'customer_message' => 'nullable|string|max:1000', 'payment_method' => 'sometimes|string|in:onsite,online',
             // Without an account, the customer says who will collect the order.
-            ...($user ? [] : ['first_name' => 'required|string|max:120', 'last_name' => 'required|string|max:120']),
-        ], ['first_name.required' => 'Indiquez votre prénom.', 'last_name.required' => 'Indiquez votre nom.', 'phone.required' => 'Indiquez votre numéro de téléphone.'], ['first_name' => 'prénom', 'last_name' => 'nom', 'phone' => 'téléphone']);
+            ...($user ? [] : ['first_name' => 'required|string|max:120', 'last_name' => 'required|string|max:120', 'email' => OrderService::GUEST_EMAIL_RULES]),
+        ], [...OrderService::GUEST_MESSAGES, 'phone.required' => 'Indiquez votre numéro de téléphone.'], [...OrderService::GUEST_ATTRIBUTES, 'phone' => 'téléphone']);
         /** @var array<string, int> $cart */
         $cart = $request->session()->get('cart', []);
         if (collect(array_keys($cart))->contains(fn ($key) => str_starts_with($key, 'menu:'))) {
@@ -325,7 +325,7 @@ class StoreController extends Controller
         $allowed = $payments->allowedPaymentMethods($user, $data['phone'], $guestVerifiedAt);
         $method = $data['payment_method'] ?? (! $allowed['onsite']['allowed'] && $allowed['online']['allowed'] ? 'online' : 'onsite');
         $arguments = [(int) $data['slot_id'], $data['phone'], $data['idempotency_key'], $cart, $request->session()->get('cart_displayed_total'), $data['customer_message'] ?? null, $method];
-        $order = $user ? $orders->place($user, ...$arguments) : $orders->placeAsGuest($data['first_name'], $data['last_name'], ...[...$arguments, $guestVerifiedAt]);
+        $order = $user ? $orders->place($user, ...$arguments) : $orders->placeAsGuest($data['first_name'], $data['last_name'], $data['email'], ...[...$arguments, $guestVerifiedAt]);
         $request->session()->forget(['cart', 'checkout_key']);
         if ($order->isGuest()) {
             // Only this browser session may open the confirmation page.

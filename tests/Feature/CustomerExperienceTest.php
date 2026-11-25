@@ -57,7 +57,7 @@ test('« Tout voir » lists the menu by category sections, a chosen category doe
 test('the three most ordered dishes get a « Populaire » badge', function () {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:00:00', 'UTC'));
     $slot = app(SlotService::class)->forDate('2026-09-18')[0]['id'];
-    app(OrderService::class)->placeAsGuest('Marie', 'Dupont', $slot, '0612345678', (string) Str::uuid(), ['product:'.$this->nems->id => 5]);
+    app(OrderService::class)->placeAsGuest('Marie', 'Dupont', 'marie@example.com', $slot, '0612345678', (string) Str::uuid(), ['product:'.$this->nems->id => 5]);
     $html = $this->get(route('menu'))->assertOk()->getContent();
     expect(substr_count($html, '★ Populaire'))->toBe(1);
 });
@@ -98,7 +98,7 @@ test('the order page gives the pickup date in words and a calendar file while it
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:00:00', 'UTC'));
     $slot = TimeSlot::query()->findOrFail(app(SlotService::class)->forDate('2026-09-18')[0]['id']);
     $this->withSession(['cart' => ['product:'.$this->nems->id => 1]])->post(route('orders.store'), [
-        'slot_id' => $slot->id, 'first_name' => 'Marie', 'last_name' => 'Dupont', 'phone' => '06 12 34 56 78', 'idempotency_key' => (string) Str::uuid(),
+        'slot_id' => $slot->id, 'first_name' => 'Marie', 'last_name' => 'Dupont', 'email' => 'marie@example.com', 'phone' => '06 12 34 56 78', 'idempotency_key' => (string) Str::uuid(),
     ])->assertSessionHasNoErrors();
     $order = Order::query()->sole();
     $this->get(route('orders.confirmation', $order))->assertOk()

@@ -24,6 +24,7 @@ Endpoints utilisés : `POST https://api.brevo.com/v3/smtp/email` et `POST https:
 | `BREVO_TEMPLATE_VERIFY_EMAIL` | template « confirmation de l’adresse e-mail » (prêt, mais la vérification d’e-mail n’est pas active : `User` n’implémente pas `MustVerifyEmail`) |
 | `BREVO_TEMPLATE_EMAIL_CHANGED` | template « adresse e-mail modifiée » (envoyé à l’ancienne adresse) |
 | `BREVO_TEMPLATE_PICKUP_CHANGED` | template « nouvelle heure de retrait » |
+| `BREVO_TEMPLATE_ORDER_CONFIRMED` | template « confirmation de commande » (commandes sans compte, envoyé à l’adresse saisie au panier ; payée en ligne : une fois le paiement confirmé par SumUp) |
 | `MAIL_MAILER=brevo` | facultatif : tous les autres e-mails via l’API Brevo |
 | `SMS_ENABLED` / `PHONE_VERIFICATION_ENABLED` | activent les SMS de changement d’heure / la vérification du téléphone |
 
@@ -38,7 +39,8 @@ Dans l’éditeur Brevo, les paramètres s’écrivent `{{ params.nom }}`.
 | Mot de passe oublié | `name`, `reset_url`, `expire_minutes` |
 | Confirmation de l’e-mail | `name`, `verification_url`, `expire_minutes` |
 | Adresse modifiée | `name`, `new_email` |
-| Heure de retrait modifiée | `name`, `order_number`, `pickup_date` (jj/mm/aaaa), `pickup_time`, `previous_time` (HH:MM), `tracking_url` |
+| Heure de retrait modifiée | `name`, `order_number`, `pickup_date` (jj/mm/aaaa), `pickup_time`, `previous_time` (HH:MM), `tracking_url` (vide pour une commande sans compte) |
+| Confirmation de commande | `name`, `order_number` (12-221126), `order_label` (N°12), `pickup_date`, `pickup_time`, `items` (liste de `{label, amount}`, à parcourir avec `{% for item in params.items %}`), `total`, `payment`, `customer_message` |
 
 ## Tableau de bord Brevo
 
@@ -46,4 +48,4 @@ Dans l’éditeur Brevo, les paramètres s’écrivent `{{ params.nom }}`.
 2. **Clé d’API** : Paramètres > SMTP & API > Clés API — créer une clé v3 ; si les IP autorisées sont restreintes, ajouter l’IP sortante du serveur.
 3. **Templates** : Campagnes/Transactionnel > Templates — créer un template par ligne ci-dessus, l’activer, reporter son identifiant numérique dans le `.env`.
 4. **SMS** : acheter des crédits SMS (facturés par destination, France + outre-mer) ; renseigner l’expéditeur `BREVO_SMS_SENDER` (les expéditeurs alphanumériques sont soumis aux règles des opérateurs). Activer les alertes de crédit bas.
-5. Tester : mot de passe oublié, changement d’e-mail, code SMS sur un vrai mobile, changement d’heure de retrait ; consulter les journaux transactionnels Brevo.
+5. Tester : mot de passe oublié, changement d’e-mail, code SMS sur un vrai mobile, changement d’heure de retrait, commande sans compte (e-mail de confirmation) ; consulter les journaux transactionnels Brevo.

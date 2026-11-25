@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\SmsSender;
+use App\Mail\OrderConfirmed;
 use App\Mail\PickupTimeChanged;
 use App\Models\Order;
 use App\Models\TimeSlot;
@@ -15,24 +16,73 @@ class CustomerNotifier
 
     public function pickupChanged(Order $order, TimeSlot $previous): void
     {
-        // Phone and counter orders belong to the staff account: only online customers get the email.
-        // Guests gave no email address: they get the text message only.
-        if ($order->source === 'online' && filled($order->user?->email)) {
+        [$email, $name] = $this->recipient($order);
+        if ($email !== null) {
             try {
-                $user = $order->user;
-                $this->mail->send('pickup_changed', $user->email, $user->displayName(), [
-                    'name' => $user->displayName(),
+                $this->mail->send('pickup_changed', $email, $name, [
+                    'name' => $name,
                     'order_number' => $order->number,
                     'pickup_date' => $order->slot->date->format('d/m/Y'),
                     'pickup_time' => substr($order->slot->starts_at, 0, 5),
                     'previous_time' => substr($previous->starts_at, 0, 5),
-                    'tracking_url' => route('orders.show', $order),
-                ], fn () => Mail::to($user->email)->send(new PickupTimeChanged($order, $previous)));
+                    // Guest orders are not tracked online (no link).
+                    'tracking_url' => $order->isGuest() ? '' : route('orders.show', $order),
+                ], fn () => Mail::to($email)->send(new PickupTimeChanged($order, $previous)));
             } catch (\Throwable $exception) {
                 report($exception);
             }
         }
         $this->sms($order->phone, 'Sithinem : votre commande '.$order->number.' sera prête le '.$order->slot->date->format('d/m').' à '.substr($order->slot->starts_at, 0, 5).' (au lieu de '.substr($previous->starts_at, 0, 5).').'.($order->isGuest() ? '' : ' Suivi : '.route('orders.show', $order)));
+    }
+
+    /**
+     * Order confirmation, sent once the order is placed (paid online: once the payment is confirmed).
+     * Only guests get it for now: they have no account to find their order again.
+     */
+    public function orderConfirmed(Order $order): void
+    {
+        [$email, $name] = $this->recipient($order);
+        if ($email === null || ! $order->isGuest()) {
+            return;
+        }
+        try {
+            $order->loadMissing(['slot', 'items', 'payments']);
+            $money = fn (int $cents) => number_format($cents / 100, 2, ',', ' ').' €';
+            $this->mail->send('order_confirmed', $email, $name, [
+                'name' => $name,
+                'order_number' => $order->number,
+                'order_label' => $order->label(),
+                'pickup_date' => $order->slot->date->format('d/m/Y'),
+                'pickup_time' => substr($order->slot->starts_at, 0, 5),
+                'items' => $order->items->map(fn ($item) => [
+                    'label' => $item->item_type === 'promotion' ? $item->name : $item->quantity.' × '.$item->name,
+                    'amount' => $money($item->quantity * $item->unit_price),
+                ])->all(),
+                'total' => $money($order->total),
+                'payment' => implode(' · ', app(PaymentService::class)->summary($order)['lines']),
+                'customer_message' => (string) $order->customer_message,
+            ], fn () => Mail::to($email)->send(new OrderConfirmed($order)));
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+    }
+
+    /**
+     * Who gets the e-mails about an order: the account holder, or the guest at the address they gave.
+     * Phone and counter orders belong to the staff account: nobody.
+     *
+     * @return array{0: string|null, 1: string}
+     */
+    private function recipient(Order $order): array
+    {
+        if ($order->source !== 'online') {
+            return [null, ''];
+        }
+        if ($order->isGuest()) {
+            return [filled($order->customer_email) ? $order->customer_email : null, $order->customer_name];
+        }
+
+        return filled($order->user?->email) ? [$order->user->email, $order->user->displayName()] : [null, ''];
     }
 
     public function smsEnabled(): bool

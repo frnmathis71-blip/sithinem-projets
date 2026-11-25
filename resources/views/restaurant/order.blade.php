@@ -61,7 +61,7 @@
     </div>
     <div class="order-side">
         <section class="panel order-actions"><p class="eyebrow">RETRAIT AU RESTAURANT</p>@include('restaurant.pickup-actions')
-            <p class="order-customer"><strong>{{ $order->customer_name }}</strong><a href="tel:{{ preg_replace('/[^+0-9]/', '', $order->phone) }}">{{ $order->phone }}</a></p>
+            <p class="order-customer"><strong>{{ $order->customer_name }}</strong><a href="tel:{{ preg_replace('/[^+0-9]/', '', $order->phone) }}">{{ $order->phone }}</a>@if($order->customer_email)<a href="mailto:{{ $order->customer_email }}">{{ $order->customer_email }}</a>@endif</p>
             @include('restaurant.order-steps')
             @php($moves = array_values(array_diff(\App\Models\Order::TRANSITIONS[$order->status] ?? [], ['cancelled'])))
             @php($steps = array_keys(\App\Models\Order::TRACKING))

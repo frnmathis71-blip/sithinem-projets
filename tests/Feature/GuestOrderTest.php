@@ -1,5 +1,7 @@
 <?php
 
+use App\Mail\OrderConfirmed;
+use App\Mail\PickupTimeChanged;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\TimeSlot;
@@ -10,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -18,16 +21,16 @@ beforeEach(function () {
     $this->product = Product::query()->create(['name' => 'Nems', 'price' => 650, 'available' => true]);
     $this->slot = TimeSlot::query()->findOrFail(app(SlotService::class)->forDate('2026-09-18')[0]['id']);
     $this->cart = ['product:'.$this->product->id => 2];
-    $this->order = fn (array $data = []) => ['slot_id' => $this->slot->id, 'first_name' => 'Marie', 'last_name' => 'Dupont', 'phone' => '06 12 34 56 78', 'idempotency_key' => (string) Str::uuid(), ...$data];
+    $this->order = fn (array $data = []) => ['slot_id' => $this->slot->id, 'first_name' => 'Marie', 'last_name' => 'Dupont', 'email' => 'marie@example.com', 'phone' => '06 12 34 56 78', 'idempotency_key' => (string) Str::uuid(), ...$data];
 });
 
 afterEach(function () {
     CarbonImmutable::setTestNow();
 });
 
-test('the checkout asks a guest for their first name, last name and phone', function () {
+test('the checkout asks a guest for their first name, last name, e-mail and phone', function () {
     $this->withSession(['cart' => $this->cart])->get(route('cart'))->assertOk()
-        ->assertSee('name="first_name"', false)->assertSee('name="last_name"', false)->assertSee('name="phone"', false)
+        ->assertSee('name="first_name"', false)->assertSee('name="last_name"', false)->assertSee('name="email"', false)->assertSee('name="phone"', false)
         ->assertSee('Confirmer ma commande')->assertDontSee('Connectez-vous pour confirmer votre commande');
 });
 
@@ -49,11 +52,65 @@ test('a guest can order with their name and phone and gets a confirmation withou
     $this->get(route('home'))->assertOk()->assertDontSee('Commande '.$order->label());
 });
 
-test('first name, last name and phone are required to order without an account', function (string $field) {
+test('first name, last name, e-mail and phone are required to order without an account', function (string $field) {
     $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)([$field => '']))
         ->assertSessionHasErrors($field)->assertSessionHas('cart', $this->cart);
     expect(Order::query()->count())->toBe(0);
-})->with(['first_name', 'last_name', 'phone']);
+})->with(['first_name', 'last_name', 'email', 'phone']);
+
+test('a guest order is refused with an invalid e-mail address', function () {
+    $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)(['email' => 'marie@']))
+        ->assertSessionHasErrors(['email' => 'Cette adresse e-mail n’est pas valide.']);
+    expect(Order::query()->count())->toBe(0);
+});
+
+test('a guest paying on site gets the order confirmation by e-mail, at the address they gave', function () {
+    Mail::fake();
+    $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)(['email' => ' Marie.Dupont@Example.COM ']))->assertSessionHasNoErrors();
+    $order = Order::query()->firstOrFail();
+    expect($order->customer_email)->toBe('marie.dupont@example.com');
+    Mail::assertSent(OrderConfirmed::class, 1);
+    Mail::assertSent(OrderConfirmed::class, function (OrderConfirmed $mail) use ($order) {
+        $html = $mail->render();
+
+        return $mail->hasTo('marie.dupont@example.com') && $mail->hasSubject('Votre commande '.$order->number.' est confirmée')
+            && str_contains($html, '2 × Nems') && str_contains($html, '13,00 €') && str_contains($html, 'Paiement sur place')
+            // Guests have no online tracking: no link to it.
+            && ! str_contains($html, route('orders.show', $order));
+    });
+});
+
+test('the order confirmation goes through the Brevo template when one is set up', function () {
+    config(['services.brevo.api_key' => 'xkeysib-test', 'services.brevo.sender_email' => 'commandes@example.com', 'services.brevo.templates.order_confirmed' => 12]);
+    Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 1], 201)]);
+    $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)())->assertSessionHasNoErrors();
+    $order = Order::query()->firstOrFail();
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/smtp/email') && $request['templateId'] === 12
+        && $request['to'][0]['email'] === 'marie@example.com' && $request['params']['order_number'] === $order->number
+        && $request['params']['total'] === '13,00 €' && $request['params']['items'][0]['label'] === '2 × Nems');
+});
+
+test('a failing confirmation e-mail does not stop the order', function () {
+    Mail::shouldReceive('to')->andThrow(new RuntimeException('SMTP down'));
+    $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)())->assertSessionHasNoErrors();
+    expect(Order::query()->sole()->status)->toBe('received');
+});
+
+test('account and staff orders get no guest confirmation e-mail', function () {
+    Mail::fake();
+    $user = User::factory()->create(['phone' => '+33612345678']);
+    $this->actingAs($user)->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)(['email' => 'autre@example.com']))->assertSessionHasNoErrors();
+    expect(Order::query()->sole()->customer_email)->toBeNull();
+    Mail::assertNotSent(OrderConfirmed::class);
+});
+
+test('a guest whose pickup time changes is told by e-mail, without a tracking link', function () {
+    Mail::fake();
+    $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)());
+    $order = Order::query()->with('slot')->firstOrFail();
+    app(CustomerNotifier::class)->pickupChanged($order, $this->slot);
+    Mail::assertSent(PickupTimeChanged::class, fn (PickupTimeChanged $mail) => $mail->hasTo('marie@example.com') && ! str_contains($mail->render(), 'Suivre ma commande'));
+});
 
 test('the confirmation of a guest order is only shown to the session that placed it', function () {
     $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)());

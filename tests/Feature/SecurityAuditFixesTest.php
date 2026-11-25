@@ -24,7 +24,7 @@ beforeEach(function () {
     config(['services.phone_verification.enabled' => false]);
     $this->product = Product::query()->create(['name' => 'Nems', 'price' => 1000, 'available' => true]);
     $this->slot = TimeSlot::query()->findOrFail(app(SlotService::class)->forDate('2026-09-18')[0]['id']);
-    $this->guest = fn (array $data = []) => ['slot_id' => $this->slot->id, 'first_name' => 'Marie', 'last_name' => 'Dupont', 'phone' => '06 12 34 56 78', 'idempotency_key' => (string) Str::uuid(), ...$data];
+    $this->guest = fn (array $data = []) => ['slot_id' => $this->slot->id, 'first_name' => 'Marie', 'last_name' => 'Dupont', 'email' => 'marie@example.com', 'phone' => '06 12 34 56 78', 'idempotency_key' => (string) Str::uuid(), ...$data];
 });
 
 afterEach(fn () => CarbonImmutable::setTestNow());
