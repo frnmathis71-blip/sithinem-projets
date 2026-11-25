@@ -1,5 +1,6 @@
 <?php
 
+use App\Mail\OrderConfirmed;
 use App\Mail\PaymentAlert;
 use App\Models\Order;
 use App\Models\Payment;
@@ -100,7 +101,7 @@ beforeEach(function () {
     $this->slot = TimeSlot::query()->findOrFail(app(SlotService::class)->forDate('2026-09-18')[0]['id']);
     $this->cart = ['product:'.$this->product->id => 2];
     $this->admin = User::factory()->create(['role' => 'admin']);
-    $this->order = fn (array $data = []) => ['slot_id' => $this->slot->id, 'first_name' => 'Marie', 'last_name' => 'Dupont', 'phone' => '06 12 34 56 78', 'idempotency_key' => (string) Str::uuid(), 'payment_method' => 'online', ...$data];
+    $this->order = fn (array $data = []) => ['slot_id' => $this->slot->id, 'first_name' => 'Marie', 'last_name' => 'Dupont', 'email' => 'marie@example.com', 'phone' => '06 12 34 56 78', 'idempotency_key' => (string) Str::uuid(), 'payment_method' => 'online', ...$data];
     $this->placeOnline = function (array $data = []) {
         $response = $this->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)($data));
 
@@ -135,6 +136,8 @@ test('the amount always comes from the server, never from the browser', function
 
 test('a successful payment confirmed by the webhook sends the order to the kitchen, once even if the webhook comes twice', function () {
     [, $order] = ($this->placeOnline)();
+    // The guest's confirmation e-mail waits for the payment.
+    Mail::assertNotSent(OrderConfirmed::class);
     $this->sumup->pay('chk_1');
     // The webhook content is never trusted: only the id is used, the status is read from SumUp.
     $this->postJson('/api/payments/sumup', ['event_type' => 'CHECKOUT_STATUS_CHANGED', 'id' => 'chk_1', 'status' => 'FAILED'])->assertNoContent();
@@ -148,6 +151,8 @@ test('a successful payment confirmed by the webhook sends the order to the kitch
         // No card data kept.
         ->and(json_encode($payment->raw_last_response))->not->toContain('last_4_digits');
     Mail::assertSent(PaymentAlert::class, 1);
+    Mail::assertSent(OrderConfirmed::class, fn (OrderConfirmed $mail) => $mail->hasTo('marie@example.com') && $mail->order->is($order));
+    Mail::assertSent(OrderConfirmed::class, 1);
     Mail::assertSent(PaymentAlert::class, fn (PaymentAlert $mail) => $mail->event === 'confirmed' && $mail->hasTo('gerant@exemple.fr'));
 });
 

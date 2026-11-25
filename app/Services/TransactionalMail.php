@@ -10,7 +10,7 @@ use App\Contracts\EmailSender;
  */
 class TransactionalMail
 {
-    public const TEMPLATES = ['password_reset', 'verify_email', 'email_changed', 'pickup_changed'];
+    public const TEMPLATES = ['password_reset', 'verify_email', 'email_changed', 'pickup_changed', 'order_confirmed'];
 
     public function __construct(private readonly EmailSender $sender) {}
 

@@ -34,6 +34,7 @@ return [
             'verify_email' => env('BREVO_TEMPLATE_VERIFY_EMAIL'),
             'email_changed' => env('BREVO_TEMPLATE_EMAIL_CHANGED'),
             'pickup_changed' => env('BREVO_TEMPLATE_PICKUP_CHANGED'),
+            'order_confirmed' => env('BREVO_TEMPLATE_ORDER_CONFIRMED'),
         ],
     ],
 

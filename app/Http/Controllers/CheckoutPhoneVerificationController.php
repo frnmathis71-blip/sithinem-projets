@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
  */
 class CheckoutPhoneVerificationController extends Controller
 {
-    private const KEPT_INPUT = ['first_name', 'last_name', 'phone', 'slot_id', 'customer_message', 'payment_method'];
+    private const KEPT_INPUT = ['first_name', 'last_name', 'email', 'phone', 'slot_id', 'customer_message', 'payment_method'];
 
     public function send(Request $request, PhoneVerificationService $verification): RedirectResponse
     {

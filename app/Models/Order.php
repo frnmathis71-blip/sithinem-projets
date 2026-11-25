@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Cache;
  * @property string $status
  * @property string $customer_name
  * @property string $phone
+ * @property string|null $customer_email e-mail given by a guest; account orders use the user’s
  * @property int $total
  * @property CarbonImmutable|null $paid_at
  * @property string $payment_method

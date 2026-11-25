@@ -105,3 +105,15 @@ test('the legal notice is published and linked, and security headers are sent', 
         ->assertHeader('Permissions-Policy');
     $this->get('/sitemap.xml')->assertSee('/mentions-legales');
 });
+
+test('the purge removes the e-mail address of old guest orders', function () {
+    $slot = TimeSlot::query()->findOrFail(app(SlotService::class)->forDate('2026-09-18')[0]['id']);
+    $guest = app(OrderService::class)->placeAsGuest('Marie', 'Dupont', 'marie@example.com', $slot->id, '06 12 34 56 78', (string) Str::uuid(), ['product:'.Product::query()->value('id') => 1]);
+    $guest->update(['status' => 'completed']);
+    expect($guest->fresh()->customer_email)->toBe('marie@example.com');
+
+    CarbonImmutable::setTestNow(now()->addMonths(37));
+    $this->artisan('restaurant:purge-personal-data')->assertSuccessful();
+
+    expect($guest->fresh())->customer_name->toBe(PersonalDataService::ERASED_NAME)->customer_email->toBeNull();
+});
