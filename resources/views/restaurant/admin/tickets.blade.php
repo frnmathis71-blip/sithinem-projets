@@ -20,8 +20,11 @@
         li li { margin: 3px 0; }
         .payment { font-size: 14px; border: 1px solid #000; padding: 4px; margin-top: 8px; }
         .comment { border-top: 1px dashed #000; padding-top: 8px; white-space: pre-wrap; }
-        {{-- Without an explicit paper size, mobile browsers fall back to A4 and shrink the ticket. --}}
-        @page { size: {{ $width }}mm 200mm; margin: 0; }
+        {{-- On a computer the printer driver's roll paper is used as is: a CSS page size different from it
+             makes Chrome/Edge centre the ticket vertically on the paper (white bands above and below).
+             Phones have no roll format and fall back to A4, so they alone get an explicit size. --}}
+        @page { margin: 0; }
+        @media (pointer: coarse) { @page { size: {{ $width }}mm 200mm; margin: 0; } }
         @media print {
             body { background: #fff; }
             .toolbar { display: none; }
@@ -66,9 +69,11 @@
         </article>
     @endforeach
     <script>
-        // Give every ticket a page exactly as wide as the roll and as tall as its content,
-        // so phones print at 100 % instead of fitting the ticket on an A4 sheet.
+        // On phones only, give every ticket a page exactly as wide as the roll and as tall as its content,
+        // so they print at 100 % instead of fitting the ticket on an A4 sheet. On a computer this would
+        // centre the ticket on the driver's paper, so the printer's own roll format is kept.
         (() => {
+            if (!window.matchMedia('(pointer: coarse)').matches) return;
             const width = {{ $width }};
             const style = document.createElement('style');
             document.head.appendChild(style);
