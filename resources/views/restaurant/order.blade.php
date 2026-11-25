@@ -67,7 +67,13 @@
             @php($steps = array_keys(\App\Models\Order::TRACKING))
             @php($next = $steps[(int) array_search($order->status, $steps, true) + 1] ?? null)
             @if($moves)<div class="status-actions">@foreach($moves as $move)<form method="post" action="{{ route('admin.orders.status', $order) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="{{ $move }}"><button @class(['button', 'full', 'secondary' => $move !== $next])>{{ ['preparing' => ['ready' => 'Revenir à « Acceptée »'][$order->status] ?? 'Accepter la commande', 'ready' => $order->status === 'completed' ? 'Revenir à « Prête »' : 'Marquer comme prête', 'completed' => 'Terminer · retirée ✓'][$move] }}</button></form>@endforeach</div>@endif
-            <a class="text-button" href="{{ route('admin.orders.ticket', $order) }}" target="_blank" rel="noopener">Imprimer ou voir le ticket</a>
+            @php($printing = app(\App\Services\OrderPrintingService::class))
+            @if($printing->configured() && $printing->settings()['printer'] !== null)
+                <form method="post" action="{{ route('admin.orders.print-one', $order) }}">@csrf<input type="hidden" name="request" value="{{ \Illuminate\Support\Str::uuid() }}"><button class="button secondary full">Imprimer le ticket</button></form>
+                <a class="text-button" href="{{ route('admin.orders.ticket', $order) }}" target="_blank" rel="noopener">Voir le ticket</a>
+            @else
+                <a class="text-button" href="{{ route('admin.orders.ticket', $order) }}" target="_blank" rel="noopener">Imprimer ou voir le ticket</a>
+            @endif
             @if(in_array($order->status, [...\App\Models\Order::ACTIVE, 'awaiting_payment'], true))<details class="danger-zone"><summary>Annuler la commande</summary><p class="muted">Le montant du créneau sera libéré. La commande reste dans l’historique.@if($payment['online_paid'] > 0) <strong>Le client sera remboursé de {{ $money($payment['online_paid']) }} sur sa carte.</strong>@endif Une commande annulée ne peut pas être rétablie.</p><form method="post" action="{{ route('admin.orders.status', $order) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="cancelled"><button class="button secondary full danger">Confirmer l’annulation</button></form></details>@endif
         </section>
         @if($order->payments->isNotEmpty())

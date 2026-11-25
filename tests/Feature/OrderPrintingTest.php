@@ -96,3 +96,60 @@ test('menu snapshots and multiline comments survive printing and old pending tic
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-19 15:00:00', 'UTC'));
     expect($service->claim())->toBeNull();
 });
+
+test('the agent reports its printers and the admin picks the one used for every ticket', function () {
+    $this->withToken(str_repeat('a', 64));
+    $this->postJson('/api/printing/claim', ['printers' => ['EPSON TM-T20III', 'Microsoft Print to PDF'], 'fallback' => false])
+        ->assertOk()->assertJson(['job' => null, 'printer' => null]);
+    $this->withToken('');
+    $this->actingAs($this->admin)->get(route('admin.orders'))->assertOk()
+        ->assertSee('Poste d’impression connecté.')->assertSee('EPSON TM-T20III');
+
+    $this->actingAs($this->admin)->put(route('admin.printing.printer'), ['printer' => 'Imprimante inconnue', 'width' => 80])
+        ->assertSessionHasErrors('printer');
+    $this->actingAs($this->customer)->put(route('admin.printing.printer'), ['printer' => 'EPSON TM-T20III', 'width' => 58])->assertForbidden();
+    $this->actingAs($this->admin)->put(route('admin.printing.printer'), ['printer' => 'EPSON TM-T20III', 'width' => 58])
+        ->assertSessionHas('success');
+
+    $order = ($this->makeOrder)();
+    $job = $this->withToken(str_repeat('a', 64))->postJson('/api/printing/claim', ['fallback' => false])
+        ->assertOk()->assertJson(['printer' => 'EPSON TM-T20III', 'width' => 58])->json('job');
+    expect($job['printer'])->toBe('EPSON TM-T20III')->and($job['width'])->toBe(58)->and($job['text'])->toContain($order->number);
+});
+
+test('an agent without its own printer keeps tickets queued until one is chosen', function () {
+    ($this->makeOrder)();
+    $this->withToken(str_repeat('a', 64))->postJson('/api/printing/claim', ['printers' => ['EPSON'], 'fallback' => false])
+        ->assertOk()->assertJson(['job' => null]);
+    expect(DB::table('order_print_jobs')->where('status', 'pending')->count())->toBe(0);
+    // Older agents started with -PrinterName still print with it.
+    expect($this->postJson('/api/printing/claim')->assertOk()->json('job.printer'))->toBeNull();
+});
+
+test('one order ticket is printed directly on the chosen printer, whatever its pickup day', function () {
+    $future = ($this->makeOrder)('2026-09-19');
+    $this->actingAs($this->admin)->get(route('admin.orders.show', $future))->assertOk()
+        ->assertSee('Imprimer ou voir le ticket')->assertDontSee(route('admin.orders.print-one', $future));
+    $this->actingAs($this->admin)->post(route('admin.orders.print-one', $future), ['request' => (string) Str::uuid()])
+        ->assertSessionHas('error');
+
+    app(OrderPrintingService::class)->reportAgent(['EPSON']);
+    app(OrderPrintingService::class)->choosePrinter('EPSON', 80);
+    $this->actingAs($this->admin)->get(route('admin.orders.show', $future))->assertOk()
+        ->assertSee(route('admin.orders.print-one', $future))->assertSee('Imprimer le ticket');
+    $request = (string) Str::uuid();
+    $this->actingAs($this->admin)->post(route('admin.orders.print-one', $future), ['request' => $request])
+        ->assertSessionHas('success', 'Ticket envoyé à l’imprimante « EPSON ».');
+    // Resubmitting the same form does not print twice.
+    $this->actingAs($this->admin)->post(route('admin.orders.print-one', $future), ['request' => $request]);
+
+    $this->withToken(str_repeat('a', 64));
+    $job = $this->postJson('/api/printing/claim', ['fallback' => false])->assertOk()->json('job');
+    expect($job['text'])->toContain($future->number)->and($job['printer'])->toBe('EPSON');
+    expect($this->postJson('/api/printing/claim', ['fallback' => false])->json('job'))->toBeNull();
+
+    // A request the agent picks up too late is dropped rather than printed out of the blue.
+    $this->actingAs($this->admin)->post(route('admin.orders.print-one', $future), ['request' => (string) Str::uuid()]);
+    CarbonImmutable::setTestNow(now()->addMinutes(OrderPrintingService::SINGLE_TICKET_TTL_MINUTES + 1));
+    expect($this->postJson('/api/printing/claim', ['fallback' => false])->json('job'))->toBeNull();
+});

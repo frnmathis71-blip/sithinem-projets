@@ -97,6 +97,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::post('/commandes', [StaffOrderController::class, 'store'])->block()->middleware('throttle:30,1')->name('orders.store');
     Route::get('/commandes/tickets', [OrderPrintController::class, 'today'])->name('orders.tickets');
     Route::post('/commandes/imprimer', [OrderPrintController::class, 'enqueue'])->name('orders.print');
+    Route::post('/commandes/{order}/imprimer', [OrderPrintController::class, 'printOne'])->name('orders.print-one');
+    Route::put('/impression/imprimante', [OrderPrintController::class, 'choosePrinter'])->name('printing.printer');
     Route::post('/impression/{job}/relancer', [OrderPrintController::class, 'retry'])->whereNumber('job')->name('printing.retry');
     Route::get('/commandes/{order}/ticket', [OrderPrintController::class, 'show'])->name('orders.ticket');
     Route::get('/commandes/{order}', [StoreController::class, 'show'])->name('orders.show');
