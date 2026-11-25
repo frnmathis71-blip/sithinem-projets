@@ -23,6 +23,12 @@ Votre commande **{{ $order->label() }}** ({{ $order->number }}) est bien enregis
 Votre message pour le restaurant : « {{ $order->customer_message }} »
 @endif
 
+@unless($order->isGuest())
+<x-mail::button :url="route('orders.show', $order)">
+Suivre ma commande
+</x-mail::button>
+
+@endunless
 Présentez-vous au comptoir à l’heure de retrait en donnant le numéro de votre commande. Pour toute question, contactez-nous en indiquant ce numéro.
 
 À bientôt,<br>

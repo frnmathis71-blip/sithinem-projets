@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\TimeSlot;
 use App\Models\User;
 use App\Services\CustomerNotifier;
+use App\Services\OrderService;
 use App\Services\SlotService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
@@ -96,11 +97,22 @@ test('a failing confirmation e-mail does not stop the order', function () {
     expect(Order::query()->sole()->status)->toBe('received');
 });
 
-test('account and staff orders get no guest confirmation e-mail', function () {
+test('a signed-in customer gets the order confirmation at their account address, with the tracking link', function () {
     Mail::fake();
-    $user = User::factory()->create(['phone' => '+33612345678']);
+    $user = User::factory()->create(['email' => 'lea@example.com', 'phone' => '+33612345678']);
     $this->actingAs($user)->withSession(['cart' => $this->cart])->post(route('orders.store'), ($this->order)(['email' => 'autre@example.com']))->assertSessionHasNoErrors();
-    expect(Order::query()->sole()->customer_email)->toBeNull();
+    $order = Order::query()->sole();
+    expect($order->customer_email)->toBeNull();
+    Mail::assertSent(OrderConfirmed::class, 1);
+    Mail::assertSent(OrderConfirmed::class, fn (OrderConfirmed $mail) => $mail->hasTo('lea@example.com') && ! $mail->hasTo('autre@example.com')
+        && str_contains($mail->render(), route('orders.show', $order)) && str_contains($mail->render(), 'Suivre ma commande'));
+});
+
+test('orders taken by the staff send no confirmation e-mail', function () {
+    Mail::fake();
+    $admin = User::factory()->create(['role' => 'admin']);
+    app(OrderService::class)->placeForStaff($admin, $this->slot->id, '0612345678', (string) Str::uuid(), $this->cart, 'Client téléphone', 'phone', 1300);
+    expect(Order::query()->sole()->source)->toBe('phone');
     Mail::assertNotSent(OrderConfirmed::class);
 });
 

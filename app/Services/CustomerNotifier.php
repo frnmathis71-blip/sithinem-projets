@@ -36,13 +36,13 @@ class CustomerNotifier
     }
 
     /**
-     * Order confirmation, sent once the order is placed (paid online: once the payment is confirmed).
-     * Only guests get it for now: they have no account to find their order again.
+     * Order confirmation, sent once the order is placed (paid online: once the payment is confirmed),
+     * to the account holder or to the guest at the address they gave.
      */
     public function orderConfirmed(Order $order): void
     {
         [$email, $name] = $this->recipient($order);
-        if ($email === null || ! $order->isGuest()) {
+        if ($email === null) {
             return;
         }
         try {
@@ -61,6 +61,8 @@ class CustomerNotifier
                 'total' => $money($order->total),
                 'payment' => implode(' · ', app(PaymentService::class)->summary($order)['lines']),
                 'customer_message' => (string) $order->customer_message,
+                // Guest orders are not tracked online (no link).
+                'tracking_url' => $order->isGuest() ? '' : route('orders.show', $order),
             ], fn () => Mail::to($email)->send(new OrderConfirmed($order)));
         } catch (\Throwable $exception) {
             report($exception);

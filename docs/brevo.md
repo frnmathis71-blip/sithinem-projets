@@ -24,7 +24,7 @@ Endpoints utilisés : `POST https://api.brevo.com/v3/smtp/email` et `POST https:
 | `BREVO_TEMPLATE_VERIFY_EMAIL` | template « confirmation de l’adresse e-mail » (prêt, mais la vérification d’e-mail n’est pas active : `User` n’implémente pas `MustVerifyEmail`) |
 | `BREVO_TEMPLATE_EMAIL_CHANGED` | template « adresse e-mail modifiée » (envoyé à l’ancienne adresse) |
 | `BREVO_TEMPLATE_PICKUP_CHANGED` | template « nouvelle heure de retrait » |
-| `BREVO_TEMPLATE_ORDER_CONFIRMED` | template « confirmation de commande » (commandes sans compte, envoyé à l’adresse saisie au panier ; payée en ligne : une fois le paiement confirmé par SumUp) |
+| `BREVO_TEMPLATE_ORDER_CONFIRMED` | template « confirmation de commande » (commandes en ligne : adresse du compte, ou adresse saisie au panier sans compte ; pas pour les commandes saisies par le personnel ; payée en ligne : une fois le paiement confirmé par SumUp) |
 | `MAIL_MAILER=brevo` | facultatif : tous les autres e-mails via l’API Brevo |
 | `SMS_ENABLED` / `PHONE_VERIFICATION_ENABLED` | activent les SMS de changement d’heure / la vérification du téléphone |
 
@@ -40,7 +40,7 @@ Dans l’éditeur Brevo, les paramètres s’écrivent `{{ params.nom }}`.
 | Confirmation de l’e-mail | `name`, `verification_url`, `expire_minutes` |
 | Adresse modifiée | `name`, `new_email` |
 | Heure de retrait modifiée | `name`, `order_number`, `pickup_date` (jj/mm/aaaa), `pickup_time`, `previous_time` (HH:MM), `tracking_url` (vide pour une commande sans compte) |
-| Confirmation de commande | `name`, `order_number` (12-221126), `order_label` (N°12), `pickup_date`, `pickup_time`, `items` (liste de `{label, amount}`, à parcourir avec `{% for item in params.items %}`), `total`, `payment`, `customer_message` |
+| Confirmation de commande | `name`, `order_number` (12-221126), `order_label` (N°12), `pickup_date`, `pickup_time`, `items` (liste de `{label, amount}`, à parcourir avec `{% for item in params.items %}`), `total`, `payment`, `customer_message`, `tracking_url` (vide pour une commande sans compte) |
 
 ## Tableau de bord Brevo
 
