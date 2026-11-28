@@ -13,16 +13,20 @@
         h1 { font-size: 26px; font-weight: 800; line-height: 1.2; margin: 8px 0; }
         h2 { font-size: 14px; margin: 12px 0 4px; }
         p { margin: 4px 0; }
-        header { text-align: center; border-bottom: 1px dashed #000; padding-bottom: 10px; }
-        ul { list-style: none; padding: 0; margin: 10px 0; }
-        li { margin: 8px 0; break-inside: avoid; }
-        li ul { padding-left: 10px; margin: 4px 0; }
-        li li { margin: 3px 0; }
+        header { text-align: center; }
+        ul { list-style: none; padding: 0; margin: 0; }
+        .rule { border-top: 2px solid #000; margin: 8px 0; }
+        .center { text-align: center; font-weight: 700; }
         .number { font-size: 14px; font-weight: 700; }
         .pickup { font-size: 26px; font-weight: 800; line-height: 1.2; margin: 6px 0; }
-        .dish { font-size: 14px; font-weight: 700; }
+        .count { text-align: center; font-size: 14px; font-weight: 700; }
+        .dish { display: grid; grid-template-columns: 4.5ch 1fr; column-gap: 4px; padding: 6px 0; border-bottom: 2px solid #000; break-inside: avoid; }
+        .dish-qty, .dish-name { font-size: 16px; font-weight: 800; line-height: 1.25; }
+        .dish-parts { grid-column: 2; margin-top: 3px; }
+        .dish-parts li { font-size: 13px; font-weight: 700; margin: 2px 0; }
         .payment { font-size: 14px; border: 1px solid #000; padding: 4px; margin-top: 8px; }
-        .comment { border-top: 1px dashed #000; padding-top: 8px; white-space: pre-wrap; }
+        .comment { white-space: pre-wrap; }
+        .comment.filled { font-size: 14px; font-weight: 700; }
         {{-- On a computer the printer driver's roll paper is used as is: a CSS page size different from it
              makes Chrome/Edge centre the ticket vertically on the paper (white bands above and below).
              Phones have no roll format and fall back to A4, so they alone get an explicit size. --}}
@@ -52,24 +56,32 @@
                 <strong>SITHINEM</strong>
                 <h1>Commande {{ $order->label() }}</h1>
                 <p class="number">{{ $order->number }}</p>
-                <p><strong>{{ $order->slot->date->format('d/m/Y') }}</strong></p>
+                <div class="rule"></div>
                 <p class="pickup">Retrait {{ substr($order->slot->starts_at, 0, 5) }}</p>
-                <p>{{ $order->customer_name }}</p>
-                <strong>{{ \App\Models\Order::STATUSES[$order->status] }}</strong>
+                <p><strong>{{ $order->slot->date->format('d/m/Y') }}</strong></p>
+                <p><strong>{{ $order->customer_name }}</strong></p>
+                <strong>{{ mb_strtoupper(\App\Models\Order::STATUSES[$order->status]) }}</strong>
                 @foreach(app(\App\Services\PaymentService::class)->summary($order)['lines'] as $line)<p class="payment"><strong>{{ mb_strtoupper($line) }}</strong></p>@endforeach
             </header>
+            @php($dishes = $order->items->where('item_type', '!=', 'promotion'))
+            @php($promotions = $order->items->where('item_type', 'promotion'))
+            @php($count = (int) $dishes->sum('quantity'))
+            <div class="rule"></div>
+            <p class="count">{{ $count }} article{{ $count > 1 ? 's' : '' }}</p>
+            <div class="rule"></div>
             <ul>
-                @foreach($order->items as $item)
-                    @if($item->item_type === 'promotion')<li><em>{{ $item->name }} : {{ number_format($item->unit_price / 100, 2, ',', ' ') }} €</em></li>@continue @endif
-                    <li class="dish"><strong>{{ $item->quantity }} × {{ $item->name }}</strong>
+                @foreach($dishes as $item)
+                    <li class="dish"><span class="dish-qty">{{ $item->quantity }}×</span><span class="dish-name">{{ $item->name }}</span>
                         @if($item->item_type !== 'product' && $item->composition)
-                            <ul>@foreach($item->composition as $part)<li>{{ $part['quantity'] }} × {{ $part['name'] }} (par menu)</li>@endforeach</ul>
+                            <ul class="dish-parts">@foreach($item->composition as $part)<li>- {{ $part['quantity'] }} × {{ $part['name'] }}@if($item->quantity > 1) (par menu)@endif</li>@endforeach</ul>
                         @endif
                     </li>
                 @endforeach
             </ul>
-            <h2>Commentaire client</h2>
-            <p class="comment">{{ $order->customer_message ?: 'Aucun commentaire.' }}</p>
+            @foreach($promotions as $item)<p><em>{{ $item->name }} : {{ number_format($item->unit_price / 100, 2, ',', ' ') }} €</em></p>@endforeach
+            @if($promotions->isNotEmpty())<div class="rule"></div>@endif
+            <p class="center">COMMENTAIRE CLIENT</p>
+            <p @class(['comment', 'filled' => $order->customer_message])>{{ $order->customer_message ?: 'Aucun commentaire.' }}</p>
         </article>
     @endforeach
     <script>
