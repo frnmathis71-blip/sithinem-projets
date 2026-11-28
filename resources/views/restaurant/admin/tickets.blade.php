@@ -24,6 +24,11 @@
         .dish-qty, .dish-name { font-size: 16px; font-weight: 800; line-height: 1.25; }
         .dish-parts { grid-column: 2; margin-top: 3px; }
         .dish-parts li { font-size: 13px; font-weight: 700; margin: 2px 0; }
+        .copy { text-align: center; font-size: 22px; font-weight: 800; border: 2px solid #000; margin: 0 0 6px; }
+        .room .dish { grid-template-columns: 1.3em 4.5ch 1fr; }
+        .room .dish-parts { grid-column: 3; }
+        .box { display: inline-block; width: 0.9em; height: 0.9em; border: 2px solid #000; vertical-align: -0.1em; margin-right: 6px; }
+        .dish > .box { margin: 0.2em 0 0; }
         .payment { font-size: 14px; border: 1px solid #000; padding: 4px; margin-top: 8px; }
         .comment { white-space: pre-wrap; }
         .comment.filled { font-size: 14px; font-weight: 700; }
@@ -51,7 +56,11 @@
         @if($orders->isEmpty())<p>Aucune commande à imprimer aujourd’hui.</p>@endif
     </div>
     @foreach($orders as $order)
-        <article class="ticket" data-ticket="{{ $order->id }}">
+        {{-- Two copies: the kitchen ticket, then the dining-room ticket with boxes to tick. --}}
+        @foreach(['cuisine', 'salle'] as $copy)
+        @php($room = $copy === 'salle')
+        <article @class(['ticket', 'room' => $room]) data-ticket="{{ $order->id }}" data-copy="{{ $copy }}">
+            <p class="copy">{{ mb_strtoupper($copy) }}</p>
             <header>
                 <strong>SITHINEM</strong>
                 <h1>Commande {{ $order->label() }}</h1>
@@ -71,9 +80,9 @@
             <div class="rule"></div>
             <ul>
                 @foreach($dishes as $item)
-                    <li class="dish"><span class="dish-qty">{{ $item->quantity }}×</span><span class="dish-name">{{ $item->name }}</span>
+                    <li class="dish">@if($room)<span class="box"></span>@endif<span class="dish-qty">{{ $item->quantity }}×</span><span class="dish-name">{{ $item->name }}</span>
                         @if($item->item_type !== 'product' && $item->composition)
-                            <ul class="dish-parts">@foreach($item->composition as $part)<li>- {{ $part['quantity'] }} × {{ $part['name'] }}@if($item->quantity > 1) (par menu)@endif</li>@endforeach</ul>
+                            <ul class="dish-parts">@foreach($item->composition as $part)<li>@if($room)<span class="box"></span>@else- @endif{{ $part['quantity'] }} × {{ $part['name'] }}@if($item->quantity > 1) (par menu)@endif</li>@endforeach</ul>
                         @endif
                     </li>
                 @endforeach
@@ -83,6 +92,7 @@
             <p class="center">COMMENTAIRE CLIENT</p>
             <p @class(['comment', 'filled' => $order->customer_message])>{{ $order->customer_message ?: 'Aucun commentaire.' }}</p>
         </article>
+        @endforeach
     @endforeach
     <script>
         // On phones only, give every ticket a page exactly as wide as the roll and as tall as its content,

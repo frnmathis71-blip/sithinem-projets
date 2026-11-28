@@ -178,3 +178,19 @@ test('agent tickets use a kitchen layout: large pickup time and number, one bloc
         ->assertSee('3 articles')
         ->assertSee('<li>- 2 × Nems</li>', false);
 });
+
+test('every order prints a kitchen copy and a dining-room copy with boxes to tick', function () {
+    $order = ($this->makeOrder)();
+    $order->items()->create(['item_type' => 'menu', 'item_id' => 1, 'name' => 'Menu duo', 'quantity' => 1, 'unit_price' => 1500,
+        'composition' => [['name' => 'Nems', 'quantity' => 2]]]);
+    $this->withToken(str_repeat('a', 64));
+    $tickets = $this->postJson('/api/printing/claim')->assertOk()->json('job.tickets');
+    expect($tickets)->toHaveCount(2);
+    [$kitchen, $room] = array_map(fn ($ticket) => collect($ticket['lines'])->pluck('style', 'text'), $tickets);
+    expect($kitchen['CUISINE'])->toBe('title')->and($kitchen['2 x Curry — Poulet'])->toBe('item')->and($kitchen['- 2 x Nems'])->toBe('sub')
+        ->and($room['SALLE'])->toBe('title')->and($room['[ ] 2 x Curry — Poulet'])->toBe('item-box')->and($room['[ ] 2 x Nems'])->toBe('sub-box');
+
+    $this->actingAs($this->admin)->get(route('admin.orders.tickets'))->assertOk()
+        ->assertSee('data-copy="cuisine"', false)->assertSee('data-copy="salle"', false)
+        ->assertSee('<li><span class="box"></span>2 × Nems</li>', false);
+});
