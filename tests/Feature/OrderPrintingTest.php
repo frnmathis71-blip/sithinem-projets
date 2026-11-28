@@ -153,3 +153,19 @@ test('one order ticket is printed directly on the chosen printer, whatever its p
     CarbonImmutable::setTestNow(now()->addMinutes(OrderPrintingService::SINGLE_TICKET_TTL_MINUTES + 1));
     expect($this->postJson('/api/printing/claim', ['fallback' => false])->json('job'))->toBeNull();
 });
+
+test('agent tickets print the pickup time and order number large and the dishes in bold', function () {
+    $order = ($this->makeOrder)();
+    $this->withToken(str_repeat('a', 64));
+    $lines = collect($this->postJson('/api/printing/claim')->assertOk()->json('job.lines'))->pluck('style', 'text');
+    expect($lines['RETRAIT '.substr($order->slot->starts_at, 0, 5)])->toBe('large')
+        ->and($lines['COMMANDE '.$order->label()])->toBe('large')
+        ->and($lines[$order->number])->toBe('bold')
+        ->and($lines['2 x Curry — Poulet'])->toBe('bold')
+        ->and($lines['Sans oignons'])->toBe('normal');
+
+    $this->actingAs($this->admin)->get(route('admin.orders.tickets'))->assertOk()
+        ->assertSee('<p class="pickup">Retrait '.substr($order->slot->starts_at, 0, 5).'</p>', false)
+        ->assertSee('<p class="number">'.$order->number.'</p>', false)
+        ->assertSee('<li class="dish">', false);
+});

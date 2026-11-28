@@ -10,7 +10,7 @@
         .toolbar { padding: 20px; font-family: system-ui, sans-serif; }
         .toolbar button, .toolbar select { min-height: 44px; padding: 10px 18px; font: inherit; }
         .ticket { width: {{ $width }}mm; padding: 4mm; margin: 20px auto; background: #fff; overflow-wrap: anywhere; }
-        h1 { font-size: 24px; line-height: 1.2; margin: 8px 0; }
+        h1 { font-size: 26px; font-weight: 800; line-height: 1.2; margin: 8px 0; }
         h2 { font-size: 14px; margin: 12px 0 4px; }
         p { margin: 4px 0; }
         header { text-align: center; border-bottom: 1px dashed #000; padding-bottom: 10px; }
@@ -18,6 +18,9 @@
         li { margin: 8px 0; break-inside: avoid; }
         li ul { padding-left: 10px; margin: 4px 0; }
         li li { margin: 3px 0; }
+        .number { font-size: 14px; font-weight: 700; }
+        .pickup { font-size: 26px; font-weight: 800; line-height: 1.2; margin: 6px 0; }
+        .dish { font-size: 14px; font-weight: 700; }
         .payment { font-size: 14px; border: 1px solid #000; padding: 4px; margin-top: 8px; }
         .comment { border-top: 1px dashed #000; padding-top: 8px; white-space: pre-wrap; }
         {{-- On a computer the printer driver's roll paper is used as is: a CSS page size different from it
@@ -48,8 +51,9 @@
             <header>
                 <strong>SITHINEM</strong>
                 <h1>Commande {{ $order->label() }}</h1>
-                <p>{{ $order->number }}</p>
-                <p>{{ $order->slot->date->format('d/m/Y') }} · Retrait {{ substr($order->slot->starts_at, 0, 5) }}</p>
+                <p class="number">{{ $order->number }}</p>
+                <p><strong>{{ $order->slot->date->format('d/m/Y') }}</strong></p>
+                <p class="pickup">Retrait {{ substr($order->slot->starts_at, 0, 5) }}</p>
                 <p>{{ $order->customer_name }}</p>
                 <strong>{{ \App\Models\Order::STATUSES[$order->status] }}</strong>
                 @foreach(app(\App\Services\PaymentService::class)->summary($order)['lines'] as $line)<p class="payment"><strong>{{ mb_strtoupper($line) }}</strong></p>@endforeach
@@ -57,7 +61,7 @@
             <ul>
                 @foreach($order->items as $item)
                     @if($item->item_type === 'promotion')<li><em>{{ $item->name }} : {{ number_format($item->unit_price / 100, 2, ',', ' ') }} €</em></li>@continue @endif
-                    <li><strong>{{ $item->quantity }} × {{ $item->name }}</strong>
+                    <li class="dish"><strong>{{ $item->quantity }} × {{ $item->name }}</strong>
                         @if($item->item_type !== 'product' && $item->composition)
                             <ul>@foreach($item->composition as $part)<li>{{ $part['quantity'] }} × {{ $part['name'] }} (par menu)</li>@endforeach</ul>
                         @endif
