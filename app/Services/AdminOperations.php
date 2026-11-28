@@ -82,6 +82,34 @@ class AdminOperations
         app(RestaurantLock::class)->run(fn () => $slot->update($data));
     }
 
+    /**
+     * Slots of the day that have not ended yet (restaurant time zone): the ones "Fermer le service" closes or reopens.
+     *
+     * @return Collection<int, TimeSlot>
+     */
+    public function remainingSlots(string $date): Collection
+    {
+        app(SlotService::class)->forDate($date); // creates the day's slots if nobody looked at them yet
+        $timezone = RestaurantSetting::query()->findOrFail(1)->timezone;
+        $now = CarbonImmutable::now($timezone);
+
+        return TimeSlot::query()->whereDate('date', $date)->orderBy('starts_at')->get()
+            ->filter(fn (TimeSlot $slot) => CarbonImmutable::parse($date.' '.$slot->ends_at, $timezone)->gt($now))->values();
+    }
+
+    /** "Fermer le service" / "Rouvrir le service": closes (or reopens) every slot of the day not ended yet. Orders are kept. */
+    public function setServiceClosed(Request $request): int
+    {
+        $data = $request->validate(['date' => 'required|date_format:Y-m-d', 'closed' => 'required|boolean']);
+        $ids = $this->remainingSlots($data['date'])->pluck('id');
+        if ($ids->isEmpty()) {
+            throw ValidationException::withMessages(['date' => 'Le service de cette journée est déjà terminé : aucun créneau à modifier.']);
+        }
+        app(RestaurantLock::class)->run(fn () => TimeSlot::query()->whereKey($ids)->update(['manually_closed' => (bool) $data['closed'], 'updated_at' => now()]));
+
+        return $ids->count();
+    }
+
     public function saveCapacity(Request $request): void
     {
         $data = $request->validate(['default_amount_capacity' => ['required', 'numeric', 'min:0', 'max:200000', 'regex:/^\d+(?:[.]\d{1,2})?$/D']]);
