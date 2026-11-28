@@ -11,6 +11,13 @@
 <div class="day-bar-title"><p class="admin-date">{{ $day->locale('fr')->translatedFormat('l j F Y') }}</p>
 <span @class(['status-pill', 'ok' => $hours['open'], 'off' => !$hours['open']])>{{ $hours['open'] ? 'Service de '.$hours['start'].' à '.$hours['end'] : 'Restaurant fermé' }}</span>@if($hours['reason'])<span class="muted">{{ $hours['reason'] }}</span>@endif</div>
 <nav class="segmented day-links" aria-label="Changer de journée"><a href="{{ route('admin.slots', ['date' => $day->subDay()->format('Y-m-d')]) }}">← Veille</a><a href="{{ route('admin.slots') }}" @class(['active' => $day->isToday()])>Aujourd’hui</a><a href="{{ route('admin.slots', ['date' => $day->addDay()->format('Y-m-d')]) }}">Lendemain →</a></nav>
+@if($serviceSlots > 0)
+<form method="post" action="{{ route('admin.slots.service') }}" class="service-switch" data-confirm="{{ $serviceClosed ? 'Rouvrir le service ? Les '.$serviceSlots.' créneau(x) restant(s) seront de nouveau proposés aux clients, y compris ceux fermés un par un.' : 'Fermer le service ? Les '.$serviceSlots.' créneau(x) restant(s) de cette journée ne seront plus proposés aux clients. Les commandes déjà passées sont conservées.' }}">@csrf @method('PATCH')
+<input type="hidden" name="date" value="{{ $date }}"><input type="hidden" name="closed" value="{{ $serviceClosed ? 0 : 1 }}">
+<button @class(['button', 'small', 'secondary danger' => ! $serviceClosed])>{{ $serviceClosed ? 'Rouvrir le service' : 'Fermer le service' }}</button>
+</form>
+@endif
+@error('date')<p class="notice error">{{ $message }}</p>@enderror
 <form method="get" class="day-picker"><label><span class="sr-only">Date du service</span><input type="date" name="date" required value="{{ $date }}" onchange="this.form.requestSubmit()"></label><button class="button secondary small">Afficher</button></form>
 </section>
 

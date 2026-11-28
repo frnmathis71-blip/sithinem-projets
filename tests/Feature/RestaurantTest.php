@@ -229,6 +229,41 @@ test('manual closure and reopening are enforced on the server', function () {
     expect(restaurantPlace($this))->toBeInstanceOf(Order::class);
 });
 
+test('closing the service closes every slot left today, keeps the orders, and can be undone', function () {
+    $order = restaurantPlace($this);
+    $this->actingAs($this->admin)->get(route('admin.slots', ['date' => '2026-09-18']))->assertOk()->assertSee('Fermer le service');
+
+    $this->from(route('admin.slots', ['date' => '2026-09-18']))->patch(route('admin.slots.service'), ['date' => '2026-09-18', 'closed' => 1])
+        ->assertRedirect(route('admin.slots', ['date' => '2026-09-18']))->assertSessionHasNoErrors()->assertSessionHas('success');
+    expect(TimeSlot::query()->whereDate('date', '2026-09-18')->where('manually_closed', false)->count())->toBe(0)
+        ->and($order->fresh()->status)->toBe('received');
+    expect(fn () => restaurantPlace($this))->toThrow(ValidationException::class);
+    $this->get(route('admin.slots', ['date' => '2026-09-18']))->assertSee('Rouvrir le service')->assertDontSee('>Fermer le service<', false);
+
+    $this->patch(route('admin.slots.service'), ['date' => '2026-09-18', 'closed' => 0])->assertSessionHasNoErrors();
+    expect(TimeSlot::query()->whereDate('date', '2026-09-18')->where('manually_closed', true)->count())->toBe(0)
+        ->and(restaurantPlace($this))->toBeInstanceOf(Order::class);
+});
+
+test('closing the service during the evening leaves the slots already over untouched', function () {
+    $first = TimeSlot::query()->whereDate('date', '2026-09-18')->orderBy('starts_at')->firstOrFail();
+    $end = CarbonImmutable::parse('2026-09-18 '.$first->ends_at, 'Europe/Paris');
+    CarbonImmutable::setTestNow($end->addMinute()->utc());
+
+    $this->actingAs($this->admin)->patch(route('admin.slots.service'), ['date' => '2026-09-18', 'closed' => 1])->assertSessionHasNoErrors();
+    expect($first->fresh()->manually_closed)->toBeFalse()
+        ->and(TimeSlot::query()->whereDate('date', '2026-09-18')->whereKeyNot($first->id)->where('manually_closed', false)->count())->toBe(0);
+});
+
+test('a service already over cannot be closed, and only administrators can close one', function () {
+    $this->actingAs($this->admin)->patch(route('admin.slots.service'), ['date' => '2026-09-17', 'closed' => 1])
+        ->assertSessionHasErrors(['date' => 'Le service de cette journée est déjà terminé : aucun créneau à modifier.']);
+    $this->get(route('admin.slots', ['date' => '2026-09-17']))->assertOk()->assertDontSee('Fermer le service');
+
+    $this->actingAs($this->client)->patch(route('admin.slots.service'), ['date' => '2026-09-18', 'closed' => 1])->assertForbidden();
+    expect(TimeSlot::query()->where('manually_closed', true)->count())->toBe(0);
+});
+
 test('exceptional closure preserves orders and prevents bookings', function () {
     restaurantPlace($this);
     $this->actingAs($this->admin)->post(route('admin.exceptions'), ['date' => '2026-09-18', 'is_open' => 0, 'starts_at' => '18:00', 'ends_at' => '23:00', 'reason' => 'Fermeture'])->assertSessionHasNoErrors();

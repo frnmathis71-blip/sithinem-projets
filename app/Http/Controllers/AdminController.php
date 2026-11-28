@@ -125,7 +125,20 @@ class AdminController extends Controller
         $settings = RestaurantSetting::query()->findOrFail(1);
         $date = $request->string('date', CarbonImmutable::now($settings->timezone)->format('Y-m-d'))->toString();
 
-        return view('restaurant.admin.slots', ['settings' => $settings, 'date' => $date, 'slots' => $slots->forDate($date), 'hours' => $slots->hours($date)]);
+        $remaining = app(AdminOperations::class)->remainingSlots($date);
+
+        return view('restaurant.admin.slots', ['settings' => $settings, 'date' => $date, 'slots' => $slots->forDate($date), 'hours' => $slots->hours($date),
+            'serviceSlots' => $remaining->count(), 'serviceClosed' => $remaining->isNotEmpty() && $remaining->every(fn (TimeSlot $slot) => $slot->manually_closed)]);
+    }
+
+    public function closeService(Request $request): RedirectResponse
+    {
+        $closed = $request->boolean('closed');
+        $count = app(AdminOperations::class)->setServiceClosed($request);
+
+        return back()->with('success', $closed
+            ? "Service fermé : {$count} créneau(x) restant(s) ne sont plus proposés aux clients. Les commandes déjà passées sont conservées."
+            : "Service rouvert : {$count} créneau(x) restant(s) sont de nouveau proposés aux clients.");
     }
 
     public function saveSlot(Request $request, TimeSlot $slot): RedirectResponse

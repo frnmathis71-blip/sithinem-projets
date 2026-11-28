@@ -107,6 +107,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::delete('/commandes/{order}/articles/{item}', [AdminController::class, 'removeItem'])->whereNumber('item')->name('orders.items.remove');
     Route::patch('/commandes/{order}/retrait', [AdminController::class, 'reschedule'])->name('orders.reschedule');
     Route::get('/creneaux', [AdminController::class, 'slots'])->name('slots');
+    Route::patch('/creneaux/service', [AdminController::class, 'closeService'])->name('slots.service');
     Route::patch('/creneaux/{slot}', [AdminController::class, 'saveSlot'])->name('slots.update');
     Route::patch('/parametres', [AdminController::class, 'settings'])->name('settings');
     Route::get('/calendrier', [AdminController::class, 'calendar'])->name('calendar');
