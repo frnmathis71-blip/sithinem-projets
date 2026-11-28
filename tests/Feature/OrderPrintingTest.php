@@ -31,7 +31,7 @@ test('tickets require admin and contain escaped snapshots and only the restauran
     $this->actingAs($this->admin)->get(route('admin.orders.tickets', ['date' => '2026-09-19', 'width' => 58]))
         ->assertOk()->assertSee('data-ticket="'.$order->id.'"', false)
         ->assertDontSee('data-ticket="'.$future->id.'"', false)
-        ->assertSee('2 × Curry — Poulet')->assertSee($order->number)
+        ->assertSee('<span class="dish-qty">2×</span><span class="dish-name">Curry — Poulet</span>', false)->assertSee($order->number)
         ->assertSee($order->customer_message)->assertDontSee('<script>alert(1)</script>', false)
         ->assertSee('width: 58mm', false)->assertSee('size: 58mm', false)
         // Regression: a fixed page height on computers centred the ticket on the roll paper (white bands).
@@ -91,7 +91,7 @@ test('menu snapshots and multiline comments survive printing and old pending tic
     $order = ($this->makeOrder)();
     $order->items()->first()->update(['item_type' => 'menu', 'name' => 'Menu duo', 'composition' => [['name' => 'Curry — Crevettes', 'quantity' => 1]]]);
     $service = app(OrderPrintingService::class);
-    expect($service->text($order->load(['slot', 'items'])))->toContain('1 x Curry — Crevettes (par menu)', "Sans oignons\n");
+    expect($service->text($order->load(['slot', 'items'])))->toContain('2 x Menu duo', '- 1 x Curry — Crevettes (par menu)', "Sans oignons\n");
     $service->enqueueToday((string) Str::uuid());
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-19 15:00:00', 'UTC'));
     expect($service->claim())->toBeNull();
@@ -154,18 +154,27 @@ test('one order ticket is printed directly on the chosen printer, whatever its p
     expect($this->postJson('/api/printing/claim', ['fallback' => false])->json('job'))->toBeNull();
 });
 
-test('agent tickets print the pickup time and order number large and the dishes in bold', function () {
+test('agent tickets use a kitchen layout: large pickup time and number, one block per dish', function () {
     $order = ($this->makeOrder)();
+    $order->items()->create(['item_type' => 'menu', 'item_id' => 1, 'name' => 'Menu duo', 'quantity' => 1, 'unit_price' => 1500,
+        'composition' => [['name' => 'Nems', 'quantity' => 2]]]);
     $this->withToken(str_repeat('a', 64));
-    $lines = collect($this->postJson('/api/printing/claim')->assertOk()->json('job.lines'))->pluck('style', 'text');
-    expect($lines['RETRAIT '.substr($order->slot->starts_at, 0, 5)])->toBe('large')
-        ->and($lines['COMMANDE '.$order->label()])->toBe('large')
-        ->and($lines[$order->number])->toBe('bold')
-        ->and($lines['2 x Curry — Poulet'])->toBe('bold')
-        ->and($lines['Sans oignons'])->toBe('normal');
+    $lines = collect($this->postJson('/api/printing/claim')->assertOk()->json('job.lines'));
+    $styles = $lines->pluck('style', 'text');
+    expect($styles['RETRAIT '.substr($order->slot->starts_at, 0, 5)])->toBe('title')
+        ->and($styles['COMMANDE '.$order->label()])->toBe('title')
+        ->and($styles['3 ARTICLES'])->toBe('center')
+        ->and($styles['2 x Curry — Poulet'])->toBe('item')
+        // A single menu: no "(par menu)" noise.
+        ->and($styles['- 2 x Nems'])->toBe('sub')
+        ->and($styles['Sans oignons'])->toBe('bold');
+    // A rule closes every dish block.
+    $texts = $lines->pluck('text')->all();
+    expect($texts[array_search('2 x Curry — Poulet', $texts, true) + 1])->toBe(str_repeat('-', 24))
+        ->and($lines->firstWhere('text', str_repeat('-', 24))['style'])->toBe('rule');
 
     $this->actingAs($this->admin)->get(route('admin.orders.tickets'))->assertOk()
         ->assertSee('<p class="pickup">Retrait '.substr($order->slot->starts_at, 0, 5).'</p>', false)
-        ->assertSee('<p class="number">'.$order->number.'</p>', false)
-        ->assertSee('<li class="dish">', false);
+        ->assertSee('3 articles')
+        ->assertSee('<li>- 2 × Nems</li>', false);
 });

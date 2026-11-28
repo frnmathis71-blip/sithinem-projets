@@ -1,7 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
+using System.Text.RegularExpressions;
 
 // Uses the installed Windows driver, not a brand-specific ESC/POS dialect.
 public static class SithinemTicketPrinter
@@ -13,15 +13,22 @@ public static class SithinemTicketPrinter
         PrintLines(printer, widthMm, title, texts, new string[texts.Length]);
     }
 
-    // One style per line: "large" (pickup time, order number), "bold" (dishes) or "normal".
+    // One style per line, chosen by the site: "title" (large, centred), "center" (bold, centred), "large",
+    // "bold", "normal", "item" ("2 x Name": quantity column + bold name), "sub" (indented under the dish)
+    // and "rule" (separator line). Unknown styles print as "normal".
     public static void PrintLines(string printer, int widthMm, string title, string[] texts, string[] styles)
     {
         if (texts == null || texts.Length == 0) texts = new[] { string.Empty };
+        bool narrow = widthMm < 80;
         using (var document = new PrintDocument())
         using (var normal = new Font(FontFamily.GenericMonospace, 9, FontStyle.Regular))
         using (var bold = new Font(FontFamily.GenericMonospace, 10, FontStyle.Bold))
-        using (var large = new Font(FontFamily.GenericMonospace, widthMm >= 80 ? 18 : 14, FontStyle.Bold))
-        using (var format = new StringFormat(StringFormat.GenericDefault))
+        using (var large = new Font(FontFamily.GenericMonospace, narrow ? 14 : 18, FontStyle.Bold))
+        using (var item = new Font(FontFamily.GenericMonospace, narrow ? 10 : 12, FontStyle.Bold))
+        using (var sub = new Font(FontFamily.GenericMonospace, 9, FontStyle.Bold))
+        using (var left = new StringFormat(StringFormat.GenericDefault))
+        using (var center = new StringFormat(StringFormat.GenericDefault))
+        using (var pen = new Pen(Color.Black, 2))
         {
             document.PrinterSettings.PrinterName = printer;
             if (!document.PrinterSettings.IsValid)
@@ -34,24 +41,61 @@ public static class SithinemTicketPrinter
             int width = (int)Math.Round(widthMm / 25.4 * 100);
             int margin = 16; // 4 mm on each side.
             document.DefaultPageSettings.Margins = new Margins(margin, margin, margin, margin);
-            format.FormatFlags = StringFormatFlags.LineLimit;
+            left.FormatFlags = StringFormatFlags.LineLimit;
+            center.FormatFlags = StringFormatFlags.LineLimit;
+            center.Alignment = StringAlignment.Center;
 
-            var fonts = new Font[texts.Length];
-            for (int i = 0; i < texts.Length; i++)
+            int count = texts.Length;
+            var kinds = new string[count];
+            var fonts = new Font[count];
+            var quantities = new string[count];
+            var bodies = new string[count];
+            var itemPattern = new Regex(@"^(\d+) x (.*)$");
+            for (int i = 0; i < count; i++)
             {
-                string style = styles != null && i < styles.Length ? styles[i] : null;
-                fonts[i] = style == "large" ? large : style == "bold" ? bold : normal;
-                if (texts[i] == null) texts[i] = string.Empty;
+                string text = texts[i] ?? string.Empty;
+                string style = styles != null && i < styles.Length && styles[i] != null ? styles[i] : "normal";
+                bodies[i] = text;
+                quantities[i] = null;
+                switch (style)
+                {
+                    case "title": fonts[i] = large; break;
+                    case "large": fonts[i] = large; break;
+                    case "center": fonts[i] = bold; break;
+                    case "bold": fonts[i] = bold; break;
+                    case "sub": fonts[i] = sub; break;
+                    case "rule": fonts[i] = normal; break;
+                    case "item":
+                        fonts[i] = item;
+                        Match match = itemPattern.Match(text);
+                        if (match.Success)
+                        {
+                            quantities[i] = match.Groups[1].Value + "x";
+                            bodies[i] = match.Groups[2].Value;
+                        }
+                        break;
+                    default: style = "normal"; fonts[i] = normal; break;
+                }
+                kinds[i] = style;
             }
+
+            // Width of the quantity column ("99x "), shared by dish names and their details.
+            Func<Graphics, float> indentOf = graphics => (float)Math.Ceiling(graphics.MeasureString("99x ", item).Width);
 
             Func<Graphics, float, float[]> measure = (graphics, lineWidth) =>
             {
-                var heights = new float[texts.Length];
-                for (int i = 0; i < texts.Length; i++)
+                float indent = indentOf(graphics);
+                var heights = new float[count];
+                for (int i = 0; i < count; i++)
                 {
                     // An empty line still takes the height of a blank line.
-                    string sample = texts[i].Length == 0 ? " " : texts[i];
-                    heights[i] = (float)Math.Ceiling(graphics.MeasureString(sample, fonts[i], (int)lineWidth, format).Height);
+                    string sample = bodies[i].Length == 0 ? " " : bodies[i];
+                    if (kinds[i] == "rule")
+                        heights[i] = 14;
+                    else if (kinds[i] == "item" || kinds[i] == "sub")
+                        heights[i] = (float)Math.Ceiling(graphics.MeasureString(sample, fonts[i], (int)Math.Max(1, lineWidth - indent), left).Height) + (kinds[i] == "item" ? 4 : 0);
+                    else
+                        heights[i] = (float)Math.Ceiling(graphics.MeasureString(sample, fonts[i], (int)lineWidth, left).Height);
                 }
                 return heights;
             };
@@ -61,31 +105,49 @@ public static class SithinemTicketPrinter
                 graphics.PageUnit = GraphicsUnit.Display;
                 float total = 0;
                 foreach (float lineHeight in measure(graphics, width - margin * 2)) total += lineHeight;
-                int height = Math.Max(200, (int)Math.Ceiling(total) + margin * 2 + 20);
+                int height = Math.Max(200, (int)Math.Ceiling(total) + margin * 2 + 40);
                 document.DefaultPageSettings.PaperSize = new PaperSize("Sithinem ticket", width, Math.Min(height, 32700));
             }
 
             int next = 0;
             document.PrintPage += (sender, args) =>
             {
-                args.Graphics.PageUnit = GraphicsUnit.Display;
+                Graphics g = args.Graphics;
+                g.PageUnit = GraphicsUnit.Display;
                 float safeWidth = Math.Min(width - margin * 2, args.MarginBounds.Width);
                 float safeHeight = args.MarginBounds.Height;
                 if (safeWidth <= 0 || safeHeight <= 0)
                     throw new InvalidOperationException("Le format papier du pilote est incompatible avec le ticket.");
-                float[] heights = measure(args.Graphics, safeWidth);
+                float indent = indentOf(g);
+                float[] heights = measure(g, safeWidth);
                 float y = 0;
                 int first = next;
-                while (next < texts.Length && (next == first || y + heights[next] <= safeHeight))
+                while (next < count && (next == first || y + heights[next] <= safeHeight))
                 {
                     // A single line taller than the page is clipped rather than blocking the ticket.
                     float lineHeight = Math.Min(heights[next], safeHeight - y);
-                    args.Graphics.DrawString(texts[next], fonts[next], Brushes.Black,
-                        new RectangleF(0, y, safeWidth, lineHeight), format);
+                    string kind = kinds[next];
+                    if (kind == "rule")
+                    {
+                        float middle = y + lineHeight / 2;
+                        g.DrawLine(pen, 0, middle, safeWidth, middle);
+                    }
+                    else if (kind == "item" || kind == "sub")
+                    {
+                        if (quantities[next] != null)
+                            g.DrawString(quantities[next], fonts[next], Brushes.Black, new RectangleF(0, y, indent, lineHeight), left);
+                        g.DrawString(bodies[next], fonts[next], Brushes.Black,
+                            new RectangleF(indent, y, Math.Max(1, safeWidth - indent), lineHeight), left);
+                    }
+                    else
+                    {
+                        g.DrawString(bodies[next], fonts[next], Brushes.Black,
+                            new RectangleF(0, y, safeWidth, lineHeight), kind == "title" || kind == "center" ? center : left);
+                    }
                     y += heights[next];
                     next++;
                 }
-                args.HasMorePages = next < texts.Length;
+                args.HasMorePages = next < count;
             };
             document.Print();
         }

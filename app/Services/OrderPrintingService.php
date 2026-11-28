@@ -159,8 +159,11 @@ class OrderPrintingService
     }
 
     /**
-     * Ticket lines with their print style, read by the printing agent: "large" (pickup time, order number),
-     * "bold" (dishes, reference) or "normal". Older agents print the plain `text` instead.
+     * Ticket lines with their print style, read by the printing agent. Kitchen-ticket layout: centred header,
+     * one block per dish with the quantity in its own column, details indented below, a rule between dishes.
+     * Styles: "title" (large, centred), "center" (bold, centred), "large", "bold", "normal",
+     * "item" ("2 x Name": quantity column + bold name), "sub" (indented under the dish), "rule" (separator).
+     * Older agents print the plain `text` of each line instead.
      *
      * @return list<array{text: string, style: string}>
      */
@@ -173,38 +176,46 @@ class OrderPrintingService
                 $lines[] = ['text' => $line, 'style' => $style];
             }
         };
-        $add('SITHINEM', 'bold');
-        $add('COMMANDE '.$order->label(), 'large');
-        $add($order->number, 'bold');
-        $add($order->slot->date->format('d/m/Y'), 'bold');
-        $add('RETRAIT '.substr($order->slot->starts_at, 0, 5), 'large');
-        $add($order->customer_name, 'bold');
-        $add(Order::STATUSES[$order->status]);
-        $add(str_repeat('-', 24));
+        $rule = fn () => $add(str_repeat('-', 24), 'rule');
+
+        $add('SITHINEM', 'center');
+        $add('COMMANDE '.$order->label(), 'title');
+        $add($order->number, 'center');
+        $rule();
+        $add('RETRAIT '.substr($order->slot->starts_at, 0, 5), 'title');
+        $add($order->slot->date->format('d/m/Y'), 'center');
+        $add($order->customer_name, 'center');
+        $add(mb_strtoupper(Order::STATUSES[$order->status]), 'center');
+        $rule();
         // How the order is paid, or still has to be: read by the counter at pickup.
         foreach (app(PaymentService::class)->summary($order)['lines'] as $line) {
             $add(mb_strtoupper(str_replace('€', 'EUR', $line)), 'bold');
         }
-        $add(str_repeat('-', 24));
-        foreach ($order->items as $item) {
-            if ($item->item_type === 'promotion') {
-                // Price information only: the free dishes already have their own line.
-                $add(strtoupper($item->name).' : '.number_format($item->unit_price / 100, 2, ',', ' ').' EUR');
-                $add('');
-
-                continue;
-            }
-            $add($item->quantity.' x '.$item->name, 'bold');
+        $rule();
+        $dishes = $order->items->where('item_type', '!=', 'promotion');
+        $count = (int) $dishes->sum('quantity');
+        $add($count.' ARTICLE'.($count > 1 ? 'S' : ''), 'center');
+        $rule();
+        foreach ($dishes as $item) {
+            $add($item->quantity.' x '.$item->name, 'item');
             if ($item->item_type !== 'product') {
                 foreach ($item->composition ?? [] as $part) {
-                    $add('  '.$part['quantity'].' x '.$part['name'].' (par menu)', 'bold');
+                    // Quantities are per menu: say so only when several menus are ordered.
+                    $add('- '.$part['quantity'].' x '.$part['name'].($item->quantity > 1 ? ' (par menu)' : ''), 'sub');
                 }
             }
-            $add('');
+            $rule();
         }
-        $add(str_repeat('-', 24));
-        $add('COMMENTAIRE CLIENT', 'bold');
-        $add($order->customer_message ?: 'Aucun commentaire.');
+        $promotions = $order->items->where('item_type', 'promotion');
+        foreach ($promotions as $item) {
+            // Price information only: the free dishes already have their own line.
+            $add(strtoupper($item->name).' : '.number_format($item->unit_price / 100, 2, ',', ' ').' EUR');
+        }
+        if ($promotions->isNotEmpty()) {
+            $rule();
+        }
+        $add('COMMENTAIRE CLIENT', 'center');
+        $add($order->customer_message ?: 'Aucun commentaire.', $order->customer_message ? 'bold' : 'normal');
 
         return $lines;
     }
