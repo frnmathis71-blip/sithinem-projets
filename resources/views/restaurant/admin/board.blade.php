@@ -40,7 +40,7 @@
         <section class="panel print-panel" aria-labelledby="print-heading">
             <h2 id="print-heading">Impression des commandes</h2>
             @if($printingConfigured)
-                <p>Les commandes en préparation du jour sont envoyées automatiquement lorsque le poste d’impression est connecté. <strong>{{ $printPending }} ticket(s)</strong> en attente ou en cours d’envoi.</p>
+                <p>Chaque commande du jour est imprimée automatiquement {{ $printLead }} min avant son heure de retrait (réglable dans <a href="{{ route('admin.slots') }}">Créneaux & capacité</a>), lorsque le poste d’impression est connecté. <strong>{{ $printPending }} ticket(s)</strong> en attente ou en cours d’envoi.</p>
                 <form method="post" action="{{ route('admin.orders.print') }}">@csrf<input type="hidden" name="batch" value="{{ \Illuminate\Support\Str::uuid() }}"><button class="button full">Imprimer toutes les commandes du jour</button></form>
                 <p class="muted">Cette action imprime aussi les commandes déjà imprimées et les commandes annulées, identifiées comme telles.</p>
             @else

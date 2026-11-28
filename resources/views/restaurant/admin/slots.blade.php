@@ -58,7 +58,11 @@
 <p>Le montant total de commandes que la cuisine peut préparer en 20 minutes. Par exemple, 200 € permettent 20 commandes à 5 € ou 2 commandes à 100 €.</p>
 <label>Capacité par défaut (par tranche de 20 minutes)<span class="with-unit" data-unit="€"><input type="number" name="default_amount_capacity" min="0" max="200000" step="0.01" required value="{{ old('default_amount_capacity', number_format($settings->default_amount_capacity / 100, 2, '.', '')) }}"></span></label>
 <p class="muted">0 € bloque les nouvelles commandes. Ce plafond s’applique aux créneaux sans réglage personnalisé.</p>
-<button class="button">Enregistrer la capacité</button></form>
+<h2>Impression des tickets</h2>
+<label>Imprimer automatiquement chaque ticket<span class="with-unit" data-unit="min"><input type="number" name="print_lead_minutes" min="0" max="240" step="1" required value="{{ old('print_lead_minutes', $settings->print_lead_minutes) }}"></span></label>
+<p class="muted">Minutes avant l’heure de retrait. Une commande passée plus tard est imprimée dès son arrivée ; 0 imprime à l’heure du retrait.</p>
+@error('print_lead_minutes')<p class="notice error">{{ $message }}</p>@enderror
+<button class="button">Enregistrer les réglages</button></form>
 <section class="panel"><h2>Bon à savoir</h2><ul class="hint-list">
 <li>Les commandes annulées libèrent leur montant.</li>
 <li>Les commandes terminées restent comptabilisées dans la charge du créneau.</li>

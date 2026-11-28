@@ -77,6 +77,7 @@ class AdminController extends Controller
             'printer' => app(OrderPrintingService::class)->settings(),
             'printIssues' => DB::table('order_print_jobs')->whereIn('status', ['failed', 'uncertain'])->orderByDesc('id')->limit(20)->get(),
             'printPending' => DB::table('order_print_jobs')->whereIn('status', ['pending', 'printing'])->count(),
+            'printLead' => RestaurantSetting::query()->findOrFail(1)->print_lead_minutes,
         ]);
     }
 
@@ -152,7 +153,7 @@ class AdminController extends Controller
     {
         app(AdminOperations::class)->saveCapacity($request);
 
-        return back()->with('success', 'Capacité par défaut mise à jour pour les créneaux sans personnalisation.');
+        return back()->with('success', 'Réglages enregistrés. La capacité par défaut s’applique aux créneaux sans personnalisation.');
     }
 
     public function contact(): View

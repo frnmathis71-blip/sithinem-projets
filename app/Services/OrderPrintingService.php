@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\RestaurantSetting;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -78,6 +79,21 @@ class OrderPrintingService
             ->orderBy('time_slot_id')->orderBy('id');
     }
 
+    /**
+     * Today's active orders whose automatic ticket is due: from the set delay before pickup (30 minutes by default).
+     * An order placed later than that is printed at once.
+     *
+     * @return Collection<int, Order>
+     */
+    public function dueForPrinting(): Collection
+    {
+        $settings = RestaurantSetting::query()->findOrFail(1);
+        $until = CarbonImmutable::now($settings->timezone)->addMinutes(max(0, $settings->print_lead_minutes));
+
+        return $this->today()->whereIn('status', Order::ACTIVE)->get()->filter(fn (Order $order) => CarbonImmutable::parse(
+            $order->slot->date->format('Y-m-d').' '.$order->slot->starts_at, $settings->timezone)->lte($until))->values();
+    }
+
     public function enqueueToday(string $batch): int
     {
         return app(RestaurantLock::class)->run(function () use ($batch) {
@@ -108,7 +124,7 @@ class OrderPrintingService
             // Retain uncertain deliveries for explicit review, never print them twice automatically.
             DB::table('order_print_jobs')->where('status', 'printing')->where('claimed_at', '<', now()->subMinutes(5))
                 ->update(['status' => 'uncertain', 'error' => 'Le poste n’a pas confirmé l’envoi. Vérifiez l’imprimante avant de relancer.', 'updated_at' => now()]);
-            foreach ($this->today()->whereIn('status', Order::ACTIVE)->get() as $order) {
+            foreach ($this->dueForPrinting() as $order) {
                 $this->enqueue($order, 'auto:'.$order->id, true);
             }
             while ($job = DB::table('order_print_jobs')->where('status', 'pending')->orderBy('id')->first()) {

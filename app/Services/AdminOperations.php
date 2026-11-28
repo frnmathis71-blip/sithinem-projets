@@ -112,7 +112,8 @@ class AdminOperations
 
     public function saveCapacity(Request $request): void
     {
-        $data = $request->validate(['default_amount_capacity' => ['required', 'numeric', 'min:0', 'max:200000', 'regex:/^\d+(?:[.]\d{1,2})?$/D']]);
+        $data = $request->validate(['default_amount_capacity' => ['required', 'numeric', 'min:0', 'max:200000', 'regex:/^\d+(?:[.]\d{1,2})?$/D'], 'print_lead_minutes' => 'sometimes|required|integer|min:0|max:240'],
+            ['print_lead_minutes.*' => 'Indiquez un délai d’impression entre 0 et 240 minutes.']);
         $data['default_amount_capacity'] = app(CatalogManagementService::class)->cents((string) $data['default_amount_capacity']);
         app(RestaurantLock::class)->run(fn (RestaurantSetting $settings) => $settings->update($data));
     }
