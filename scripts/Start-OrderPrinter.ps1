@@ -83,7 +83,14 @@ try {
             Save-Pending $pending
             try {
                 if (!$targetPrinter) { throw 'no-printer' }
-                [SithinemTicketPrinter]::Print($targetPrinter, $targetWidth, $job.title, $job.text)
+                if ($job.lines) {
+                    # Styled lines (larger pickup time and order number, bold dishes); plain text otherwise.
+                    [string[]]$lineTexts = @($job.lines | ForEach-Object { [string]$_.text })
+                    [string[]]$lineStyles = @($job.lines | ForEach-Object { [string]$_.style })
+                    [SithinemTicketPrinter]::PrintLines($targetPrinter, $targetWidth, $job.title, $lineTexts, $lineStyles)
+                } else {
+                    [SithinemTicketPrinter]::Print($targetPrinter, $targetWidth, $job.title, $job.text)
+                }
                 $pending.success = $true
                 $pending.error = $null
                 Write-Host "Ticket $($job.id) transmis à $targetPrinter."

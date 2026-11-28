@@ -101,7 +101,7 @@ class OrderPrintingService
         ]);
     }
 
-    /** @return array{id: int, token: string, title: string, text: string, printer: ?string, width: int}|null */
+    /** @return array{id: int, token: string, title: string, text: string, lines: list<array{text: string, style: string}>, printer: ?string, width: int}|null */
     public function claim(): ?array
     {
         return app(RestaurantLock::class)->run(function () {
@@ -130,7 +130,7 @@ class OrderPrintingService
 
                 $settings = $this->settings();
 
-                return ['id' => (int) $job->id, 'token' => $token, 'title' => 'Sithinem '.$order->label(), 'text' => $this->text($order),
+                return ['id' => (int) $job->id, 'token' => $token, 'title' => 'Sithinem '.$order->label(), 'text' => $this->text($order), 'lines' => $this->lines($order),
                     'printer' => $settings['printer'], 'width' => $settings['width']];
             }
 
@@ -155,35 +155,57 @@ class OrderPrintingService
 
     public function text(Order $order): string
     {
-        $lines = ['SITHINEM', 'COMMANDE '.$order->label(), $order->number,
-            $order->slot->date->format('d/m/Y').' - Retrait '.substr($order->slot->starts_at, 0, 5),
-            $order->customer_name, Order::STATUSES[$order->status], str_repeat('-', 24)];
+        return implode("\n", array_column($this->lines($order), 'text'));
+    }
+
+    /**
+     * Ticket lines with their print style, read by the printing agent: "large" (pickup time, order number),
+     * "bold" (dishes, reference) or "normal". Older agents print the plain `text` instead.
+     *
+     * @return list<array{text: string, style: string}>
+     */
+    public function lines(Order $order): array
+    {
+        $lines = [];
+        $add = function (string $text, string $style = 'normal') use (&$lines): void {
+            // Strip printer/control characters from customer content; line breaks become separate lines.
+            foreach (explode("\n", preg_replace('/[\x00-\x08\x0B-\x1F\x7F]/u', '', $text) ?? '') as $line) {
+                $lines[] = ['text' => $line, 'style' => $style];
+            }
+        };
+        $add('SITHINEM', 'bold');
+        $add('COMMANDE '.$order->label(), 'large');
+        $add($order->number, 'bold');
+        $add($order->slot->date->format('d/m/Y'), 'bold');
+        $add('RETRAIT '.substr($order->slot->starts_at, 0, 5), 'large');
+        $add($order->customer_name, 'bold');
+        $add(Order::STATUSES[$order->status]);
+        $add(str_repeat('-', 24));
         // How the order is paid, or still has to be: read by the counter at pickup.
         foreach (app(PaymentService::class)->summary($order)['lines'] as $line) {
-            $lines[] = mb_strtoupper(str_replace('€', 'EUR', $line));
+            $add(mb_strtoupper(str_replace('€', 'EUR', $line)), 'bold');
         }
-        $lines[] = str_repeat('-', 24);
+        $add(str_repeat('-', 24));
         foreach ($order->items as $item) {
             if ($item->item_type === 'promotion') {
                 // Price information only: the free dishes already have their own line.
-                $lines[] = strtoupper($item->name).' : '.number_format($item->unit_price / 100, 2, ',', ' ').' EUR';
-                $lines[] = '';
+                $add(strtoupper($item->name).' : '.number_format($item->unit_price / 100, 2, ',', ' ').' EUR');
+                $add('');
 
                 continue;
             }
-            $lines[] = $item->quantity.' x '.$item->name;
+            $add($item->quantity.' x '.$item->name, 'bold');
             if ($item->item_type !== 'product') {
                 foreach ($item->composition ?? [] as $part) {
-                    $lines[] = '  '.$part['quantity'].' x '.$part['name'].' (par menu)';
+                    $add('  '.$part['quantity'].' x '.$part['name'].' (par menu)', 'bold');
                 }
             }
-            $lines[] = '';
+            $add('');
         }
-        $lines[] = str_repeat('-', 24);
-        $lines[] = 'COMMENTAIRE CLIENT';
-        $lines[] = $order->customer_message ?: 'Aucun commentaire.';
+        $add(str_repeat('-', 24));
+        $add('COMMENTAIRE CLIENT', 'bold');
+        $add($order->customer_message ?: 'Aucun commentaire.');
 
-        // Keep line breaks, strip printer/control characters from customer content.
-        return preg_replace('/[\x00-\x08\x0B-\x1F\x7F]/u', '', implode("\n", $lines)) ?? '';
+        return $lines;
     }
 }
