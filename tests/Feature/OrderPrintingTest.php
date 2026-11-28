@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Product;
+use App\Models\RestaurantSetting;
 use App\Models\User;
 use App\Services\OrderPrintingService;
 use App\Services\OrderService;
@@ -12,6 +13,8 @@ use Illuminate\Support\Str;
 beforeEach(function () {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:00:00', 'UTC'));
     config(['restaurant.printing.token' => str_repeat('a', 64)]);
+    // It is 17:00 in Paris and the first slot is at 18:00: these tests print at once (the delay has its own tests below).
+    RestaurantSetting::query()->whereKey(1)->update(['print_lead_minutes' => 240]);
     $this->admin = User::factory()->create(['role' => 'admin']);
     $this->customer = User::factory()->create(['phone' => '+33612345678', 'phone_verified_at' => now()]);
     $product = Product::create(['name' => 'Curry — Poulet', 'price' => 1200]);
@@ -193,4 +196,32 @@ test('every order prints a kitchen copy and a dining-room copy with boxes to tic
     $this->actingAs($this->admin)->get(route('admin.orders.tickets'))->assertOk()
         ->assertSee('data-copy="cuisine"', false)->assertSee('data-copy="salle"', false)
         ->assertSee('<li><span class="box"></span>2 × Nems</li>', false);
+});
+
+test('an automatic ticket is printed 30 minutes before pickup, not when the order arrives', function () {
+    RestaurantSetting::query()->whereKey(1)->update(['print_lead_minutes' => 30]);
+    $first = ($this->makeOrder)(); // pickup 18:00 in Paris, it is 17:00
+    $this->withToken(str_repeat('a', 64));
+    $this->postJson('/api/printing/claim')->assertOk()->assertJsonPath('job', null);
+    expect(DB::table('order_print_jobs')->count())->toBe(0);
+
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:29:00', 'UTC'));
+    $this->postJson('/api/printing/claim')->assertJsonPath('job', null);
+
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-18 15:30:00', 'UTC'));
+    $job = $this->postJson('/api/printing/claim')->assertOk()->json('job');
+    expect($job['text'])->toContain('COMMANDE '.$first->label());
+    $this->postJson('/api/printing/claim')->assertJsonPath('job', null);
+});
+
+test('the printing delay is set with the service settings and shown on the board', function () {
+    $this->actingAs($this->admin)->get(route('admin.slots'))->assertOk()->assertSee('name="print_lead_minutes"', false)->assertSee('value="240"', false);
+    $this->patch(route('admin.settings'), ['default_amount_capacity' => 200, 'print_lead_minutes' => 45])->assertSessionHasNoErrors();
+    expect(RestaurantSetting::findOrFail(1)->print_lead_minutes)->toBe(45);
+    $this->get(route('admin.orders'))->assertOk()->assertSee('45 min avant son heure de retrait');
+
+    $this->patch(route('admin.settings'), ['default_amount_capacity' => 200, 'print_lead_minutes' => 500])
+        ->assertSessionHasErrors(['print_lead_minutes' => 'Indiquez un délai d’impression entre 0 et 240 minutes.']);
+    $this->patch(route('admin.settings'), ['default_amount_capacity' => 150])->assertSessionHasNoErrors();
+    expect(RestaurantSetting::findOrFail(1)->print_lead_minutes)->toBe(45);
 });
