@@ -15,7 +15,8 @@ public static class SithinemTicketPrinter
 
     // One style per line, chosen by the site: "title" (large, centred), "center" (bold, centred), "large",
     // "bold", "normal", "item" ("2 x Name": quantity column + bold name), "sub" (indented under the dish)
-    // and "rule" (separator line). Unknown styles print as "normal".
+    // and "rule" (separator line). "item-box" and "sub-box" add a box to tick before the dish or side.
+    // Unknown styles print as "normal".
     public static void PrintLines(string printer, int widthMm, string title, string[] texts, string[] styles)
     {
         if (texts == null || texts.Length == 0) texts = new[] { string.Empty };
@@ -50,11 +51,19 @@ public static class SithinemTicketPrinter
             var fonts = new Font[count];
             var quantities = new string[count];
             var bodies = new string[count];
+            var boxed = new bool[count];
+            bool anyBox = false;
             var itemPattern = new Regex(@"^(\d+) x (.*)$");
             for (int i = 0; i < count; i++)
             {
                 string text = texts[i] ?? string.Empty;
                 string style = styles != null && i < styles.Length && styles[i] != null ? styles[i] : "normal";
+                if (style.EndsWith("-box"))
+                {
+                    boxed[i] = anyBox = true;
+                    style = style.Substring(0, style.Length - 4);
+                    if (text.StartsWith("[ ] ")) text = text.Substring(4);
+                }
                 bodies[i] = text;
                 quantities[i] = null;
                 switch (style)
@@ -81,6 +90,17 @@ public static class SithinemTicketPrinter
 
             // Width of the quantity column ("99x "), shared by dish names and their details.
             Func<Graphics, float> indentOf = graphics => (float)Math.Ceiling(graphics.MeasureString("99x ", item).Width);
+            // Side of the box to tick, and the room it takes before the text.
+            Func<Graphics, Font, float> boxSide = (graphics, font) => (float)Math.Floor(graphics.MeasureString("X", font).Height * 0.7f);
+            Func<Graphics, Font, float> boxRoom = (graphics, font) => boxSide(graphics, font) + 8;
+            // Where the dish text starts, after the boxes of the room copy (same for dishes and their sides).
+            Func<Graphics, int, float> startOf = (graphics, i) =>
+            {
+                float start = anyBox ? boxRoom(graphics, item) : 0;
+                if (kinds[i] == "sub") start += indentOf(graphics);
+                if (kinds[i] == "sub" && boxed[i]) start += boxRoom(graphics, fonts[i]);
+                return start;
+            };
 
             Func<Graphics, float, float[]> measure = (graphics, lineWidth) =>
             {
@@ -93,7 +113,10 @@ public static class SithinemTicketPrinter
                     if (kinds[i] == "rule")
                         heights[i] = 14;
                     else if (kinds[i] == "item" || kinds[i] == "sub")
-                        heights[i] = (float)Math.Ceiling(graphics.MeasureString(sample, fonts[i], (int)Math.Max(1, lineWidth - indent), left).Height) + (kinds[i] == "item" ? 4 : 0);
+                    {
+                        float textStart = startOf(graphics, i) + (kinds[i] == "item" ? indent : 0);
+                        heights[i] = (float)Math.Ceiling(graphics.MeasureString(sample, fonts[i], (int)Math.Max(1, lineWidth - textStart), left).Height) + (kinds[i] == "item" ? 4 : 0);
+                    }
                     else
                         heights[i] = (float)Math.Ceiling(graphics.MeasureString(sample, fonts[i], (int)lineWidth, left).Height);
                 }
@@ -134,10 +157,21 @@ public static class SithinemTicketPrinter
                     }
                     else if (kind == "item" || kind == "sub")
                     {
-                        if (quantities[next] != null)
-                            g.DrawString(quantities[next], fonts[next], Brushes.Black, new RectangleF(0, y, indent, lineHeight), left);
+                        float start = startOf(g, next);
+                        if (boxed[next])
+                        {
+                            float side = boxSide(g, fonts[next]);
+                            float boxX = kind == "sub" ? start - boxRoom(g, fonts[next]) : 0;
+                            g.DrawRectangle(pen, boxX + 1, y + 3, side, side);
+                        }
+                        if (kind == "item")
+                        {
+                            if (quantities[next] != null)
+                                g.DrawString(quantities[next], fonts[next], Brushes.Black, new RectangleF(start, y, indent, lineHeight), left);
+                            start += indent;
+                        }
                         g.DrawString(bodies[next], fonts[next], Brushes.Black,
-                            new RectangleF(indent, y, Math.Max(1, safeWidth - indent), lineHeight), left);
+                            new RectangleF(start, y, Math.Max(1, safeWidth - start), lineHeight), left);
                     }
                     else
                     {

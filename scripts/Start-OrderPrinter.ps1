@@ -83,7 +83,14 @@ try {
             Save-Pending $pending
             try {
                 if (!$targetPrinter) { throw 'no-printer' }
-                if ($job.lines) {
+                if ($job.tickets) {
+                    # Two copies per order: kitchen, then dining room (with boxes to tick).
+                    foreach ($ticket in @($job.tickets)) {
+                        [string[]]$lineTexts = @($ticket.lines | ForEach-Object { [string]$_.text })
+                        [string[]]$lineStyles = @($ticket.lines | ForEach-Object { [string]$_.style })
+                        [SithinemTicketPrinter]::PrintLines($targetPrinter, $targetWidth, [string]$ticket.title, $lineTexts, $lineStyles)
+                    }
+                } elseif ($job.lines) {
                     # Styled lines (larger pickup time and order number, bold dishes); plain text otherwise.
                     [string[]]$lineTexts = @($job.lines | ForEach-Object { [string]$_.text })
                     [string[]]$lineStyles = @($job.lines | ForEach-Object { [string]$_.style })

@@ -101,7 +101,7 @@ class OrderPrintingService
         ]);
     }
 
-    /** @return array{id: int, token: string, title: string, text: string, lines: list<array{text: string, style: string}>, printer: ?string, width: int}|null */
+    /** @return array{id: int, token: string, title: string, text: string, lines: list<array{text: string, style: string}>, tickets: list<array{title: string, lines: list<array{text: string, style: string}>}>, printer: ?string, width: int}|null */
     public function claim(): ?array
     {
         return app(RestaurantLock::class)->run(function () {
@@ -131,6 +131,7 @@ class OrderPrintingService
                 $settings = $this->settings();
 
                 return ['id' => (int) $job->id, 'token' => $token, 'title' => 'Sithinem '.$order->label(), 'text' => $this->text($order), 'lines' => $this->lines($order),
+                    'tickets' => $this->tickets($order),
                     'printer' => $settings['printer'], 'width' => $settings['width']];
             }
 
@@ -159,15 +160,30 @@ class OrderPrintingService
     }
 
     /**
+     * The two copies printed for every order: the kitchen ticket, then the dining-room ticket whose dishes
+     * and sides have a box to tick when they are handed over.
+     *
+     * @return list<array{title: string, lines: list<array{text: string, style: string}>}>
+     */
+    public function tickets(Order $order): array
+    {
+        return [
+            ['title' => 'Sithinem '.$order->label().' cuisine', 'lines' => $this->lines($order)],
+            ['title' => 'Sithinem '.$order->label().' salle', 'lines' => $this->lines($order, room: true)],
+        ];
+    }
+
+    /**
      * Ticket lines with their print style, read by the printing agent. Kitchen-ticket layout: centred header,
      * one block per dish with the quantity in its own column, details indented below, a rule between dishes.
      * Styles: "title" (large, centred), "center" (bold, centred), "large", "bold", "normal",
      * "item" ("2 x Name": quantity column + bold name), "sub" (indented under the dish), "rule" (separator).
+     * "item-box" and "sub-box" (room copy) add a box to tick before the dish or side.
      * Older agents print the plain `text` of each line instead.
      *
      * @return list<array{text: string, style: string}>
      */
-    public function lines(Order $order): array
+    public function lines(Order $order, bool $room = false): array
     {
         $lines = [];
         $add = function (string $text, string $style = 'normal') use (&$lines): void {
@@ -178,6 +194,8 @@ class OrderPrintingService
         };
         $rule = fn () => $add(str_repeat('-', 24), 'rule');
 
+        $box = $room ? '[ ] ' : '';
+        $add($room ? 'SALLE' : 'CUISINE', 'title');
         $add('SITHINEM', 'center');
         $add('COMMANDE '.$order->label(), 'title');
         $add($order->number, 'center');
@@ -197,11 +215,11 @@ class OrderPrintingService
         $add($count.' ARTICLE'.($count > 1 ? 'S' : ''), 'center');
         $rule();
         foreach ($dishes as $item) {
-            $add($item->quantity.' x '.$item->name, 'item');
+            $add($box.$item->quantity.' x '.$item->name, $room ? 'item-box' : 'item');
             if ($item->item_type !== 'product') {
                 foreach ($item->composition ?? [] as $part) {
                     // Quantities are per menu: say so only when several menus are ordered.
-                    $add('- '.$part['quantity'].' x '.$part['name'].($item->quantity > 1 ? ' (par menu)' : ''), 'sub');
+                    $add(($room ? $box : '- ').$part['quantity'].' x '.$part['name'].($item->quantity > 1 ? ' (par menu)' : ''), $room ? 'sub-box' : 'sub');
                 }
             }
             $rule();
