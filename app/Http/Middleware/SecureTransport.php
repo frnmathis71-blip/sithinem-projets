@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
 
 class SecureTransport
@@ -21,11 +22,19 @@ class SecureTransport
         // The API keeps answering on any host: SumUp's webhook and the printing agent's bearer token must not be redirected.
         $foreignHost = $canonicalHost !== '' && strtolower($request->getHost()) !== $canonicalHost && ! $request->is('api/*');
         if ($enforced && (! $request->isSecure() || $foreignHost)) {
-            return redirect()->away($origin.$request->getRequestUri(), 308);
+            $redirect = redirect()->away($origin.$request->getRequestUri(), 308);
+            // https://sithinem.fr (without "www") also tells the browser to never use plain HTTP again.
+            if ($request->isSecure()) {
+                $redirect->headers->set('Strict-Transport-Security', self::hsts());
+            }
+
+            return $redirect;
         }
+        // One nonce per response: Vite's tags and the inline scripts of the views carry it (CSP below).
+        Vite::useCspNonce();
         $response = $next($request);
         if ($enforced && $request->isSecure()) {
-            $response->headers->set('Strict-Transport-Security', 'max-age=31536000');
+            $response->headers->set('Strict-Transport-Security', self::hsts());
         }
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -33,6 +42,9 @@ class SecureTransport
         // Scripts stay unrestricted for Livewire and Alpine; the policy closes plugins, base hijacking, framing and foreign form targets.
         // SumUp: the order form redirects to its hosted payment page, which browsers check against form-action.
         $response->headers->set('Content-Security-Policy', "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self' https://checkout.sumup.com https://*.sumup.com".($enforced ? '; upgrade-insecure-requests' : ''));
+        // Scripts: only reported for now (browser console and /api/csp-report), not blocked, until the reports show
+        // nothing legitimate is left without the nonce. Then rename the header to Content-Security-Policy.
+        $response->headers->set('Content-Security-Policy-Report-Only', self::scriptPolicy());
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
         if ($request->is('admin*', 'mon-compte*', 'mes-commandes*', 'panier', 'commande', 'verifier-telephone*', 'settings*', 'api/*')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
@@ -40,5 +52,16 @@ class SecureTransport
         }
 
         return $response;
+    }
+
+    public static function hsts(): string
+    {
+        return 'max-age=31536000'.(config('site.hsts_include_subdomains') ? '; includeSubDomains' : '');
+    }
+
+    /** Scripts from the site itself or carrying this response's nonce. Livewire and Alpine still evaluate expressions. */
+    public static function scriptPolicy(): string
+    {
+        return "script-src 'self' 'nonce-".Vite::cspNonce()."' 'unsafe-eval'; script-src-attr 'none'; report-uri /api/csp-report";
     }
 }

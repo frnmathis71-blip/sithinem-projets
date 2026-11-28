@@ -78,6 +78,10 @@ php artisan db:seed --class=RestaurantDemoSeeder # carte de démonstration (loca
 - En production, la règle de mot de passe interroge `api.pwnedpasswords.com` ; le délai est réduit à 3 s (`AppServiceProvider::PWNED_TIMEOUT`, 30 s par défaut chez Laravel) pour ne pas dépasser la limite du serveur web (503 alors que le compte est créé).
 - `config/hashing.php` : `HASH_VERIFY=false` par défaut. Un mot de passe haché hors Laravel (`$2a$`/`$2b$`, argon, MD5 ou texte clair via phpMyAdmin) provoquait une erreur 500 à **chaque** tentative de connexion sur ce compte ; il est maintenant vérifié par `password_verify()` puis réécrit en `$2y$`, ou simplement refusé.
 - Passkeys : l’identifiant de la partie de confiance vient de `APP_URL` — il doit correspondre exactement au domaine public.
+- Connexion limitée aussi à 30 essais/heure par compte (toutes IP) et 20/minute par IP (`FortifyServiceProvider::LOGIN_*`). « Mot de passe oublié » répond pareil que le compte existe ou non (liaison de `FailedPasswordResetLinkRequestResponse`).
+- Journal de sécurité : canal `security` (`storage/logs/security-*.log`, 180 jours, `SECURITY_LOG_DAYS`) — échecs de connexion, connexions admin, réinitialisations, rôle admin accordé, rapports CSP. Jamais de mot de passe.
+- CSP des scripts **en mode rapport** (`Content-Security-Policy-Report-Only`, `SecureTransport::scriptPolicy()`, rapports sur `/api/csp-report`) : tout `<script>` en ligne doit porter `nonce="{{ Vite::cspNonce() }}"`, aucun attribut `onclick`/`onchange` (utiliser `data-print` / `data-autosubmit`, un test le vérifie). Quand le journal ne montre plus de violation légitime, renommer l’en-tête en `Content-Security-Policy`.
+- HSTS avec `includeSubDomains` (`HSTS_INCLUDE_SUBDOMAINS`, vrai par défaut), envoyé aussi sur la redirection de `https://sithinem.fr`. Photos : 40 mégapixels au plus (`CatalogImageService::MAX_PIXELS`).
 
 ## Conventions
 

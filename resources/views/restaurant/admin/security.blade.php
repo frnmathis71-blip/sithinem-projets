@@ -39,7 +39,7 @@
         <ul style="columns:2;font-family:ui-monospace,monospace;font-size:1.05em;list-style:none;padding:0">
             @foreach($recoveryCodes as $code)<li style="user-select:all">{{ $code }}</li>@endforeach
         </ul>
-        <button type="button" class="button secondary small" onclick="window.print()">Imprimer les codes</button>
+        <button type="button" class="button secondary small" data-print>Imprimer les codes</button>
     @endif
 </section>
 <section class="panel">

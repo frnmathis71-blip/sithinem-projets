@@ -18,7 +18,7 @@
 </form>
 @endif
 @error('date')<p class="notice error">{{ $message }}</p>@enderror
-<form method="get" class="day-picker"><label><span class="sr-only">Date du service</span><input type="date" name="date" required value="{{ $date }}" onchange="this.form.requestSubmit()"></label><button class="button secondary small">Afficher</button></form>
+<form method="get" class="day-picker"><label><span class="sr-only">Date du service</span><input type="date" name="date" required value="{{ $date }}" data-autosubmit></label><button class="button secondary small">Afficher</button></form>
 </section>
 
 @if(count($slots))

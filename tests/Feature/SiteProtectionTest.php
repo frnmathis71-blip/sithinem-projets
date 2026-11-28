@@ -36,7 +36,7 @@ test('unknown pages return a real custom 404', function () {
 test('http is redirected to the canonical HTTPS origin while secure requests receive HSTS', function () {
     config(['site.force_https' => true, 'app.url' => 'https://sithinem.test']);
     $this->get('http://sithinem.test/menu?category=1')->assertStatus(308)->assertRedirect('https://sithinem.test/menu?category=1');
-    $this->get('https://sithinem.test/cgu')->assertOk()->assertHeader('Strict-Transport-Security', 'max-age=31536000')->assertHeader('X-Content-Type-Options', 'nosniff');
+    $this->get('https://sithinem.test/cgu')->assertOk()->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')->assertHeader('X-Content-Type-Options', 'nosniff');
 });
 
 test('another domain of the site is redirected to the canonical one, so its forms and scripts are not blocked', function () {

@@ -2,6 +2,8 @@
 
 return [
     'force_https' => (bool) env('FORCE_HTTPS', false),
+    // HSTS also for the subdomains of the domain (mail.…, demo.…): each one must then answer in HTTPS.
+    'hsts_include_subdomains' => (bool) env('HSTS_INCLUDE_SUBDOMAINS', true),
     // The back-office (orders, customer data, refunds) needs a confirmed two-factor authentication.
     'admin_two_factor' => (bool) env('ADMIN_REQUIRE_TWO_FACTOR', false),
     'operator' => env('LEGAL_OPERATOR'),

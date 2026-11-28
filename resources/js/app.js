@@ -1112,3 +1112,12 @@ try {
     }
 } catch { /* private browsing */ }
 
+
+// Instead of inline onclick/onchange attributes, which the Content-Security-Policy forbids (script-src-attr 'none').
+document.addEventListener('click', event => {
+    if (event.target.closest?.('[data-print]')) window.print();
+});
+document.addEventListener('change', event => {
+    const field = event.target.closest?.('[data-autosubmit]');
+    if (field?.form) field.form.requestSubmit();
+});

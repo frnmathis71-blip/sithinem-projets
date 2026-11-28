@@ -54,8 +54,18 @@ return [
 
         'stack' => [
             'driver' => 'stack',
-            'channels' => explode(',', (string) env('LOG_STACK', 'single')),
+            'channels' => explode(',', (string) env('LOG_STACK', 'daily')),
             'ignore_exceptions' => false,
+        ],
+
+        // Security trail: sign-ins of administrators, failed sign-ins, lockouts, password resets, role changes.
+        // Its own channel, so it is kept whatever LOG_LEVEL the other logs use. Contains e-mail and IP addresses.
+        'security' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/security.log'),
+            'level' => 'info',
+            'days' => (int) env('SECURITY_LOG_DAYS', 180),
+            'replace_placeholders' => true,
         ],
 
         // SumUp calls (method, path, HTTP status, checkout id): never the API key nor card data.

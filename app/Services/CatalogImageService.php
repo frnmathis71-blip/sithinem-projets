@@ -9,9 +9,20 @@ use Illuminate\Validation\ValidationException;
 
 class CatalogImageService
 {
+    /** Pixels decoded at most: a small compressed file can describe a huge image that exhausts the memory. */
+    public const MAX_PIXELS = 40_000_000;
+
     public function store(UploadedFile $file): string
     {
         $path = $file->getPathname();
+        // Read from the header only, before decoding (decompression bomb).
+        $size = @getimagesize($path);
+        if ($size === false) {
+            throw ValidationException::withMessages(['image' => 'Cette photo est illisible. Utilisez une image JPG, PNG ou WebP.']);
+        }
+        if ($size[0] * $size[1] > self::MAX_PIXELS) {
+            throw ValidationException::withMessages(['image' => 'Cette photo est trop grande (40 mégapixels au maximum). Réduisez-la avant de l’envoyer.']);
+        }
         $bytes = file_get_contents($path);
         $image = $bytes === false ? false : @imagecreatefromstring($bytes);
         if (! $image) {

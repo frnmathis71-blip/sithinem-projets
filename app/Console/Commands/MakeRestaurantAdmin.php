@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 
 class MakeRestaurantAdmin extends Command
 {
@@ -21,6 +22,7 @@ class MakeRestaurantAdmin extends Command
             return self::FAILURE;
         }
         $user->forceFill(['role' => 'admin'])->save();
+        Log::channel('security')->notice('role_granted', ['user_id' => $user->id, 'role' => 'admin']);
         $this->info('Accès administrateur accordé.');
         if (config('site.admin_two_factor') && ! $user->hasEnabledTwoFactorAuthentication()) {
             $this->warn('Ce compte devra activer la double authentification (Administration > Sécurité) avant d’ouvrir l’administration.');

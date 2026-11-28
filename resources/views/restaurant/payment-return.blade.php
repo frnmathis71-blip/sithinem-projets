@@ -16,7 +16,7 @@
     <p><a href="{{ $orderUrl }}" data-payment-link @class(['button' => $state === 'paid', 'text-button' => $state !== 'paid'])>{{ $state === 'paid' ? 'Voir ma commande' : 'Revenir à ma commande' }}</a></p>
 </section>
 @if($state === 'pending')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 (() => {
     const box = document.querySelector('[data-payment-state]');
     let tries = 0;

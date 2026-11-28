@@ -10,7 +10,10 @@ use App\Services\BrevoService;
 use App\Services\PromotionService;
 use App\Support\CategoryCodes;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -18,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -56,8 +60,12 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Login::class, function (Login $event) {
             if ($event->user instanceof User) {
                 $event->user->forceFill(['last_login_at' => now()])->saveQuietly();
+                if ($event->user->role === 'admin') {
+                    Log::channel('security')->notice('admin_login', ['user_id' => $event->user->id, 'ip' => request()->ip()]);
+                }
             }
         });
+        $this->logSecurityEvents();
         if (app()->isProduction() || config('site.force_https')) {
             // Every generated link (password reset e-mails included) uses APP_URL, never the request's Host
             // or X-Forwarded-Host header: a forged header could otherwise send a reset token to another site.
@@ -65,6 +73,29 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
             config(['session.secure' => true]);
         }
+    }
+
+    /**
+     * Security trail (failed sign-ins, lockouts, password resets) to investigate an incident. Never the password.
+     */
+    private function logSecurityEvents(): void
+    {
+        Event::listen(Failed::class, function (Failed $event) {
+            $email = $event->credentials['email'] ?? null;
+            Log::channel('security')->warning('login_failed', [
+                'email' => is_string($email) ? mb_substr(User::normalizeEmail($email), 0, 255) : null,
+                'known_account' => $event->user !== null,
+                'ip' => request()->ip(),
+            ]);
+        });
+        Event::listen(Lockout::class, fn (Lockout $event) => Log::channel('security')->warning('lockout', [
+            'path' => $event->request->path(),
+            'ip' => $event->request->ip(),
+        ]));
+        Event::listen(PasswordReset::class, fn (PasswordReset $event) => Log::channel('security')->notice('password_reset', [
+            'user_id' => $event->user->getAuthIdentifier(),
+            'ip' => request()->ip(),
+        ]));
     }
 
     /**

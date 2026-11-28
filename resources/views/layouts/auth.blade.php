@@ -2,5 +2,5 @@
     <section class="panel auth-panel">
         {{ $slot }}
     </section>
-    @fluxScripts
+    @fluxScripts(['nonce' => Vite::cspNonce()])
 </x-restaurant-layout>

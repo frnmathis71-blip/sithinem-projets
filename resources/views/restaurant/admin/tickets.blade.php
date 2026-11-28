@@ -48,8 +48,8 @@
 <body>
     <div class="toolbar">
         <form method="get">
-            <label>Largeur du ticket <select name="width" onchange="this.form.submit()"><option value="80" @selected($width === 80)>80 mm</option><option value="58" @selected($width === 58)>58 mm</option></select></label>
-            <button type="button" onclick="window.print()" @disabled($orders->isEmpty())>Imprimer les tickets</button>
+            <label>Largeur du ticket <select name="width" data-autosubmit><option value="80" @selected($width === 80)>80 mm</option><option value="58" @selected($width === 58)>58 mm</option></select></label>
+            <button type="button" data-print @disabled($orders->isEmpty())>Imprimer les tickets</button>
         </form>
         <p>Sélectionnez l’imprimante thermique et son format rouleau, avec une échelle de 100 %, sans en-têtes ni pieds de page.</p>
         <p>Sur téléphone, si l’aperçu reste en A4, choisissez « {{ $width }} mm » ou « Rouleau » dans « Format du papier » de la fenêtre d’impression.</p>
@@ -94,7 +94,10 @@
         </article>
         @endforeach
     @endforeach
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
+        // The page does not load the site's script: its two buttons are wired here (no inline attributes, CSP).
+        document.addEventListener('click', event => { if (event.target.closest('[data-print]')) window.print(); });
+        document.addEventListener('change', event => { const field = event.target.closest('[data-autosubmit]'); if (field?.form) field.form.submit(); });
         // On phones only, give every ticket a page exactly as wide as the roll and as tall as its content,
         // so they print at 100 % instead of fitting the ticket on an A4 sheet. On a computer this would
         // centre the ticket on the driver's paper, so the printer's own roll format is kept.
@@ -120,7 +123,7 @@
         })();
     </script>
     @if(request()->boolean('print') && $orders->isNotEmpty())
-        <script>window.addEventListener('load', () => window.print(), { once: true });</script>
+        <script nonce="{{ Vite::cspNonce() }}">window.addEventListener('load', () => window.print(), { once: true });</script>
     @endif
 </body>
 </html>
