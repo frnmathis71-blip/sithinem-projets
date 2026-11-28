@@ -158,8 +158,13 @@ function createOrderMode(refresh) {
     const inactive = { feedUrl: url => url, receive: () => {} };
     if (!toggle || !overlay) return inactive;
     const storageKey = 'sithinem.order-mode';
+    const seenKey = 'sithinem.order-mode.seen';
     const remembered = () => { try { return localStorage.getItem(storageKey) === 'on'; } catch { return false; } };
-    const remember = on => { try { if (on) localStorage.setItem(storageKey, 'on'); else localStorage.removeItem(storageKey); } catch { /* private browsing */ } };
+    const remember = on => { try { if (on) localStorage.setItem(storageKey, 'on'); else { localStorage.removeItem(storageKey); localStorage.removeItem(seenKey); } } catch { /* private browsing */ } };
+    // Orders this device already showed or found on the board: kept across reloads (tablet asleep, tab reloaded by the
+    // browser, back from an order's page…), so that orders already seen are never announced again.
+    const loadSeen = () => { try { const ids = JSON.parse(localStorage.getItem(seenKey) ?? 'null'); return Array.isArray(ids) ? new Set(ids) : null; } catch { return null; } };
+    const saveSeen = ids => { try { localStorage.setItem(seenKey, JSON.stringify([...ids])); } catch { /* private browsing */ } };
     const $ = selector => overlay.querySelector(selector);
     const status = document.querySelector('[data-order-mode-status]');
     const call = $('[data-order-alert-call]');
@@ -175,7 +180,7 @@ function createOrderMode(refresh) {
     let wakeLock;
     let current = null;
     let queue = [];
-    const announced = new Set();
+    let announced = new Set();
 
     const say = message => { status.hidden = !message; status.textContent = message ?? ''; };
     const stopSound = () => { if (sound) { sound.pause(); sound.currentTime = 0; } };
@@ -305,7 +310,10 @@ function createOrderMode(refresh) {
 
     const enable = async ({ fromClick }) => {
         enabled = true;
-        // Switched on now: orders already waiting are on the board. Back after a reload: announce every order still waiting.
+        // Switched on now: orders already waiting are on the board and not announced. Back after a reload: only orders this
+        // device has not seen yet are announced (all of them if nothing was remembered, rather than miss one).
+        const seen = fromClick ? null : loadSeen();
+        announced = seen ?? new Set();
         primed = !fromClick;
         loadSound();
         if (!fromClick) {
@@ -343,14 +351,18 @@ function createOrderMode(refresh) {
         receive(incoming) {
             if (!enabled || !Array.isArray(incoming)) return;
             const waiting = new Set(incoming.map(order => order.id));
-            // First answer after a click: orders already waiting are on the board and not announced (after a reload, they are).
+            // First answer after a click: orders already waiting are on the board and not announced (after a reload, unseen ones are).
             incoming.forEach(order => {
                 if (!announced.has(order.id) && primed) queue.push(order);
                 announced.add(order.id);
             });
             primed = true;
-            // Accepted or refused meanwhile (on another screen, on the Windows app…): no longer announced.
+            // Accepted or refused meanwhile (on another screen…): no longer announced, and no longer worth remembering.
             queue = queue.filter(order => waiting.has(order.id));
+            announced = new Set([...announced].filter(id => waiting.has(id)));
+            // Orders still on screen or in the queue are not answered yet: after a reload they must ring again.
+            const pending = new Set([...queue.map(order => order.id), ...(current ? [current.id] : [])]);
+            saveSeen([...announced].filter(id => !pending.has(id)));
             if (current && !call.hidden && !waiting.has(current.id)) close();
             else if (!current && queue.length) showNext();
         },

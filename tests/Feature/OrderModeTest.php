@@ -79,3 +79,12 @@ test('order mode is reserved to admins', function () {
     $this->patchJson(route('admin.orders.status', $order), ['status' => 'preparing'])->assertForbidden();
     expect($order->fresh()->status)->toBe('received');
 });
+
+test('the published script remembers on the device the orders already seen, so a reload does not announce them again', function () {
+    // Bug of 28/11/2026: switched on at 20:30, the tablet reloaded the board later and asked again to accept the 21:00 orders.
+    $manifest = json_decode((string) file_get_contents(public_path('build/manifest.json')), true);
+    $script = (string) file_get_contents(public_path('build/'.$manifest['resources/js/app.js']['file']));
+
+    expect(file_get_contents(resource_path('js/app.js')))->toContain('sithinem.order-mode.seen')
+        ->and($script)->toContain('sithinem.order-mode.seen');
+});
