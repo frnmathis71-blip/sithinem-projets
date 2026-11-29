@@ -73,7 +73,7 @@ class CatalogManagementService
                     if (array_key_exists('image', $variant)) {
                         $child->image = $variant['image'];
                     }
-                    $child->fill(['parent_id' => $entry->id, 'name' => $entry->name, 'variant_label' => $variant['label'], 'price' => $variant['price'], 'available' => $variant['available'], 'veggie' => (bool) ($variant['veggie'] ?? false), 'offer_only' => $entry->offer_only, 'menu_supplement' => $entry->menu_supplement, 'category_id' => $entry->getAttribute('category_id'), 'position' => $position])->save();
+                    $child->fill(['parent_id' => $entry->id, 'name' => $entry->name, 'name_lo' => $entry->getAttribute('name_lo'), 'variant_label' => $variant['label'], 'price' => $variant['price'], 'available' => $variant['available'], 'veggie' => (bool) ($variant['veggie'] ?? false), 'offer_only' => $entry->offer_only, 'menu_supplement' => $entry->menu_supplement, 'category_id' => $entry->getAttribute('category_id'), 'position' => $position])->save();
                     $ids[] = $child->id;
                 }
                 $entry->variants()->whereNotIn('id', $ids)->delete();

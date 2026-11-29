@@ -125,7 +125,7 @@ class AdminOperations
 
     public function saveCapacity(Request $request): void
     {
-        $data = $request->validate(['default_amount_capacity' => ['required', 'numeric', 'min:0', 'max:200000', 'regex:/^\d+(?:[.]\d{1,2})?$/D'], 'print_lead_minutes' => 'sometimes|required|integer|min:0|max:240'],
+        $data = $request->validate(['default_amount_capacity' => ['required', 'numeric', 'min:0', 'max:200000', 'regex:/^\d+(?:[.]\d{1,2})?$/D'], 'print_lead_minutes' => 'sometimes|required|integer|min:0|max:240', 'lao_ticket_button' => 'sometimes|boolean'],
             ['print_lead_minutes.*' => 'Indiquez un délai d’impression entre 0 et 240 minutes.']);
         $data['default_amount_capacity'] = app(CatalogManagementService::class)->cents((string) $data['default_amount_capacity']);
         app(RestaurantLock::class)->run(fn (RestaurantSetting $settings) => $settings->update($data));
@@ -230,7 +230,7 @@ class AdminOperations
     {
         $catalog = app(CatalogManagementService::class);
         $money = 'regex:/^\d{1,5}([.,]\d{1,2})?$/';
-        $rules = ['name' => 'required|string|max:255', 'description' => 'nullable|string|max:5000', 'price' => ['required', $money], 'available' => 'required|boolean', 'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:20480', 'remove_image' => 'sometimes|boolean'];
+        $rules = ['name' => 'required|string|max:255', 'name_lo' => 'nullable|string|max:255', 'description' => 'nullable|string|max:5000', 'price' => ['required', $money], 'available' => 'required|boolean', 'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:20480', 'remove_image' => 'sometimes|boolean'];
         if ($kind === 'product') {
             $rules['restricted_sides'] = 'sometimes|boolean';
             $rules['compatible_side_ids'] = 'nullable|array|max:100';
@@ -480,7 +480,7 @@ class AdminOperations
         $simple = $menuType !== null && $menuType->categories->isNotEmpty();
         $withSteps = $simple || ($mode !== null ? $mode === 'steps' : (bool) $existing?->uses_steps);
         $keepSteps = ! $simple && $withSteps && ! $request->has('steps') && $existing?->uses_steps;
-        $rules = ['name' => 'required|string|max:255', 'description' => 'nullable|string|max:5000', 'mode' => ['sometimes', 'string', 'regex:/^(categories|steps|type:\d+)$/'],
+        $rules = ['name' => 'required|string|max:255', 'name_lo' => 'nullable|string|max:255', 'description' => 'nullable|string|max:5000', 'mode' => ['sometimes', 'string', 'regex:/^(categories|steps|type:\d+)$/'],
             'price' => ['required', 'regex:/^\d{1,5}([.,]\d{1,2})?$/'], 'available' => 'required|boolean', 'visible' => 'required|boolean', 'position' => 'required|integer|min:0|max:999'];
         if (! $withSteps) {
             $rules += ['categories' => 'required|array|min:1|max:5', 'categories.*' => ['required', 'string', 'distinct', Rule::in(DynamicMenuService::CATEGORIES)]];

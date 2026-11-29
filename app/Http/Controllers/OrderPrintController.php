@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\RestaurantSetting;
 use App\Services\OrderPrintingService;
+use App\Support\LaoTicket;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -92,14 +94,23 @@ class OrderPrintController extends Controller
         return $this->tickets($request, collect([$order->load(['slot', 'items'])]));
     }
 
+    /** Same ticket with the dishes' Lao names, for kitchen staff who do not read French (can be switched off in the settings). */
+    public function showLao(Request $request, Order $order): Response
+    {
+        abort_unless(RestaurantSetting::query()->findOrFail(1)->lao_ticket_button, 404);
+
+        return $this->tickets($request, collect([$order->load(['slot', 'items'])]), lao: true);
+    }
+
     /** @param Collection<int, Order> $orders */
-    private function tickets(Request $request, Collection $orders): Response
+    private function tickets(Request $request, Collection $orders, bool $lao = false): Response
     {
         $data = $request->validate(['width' => 'sometimes|integer|in:58,80']);
 
         return response()->view('restaurant.admin.tickets', [
             'orders' => $orders,
             'width' => (int) ($data['width'] ?? 80),
+            'lao' => $lao ? new LaoTicket($orders) : null,
         ])->header('Cache-Control', 'private, no-store');
     }
 }

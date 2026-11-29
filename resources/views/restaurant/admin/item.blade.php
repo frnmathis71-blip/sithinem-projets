@@ -8,6 +8,7 @@
         <section class="panel">
             <h2>Présentation</h2>
             <label>Nom<input name="name" value="{{ old('name', $item->name) }}" required maxlength="255"></label>
+            <label>Nom en laotien <small>(facultatif, ticket laotien)</small><input name="name_lo" lang="lo" value="{{ old('name_lo', $item->name_lo) }}" maxlength="255" placeholder="ເຝີ"></label>
             <label>Description<textarea name="description" rows="4" maxlength="5000">{{ old('description', $item->description) }}</textarea></label>
             <div class="two-fields">
                 <label>Prix en euros<input name="price" inputmode="decimal" value="{{ old('price', $item->exists ? number_format($item->price / 100, 2, '.', '') : '') }}" placeholder="12,50" data-base-price @required(!old('has_variants', $item->has_variants ?? false))></label>
