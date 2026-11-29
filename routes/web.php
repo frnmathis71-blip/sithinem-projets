@@ -104,6 +104,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::put('/impression/imprimante', [OrderPrintController::class, 'choosePrinter'])->name('printing.printer');
     Route::post('/impression/{job}/relancer', [OrderPrintController::class, 'retry'])->whereNumber('job')->name('printing.retry');
     Route::get('/commandes/{order}/ticket', [OrderPrintController::class, 'show'])->name('orders.ticket');
+    Route::get('/commandes/{order}/ticket-laotien', [OrderPrintController::class, 'showLao'])->name('orders.ticket-lao');
     Route::get('/commandes/{order}', [StoreController::class, 'show'])->name('orders.show');
     Route::patch('/commandes/{order}/statut', [AdminController::class, 'status'])->name('orders.status');
     Route::post('/commandes/{order}/articles', [AdminController::class, 'addItem'])->name('orders.items.add');

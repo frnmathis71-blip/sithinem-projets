@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ $lao ? 'lo' : 'fr' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Tickets de commande · Sithinem</title>
+    <title>{{ $lao ? 'Ticket en laotien' : 'Tickets de commande' }} · Sithinem</title>
     <style>
         * { box-sizing: border-box; }
         body { margin: 0; background: #eee; color: #000; font: 12px/1.4 monospace; }
@@ -32,6 +32,10 @@
         .payment { font-size: 14px; border: 1px solid #000; padding: 4px; margin-top: 8px; }
         .comment { white-space: pre-wrap; }
         .comment.filled { font-size: 14px; font-weight: 700; }
+        {{-- Lao script: Windows ships Leelawadee UI / Lao UI; the usual Lao fonts come first when installed. --}}
+        .lao { font-family: "Phetsarath OT", "Saysettha OT", "Noto Sans Lao", "Leelawadee UI", "Lao UI", "DokChampa", sans-serif; }
+        .lao .dish-qty, .lao .dish-name { font-size: 18px; }
+        .fr-name { display: block; font: 700 12px/1.3 monospace; }
         {{-- On a computer the printer driver's roll paper is used as is: a CSS page size different from it
              makes Chrome/Edge centre the ticket vertically on the paper (white bands above and below).
              Phones have no roll format and fall back to A4, so they alone get an explicit size. --}}
@@ -59,38 +63,38 @@
         {{-- Two copies: the kitchen ticket, then the dining-room ticket with boxes to tick. --}}
         @foreach(['cuisine', 'salle'] as $copy)
         @php($room = $copy === 'salle')
-        <article @class(['ticket', 'room' => $room]) data-ticket="{{ $order->id }}" data-copy="{{ $copy }}">
-            <p class="copy">{{ mb_strtoupper($copy) }}</p>
+        <article @class(['ticket', 'room' => $room, 'lao' => $lao]) @if($lao) lang="lo" data-lao-ticket @endif data-ticket="{{ $order->id }}" data-copy="{{ $copy }}">
+            <p class="copy">{{ $lao ? $lao::LABELS[$copy] : mb_strtoupper($copy) }}</p>
             <header>
                 <strong>SITHINEM</strong>
-                <h1>Commande {{ $order->label() }}</h1>
+                <h1>{{ $lao ? $lao::LABELS['order'] : 'Commande' }} {{ $order->label() }}</h1>
                 <p class="number">{{ $order->number }}</p>
                 <div class="rule"></div>
-                <p class="pickup">Retrait {{ substr($order->slot->starts_at, 0, 5) }}</p>
+                <p class="pickup">{{ $lao ? $lao::LABELS['pickup'] : 'Retrait' }} {{ substr($order->slot->starts_at, 0, 5) }}</p>
                 <p><strong>{{ $order->slot->date->format('d/m/Y') }}</strong></p>
                 <p><strong>{{ $order->customer_name }}</strong></p>
-                <strong>{{ mb_strtoupper(\App\Models\Order::STATUSES[$order->status]) }}</strong>
+                <strong>{{ $lao ? $lao::STATUSES[$order->status] ?? $order->status : mb_strtoupper(\App\Models\Order::STATUSES[$order->status]) }}</strong>
                 @foreach(app(\App\Services\PaymentService::class)->summary($order)['lines'] as $line)<p class="payment"><strong>{{ mb_strtoupper($line) }}</strong></p>@endforeach
             </header>
             @php($dishes = $order->items->where('item_type', '!=', 'promotion'))
             @php($promotions = $order->items->where('item_type', 'promotion'))
             @php($count = (int) $dishes->sum('quantity'))
             <div class="rule"></div>
-            <p class="count">{{ $count }} article{{ $count > 1 ? 's' : '' }}</p>
+            <p class="count">{{ $count }} {{ $lao ? $lao::LABELS['items'] : 'article'.($count > 1 ? 's' : '') }}</p>
             <div class="rule"></div>
             <ul>
                 @foreach($dishes as $item)
-                    <li class="dish">@if($room)<span class="box"></span>@endif<span class="dish-qty">{{ $item->quantity }}×</span><span class="dish-name">{{ $item->name }}</span>
+                    <li class="dish">@if($room)<span class="box"></span>@endif<span class="dish-qty">{{ $item->quantity }}×</span>@php($laoName = $lao?->name($item->item_type, $item->item_id))<span class="dish-name">@if($laoName){{ $laoName }}<span class="fr-name">{{ $item->name }}</span>@else{{ $item->name }}@endif</span>
                         @if($item->item_type !== 'product' && $item->composition)
-                            <ul class="dish-parts">@foreach($item->composition as $part)<li>@if($room)<span class="box"></span>@else- @endif{{ $part['quantity'] }} × {{ $part['name'] }}@if($item->quantity > 1) (par menu)@endif</li>@endforeach</ul>
+                            <ul class="dish-parts">@foreach($item->composition as $part)<li>@if($room)<span class="box"></span>@else- @endif{{ $part['quantity'] }} × {{ $lao?->name('product', isset($part['product_id']) ? (int) $part['product_id'] : null) ?? $part['name'] }}@if($item->quantity > 1) ({{ $lao ? $lao::LABELS['per_menu'] : 'par menu' }})@endif</li>@endforeach</ul>
                         @endif
                     </li>
                 @endforeach
             </ul>
             @foreach($promotions as $item)<p><em>{{ $item->name }} : {{ number_format($item->unit_price / 100, 2, ',', ' ') }} €</em></p>@endforeach
             @if($promotions->isNotEmpty())<div class="rule"></div>@endif
-            <p class="center">COMMENTAIRE CLIENT</p>
-            <p @class(['comment', 'filled' => $order->customer_message])>{{ $order->customer_message ?: 'Aucun commentaire.' }}</p>
+            <p class="center">{{ $lao ? $lao::LABELS['comment'] : 'COMMENTAIRE CLIENT' }}</p>
+            <p @class(['comment', 'filled' => $order->customer_message])>{{ $order->customer_message ?: ($lao ? $lao::LABELS['no_comment'] : 'Aucun commentaire.') }}</p>
         </article>
         @endforeach
     @endforeach

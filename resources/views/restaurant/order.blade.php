@@ -74,6 +74,9 @@
             @else
                 <a class="text-button" href="{{ route('admin.orders.ticket', $order) }}" target="_blank" rel="noopener">Imprimer ou voir le ticket</a>
             @endif
+            @if(\App\Models\RestaurantSetting::query()->find(1)?->lao_ticket_button)
+                <a class="button secondary full" href="{{ route('admin.orders.ticket-lao', [$order, 'print' => 1]) }}" target="_blank" rel="noopener" data-lao-ticket>Ticket en laotien · ພາສາລາວ</a>
+            @endif
             @if(in_array($order->status, [...\App\Models\Order::ACTIVE, 'awaiting_payment'], true))<details class="danger-zone"><summary>Annuler la commande</summary><p class="muted">Le montant du créneau sera libéré. La commande reste dans l’historique.@if($payment['online_paid'] > 0) <strong>Le client sera remboursé de {{ $money($payment['online_paid']) }} sur sa carte.</strong>@endif Une commande annulée ne peut pas être rétablie.</p><form method="post" action="{{ route('admin.orders.status', $order) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="cancelled"><input type="hidden" name="from_status" value="{{ $order->status }}"><button class="button secondary full danger">Confirmer l’annulation</button></form></details>@endif
         </section>
         @if($order->payments->isNotEmpty())

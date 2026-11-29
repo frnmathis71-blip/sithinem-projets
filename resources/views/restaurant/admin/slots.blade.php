@@ -69,6 +69,9 @@
 <label>Imprimer automatiquement chaque ticket<span class="with-unit" data-unit="min"><input type="number" name="print_lead_minutes" min="0" max="240" step="1" required value="{{ old('print_lead_minutes', $settings->print_lead_minutes) }}"></span></label>
 <p class="muted">Minutes avant l’heure de retrait. Une commande passée plus tard est imprimée dès son arrivée ; 0 imprime à l’heure du retrait.</p>
 @error('print_lead_minutes')<p class="notice error">{{ $message }}</p>@enderror
+<input type="hidden" name="lao_ticket_button" value="0">
+<label class="checkbox-label"><input type="checkbox" name="lao_ticket_button" value="1" @checked(old('lao_ticket_button', $settings->lao_ticket_button))> Afficher le bouton « Ticket en laotien » dans le détail des commandes</label>
+<p class="muted">Imprime le ticket avec le nom des plats en laotien (champ « Nom en laotien » de chaque plat, menu ou offre ; nom français à défaut).</p>
 <button class="button">Enregistrer les réglages</button></form>
 <section class="panel"><h2>Bon à savoir</h2><ul class="hint-list">
 <li>Les commandes annulées libèrent leur montant.</li>
