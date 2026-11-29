@@ -1376,13 +1376,12 @@ html.cart-drawer-open { overflow:hidden; }
    ========================================================================== */
 html.kitchen-screen body.restaurant { --ink:#f4f7f1; --muted:#b9c7bb; --surface:#1b2922; --paper:#0f1813; --line:#33473c; --soft:#24362c; background:var(--paper); color:var(--ink); }
 html.kitchen-screen body.restaurant.admin-body { display:block; }
-html.kitchen-screen .restaurant :is(.admin-header, .board-side > :not(.pending-orders), .admin-footer, .admin-toolbar, .cookie-banner, .live-strip .sound-control) { display:none!important; }
+/* The kitchen only sees the accepted orders it has to prepare: nothing waiting for acceptance, no side column. */
+html.kitchen-screen .restaurant :is(.admin-header, .board-side, .board-phone-order, .admin-footer, .admin-toolbar, .cookie-banner, .live-strip .sound-control) { display:none!important; }
 html.kitchen-screen .restaurant .admin-shell { max-width:none; padding:14px 18px 30px; }
 html.kitchen-screen .restaurant .admin-page-head { margin-bottom:12px; }
 html.kitchen-screen .restaurant .admin-page-head h1 { font-size:1.6rem; }
-html.kitchen-screen .restaurant .board-layout { grid-template-columns:minmax(0,1fr) 370px; }
-html.kitchen-screen .restaurant .board-side { top:14px; }
-html.kitchen-screen .restaurant .pending-orders { background:var(--surface); border-color:var(--line); }
+html.kitchen-screen .restaurant .board-layout { grid-template-columns:minmax(0,1fr); }
 html.kitchen-screen .restaurant .rush-board { grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:14px; }
 html.kitchen-screen .restaurant .rush-order { border-color:var(--line); background:var(--surface); box-shadow:none; font-size:1.12rem; }
 html.kitchen-screen .restaurant .rush-order h2 { font-size:1.5rem; }

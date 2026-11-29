@@ -12,12 +12,19 @@
 <span @class(['status-pill', 'ok' => $hours['open'], 'off' => !$hours['open']])>{{ $hours['open'] ? 'Service de '.$hours['start'].' à '.$hours['end'] : 'Restaurant fermé' }}</span>@if($hours['reason'])<span class="muted">{{ $hours['reason'] }}</span>@endif</div>
 <nav class="segmented day-links" aria-label="Changer de journée"><a href="{{ route('admin.slots', ['date' => $day->subDay()->format('Y-m-d')]) }}">← Veille</a><a href="{{ route('admin.slots') }}" @class(['active' => $day->isToday()])>Aujourd’hui</a><a href="{{ route('admin.slots', ['date' => $day->addDay()->format('Y-m-d')]) }}">Lendemain →</a></nav>
 @if($serviceSlots > 0)
-<form method="post" action="{{ route('admin.slots.service') }}" class="service-switch" data-confirm="{{ $serviceClosed ? 'Rouvrir le service ? Les '.$serviceSlots.' créneau(x) restant(s) seront de nouveau proposés aux clients, y compris ceux fermés un par un.' : 'Fermer le service ? Les '.$serviceSlots.' créneau(x) restant(s) de cette journée ne seront plus proposés aux clients. Les commandes déjà passées sont conservées.' }}">@csrf @method('PATCH')
+<form method="post" action="{{ route('admin.slots.service') }}" class="service-switch" data-confirm="{{ $serviceClosed ? 'Rouvrir le service ? Les '.$serviceSlots.' créneau(x) restant(s) seront de nouveau proposés aux clients, y compris ceux fermés un par un.' : 'Fermer le service ? Les '.$serviceSlots.' créneau(x) restant(s) de cette journée ne seront plus proposés aux clients. Les commandes déjà passées sont conservées.'.($openOrders->isNotEmpty() ? ' Attention : '.$openOrders->count().' commande(s) sont encore en cours (reçues, acceptées ou prêtes).' : '') }}">@csrf @method('PATCH')
 <input type="hidden" name="date" value="{{ $date }}"><input type="hidden" name="closed" value="{{ $serviceClosed ? 0 : 1 }}">
 <button @class(['button', 'small', 'secondary danger' => ! $serviceClosed])>{{ $serviceClosed ? 'Rouvrir le service' : 'Fermer le service' }}</button>
 </form>
 @endif
 @error('date')<p class="notice error">{{ $message }}</p>@enderror
+@php($serviceOver = $serviceClosed || $serviceSlots === 0)
+@if($serviceOver && $openOrders->isNotEmpty())
+{{-- End of service: orders never collected or never completed stay as they are, the admin decides (cancel or complete). --}}
+<div class="notice error open-orders" role="alert"><strong>{{ $openOrders->count() }} commande{{ $openOrders->count() > 1 ? 's' : '' }} encore en cours pour ce service</strong>
+<p>Le service est {{ $serviceClosed ? 'fermé' : 'terminé' }}, mais ces commandes ne sont pas terminées. Ouvrez-les pour les terminer si elles ont été retirées, ou les annuler.</p>
+<ul>@foreach($openOrders as $openOrder)<li><a href="{{ route('admin.orders.show', $openOrder) }}">{{ $openOrder->label() }} · {{ $openOrder->customer_name }}</a> · retrait {{ substr($openOrder->slot->starts_at, 0, 5) }} · {{ \App\Models\Order::STATUSES[$openOrder->status] }}</li>@endforeach</ul></div>
+@endif
 <form method="get" class="day-picker"><label><span class="sr-only">Date du service</span><input type="date" name="date" required value="{{ $date }}" onchange="this.form.requestSubmit()"></label><button class="button secondary small">Afficher</button></form>
 </section>
 

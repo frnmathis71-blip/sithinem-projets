@@ -89,7 +89,7 @@ test('the board offers a quick telephone order with only the name and the slot, 
     $this->post(route('admin.orders.phone.store'), $data)->assertSessionHasNoErrors()->assertRedirect();
     $order = Order::sole();
     expect($order->customer_name)->toBe('M. Martin')->and($order->source)->toBe('phone')->and($order->phone)->toBe('')
-        ->and($order->payment_method)->toBe('onsite')->and($order->status)->toBe('received')
+        ->and($order->payment_method)->toBe('onsite')->and($order->status)->toBe('preparing')
         ->and($order->user_id)->toBe($this->admin->id)->and($order->total)->toBe(2400)
         ->and($order->items()->sole()->quantity)->toBe(2);
     $this->post(route('admin.orders.phone.store'), $data)->assertSessionHasNoErrors();
@@ -109,4 +109,21 @@ test('the quick telephone order needs a name, a slot and at least one available 
     $customer = User::factory()->create();
     $this->actingAs($customer)->get(route('admin.orders.phone'))->assertForbidden();
     $this->post(route('admin.orders.phone.store'), [...$base, 'items' => ['product:'.$this->product->id => 1]])->assertForbidden();
+});
+
+test('the telephone order shows each dish once, with its variants side by side in their order', function () {
+    $ramen = Product::create(['name' => 'NOUILLES RAMEN', 'price' => 1200, 'has_variants' => true, 'position' => 1]);
+    $chicken = Product::create(['name' => 'NOUILLES RAMEN', 'variant_label' => 'Poulet', 'price' => 1200, 'parent_id' => $ramen->id, 'position' => 0]);
+    $beef = Product::create(['name' => 'NOUILLES RAMEN', 'variant_label' => 'Bœuf', 'price' => 1300, 'parent_id' => $ramen->id, 'position' => 1]);
+    $other = Product::create(['name' => 'POULET FRIT DU CHEF', 'price' => 1200, 'position' => 2]);
+
+    $html = $this->actingAs($this->admin)->get(route('admin.orders.phone', ['date' => '2026-09-18']))->assertOk()
+        ->assertSeeInOrder(['NOUILLES RAMEN', 'Poulet', 'Bœuf', 'POULET FRIT DU CHEF'])
+        ->assertSee('name="items[product:'.$beef->id.']"', false)->assertDontSee('name="items[product:'.$ramen->id.']"', false)
+        ->getContent();
+    expect(substr_count($html, '<p class="phone-order-group-name">NOUILLES RAMEN</p>'))->toBe(1);
+
+    $this->post(route('admin.orders.phone.store'), ['customer_name' => 'Martin', 'slot_id' => $this->data['slot_id'], 'idempotency_key' => (string) Str::uuid(),
+        'items' => ['product:'.$chicken->id => 1, 'product:'.$beef->id => 2, 'product:'.$other->id => 0]])->assertSessionHasNoErrors();
+    expect(Order::sole()->total)->toBe(1200 + 2 * 1300);
 });
