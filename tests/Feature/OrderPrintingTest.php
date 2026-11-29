@@ -18,10 +18,18 @@ beforeEach(function () {
     $this->admin = User::factory()->create(['role' => 'admin']);
     $this->customer = User::factory()->create(['phone' => '+33612345678', 'phone_verified_at' => now()]);
     $product = Product::create(['name' => 'Curry — Poulet', 'price' => 1200]);
-    $this->makeOrder = fn ($date = '2026-09-18') => app(OrderService::class)->place(
-        $this->customer, app(SlotService::class)->forDate($date)[0]['id'], '0612345678',
-        (string) Str::uuid(), ['product:'.$product->id => 2], customerMessage: "Sans oignons\n<script>alert(1)</script>"
-    );
+    // Orders are accepted by default: only accepted orders are printed automatically.
+    $this->makeOrder = function ($date = '2026-09-18', bool $accepted = true) use ($product) {
+        $order = app(OrderService::class)->place(
+            $this->customer, app(SlotService::class)->forDate($date)[0]['id'], '0612345678',
+            (string) Str::uuid(), ['product:'.$product->id => 2], customerMessage: "Sans oignons\n<script>alert(1)</script>"
+        );
+        if ($accepted) {
+            $order->update(['status' => 'preparing']);
+        }
+
+        return $order;
+    };
 });
 
 afterEach(fn () => CarbonImmutable::setTestNow());
@@ -212,6 +220,25 @@ test('an automatic ticket is printed 30 minutes before pickup, not when the orde
     $job = $this->postJson('/api/printing/claim')->assertOk()->json('job');
     expect($job['text'])->toContain('COMMANDE '.$first->label());
     $this->postJson('/api/printing/claim')->assertJsonPath('job', null);
+});
+
+test('an order is not printed automatically before the restaurant accepts it', function () {
+    $order = ($this->makeOrder)(accepted: false);
+    $this->withToken(str_repeat('a', 64));
+    $this->postJson('/api/printing/claim')->assertOk()->assertJsonPath('job', null);
+    expect(DB::table('order_print_jobs')->count())->toBe(0);
+
+    $order->update(['status' => 'preparing']);
+    expect($this->postJson('/api/printing/claim')->assertOk()->json('job.text'))->toContain('COMMANDE '.$order->label());
+});
+
+test('a queued automatic ticket is skipped if its order goes back to waiting for acceptance', function () {
+    $order = ($this->makeOrder)();
+    DB::table('order_print_jobs')->insert(['order_id' => $order->id, 'request_key' => 'auto:'.$order->id, 'automatic' => true,
+        'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+    $order->update(['status' => 'received']);
+    expect(app(OrderPrintingService::class)->claim())->toBeNull()
+        ->and(DB::table('order_print_jobs')->value('status'))->toBe('skipped');
 });
 
 test('the printing delay is set with the service settings and shown on the board', function () {
