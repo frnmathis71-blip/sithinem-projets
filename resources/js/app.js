@@ -145,6 +145,21 @@ if (feed) {
         } catch { feed.querySelector('[data-feed-message]').textContent = 'Connexion interrompue. Nouvelle tentative automatique…'; }
         finally { refreshing = false; }
     };
+    // "Prête" on an accepted order: sent without leaving the board, then the board is refreshed at once.
+    // If the request fails, the form is submitted normally (the server answers with its message).
+    document.addEventListener('submit', async event => {
+        const form = event.target.closest?.('[data-quick-status]');
+        if (!form) return;
+        event.preventDefault();
+        const button = form.querySelector('button');
+        if (button) { button.disabled = true; button.textContent = 'Envoi…'; }
+        try {
+            const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+            if (!response.ok) throw new Error();
+            if (board) delete board.dataset.signature;
+            await refresh();
+        } catch { form.submit(); }
+    });
     const orderMode = createOrderMode(refresh);
     refresh();
     setInterval(refresh, 3000);
