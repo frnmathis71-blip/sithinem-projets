@@ -22,16 +22,19 @@
     @forelse($sections as $section)
         <h3 class="phone-order-category">{{ $section['name'] }}</h3>
         <ul class="phone-order-list">
-        @foreach($section['items'] as $item)
-            @php($quantity = max(0, min(50, (int) ($quantities[$item['key']] ?? 0))))
-            <li @class(['phone-order-row', 'selected' => $quantity > 0]) data-phone-item data-price="{{ $item['price'] }}">
-                <label for="qty-{{ str_replace(':', '-', $item['key']) }}"><span>{{ $item['name'] }}</span><small>{{ number_format($item['price'] / 100, 2, ',', ' ') }} €</small></label>
-                <span class="phone-order-stepper">
-                    <button type="button" class="button secondary small icon-only" data-step="-1" aria-label="Retirer un « {{ $item['name'] }} »">−</button>
-                    <input id="qty-{{ str_replace(':', '-', $item['key']) }}" type="number" name="items[{{ $item['key'] }}]" value="{{ $quantity }}" min="0" max="50" inputmode="numeric">
-                    <button type="button" class="button secondary small icon-only" data-step="1" aria-label="Ajouter un « {{ $item['name'] }} »">+</button>
-                </span>
-            </li>
+        @foreach($section['items'] as $entry)
+            @if(isset($entry['variants']))
+                {{-- A dish with variants: its name, then every variant side by side, each with its own quantity. --}}
+                <li class="phone-order-group"><p class="phone-order-group-name">{{ $entry['name'] }}</p>
+                    <ul class="phone-order-variants">
+                    @foreach($entry['variants'] as $item)
+                        @include('restaurant.admin.phone-order-item', ['item' => $item, 'label' => $item['label']])
+                    @endforeach
+                    </ul>
+                </li>
+            @else
+                @include('restaurant.admin.phone-order-item', ['item' => $entry, 'label' => $entry['name']])
+            @endif
         @endforeach
         </ul>
     @empty
@@ -96,6 +99,10 @@
 .restaurant .phone-order-row small { color:var(--muted); }
 .restaurant .phone-order-stepper { display:flex; align-items:center; gap:6px; flex:none; }
 .restaurant .phone-order-stepper input { width:3.4em; text-align:center; margin:0; padding:6px 2px; }
+.restaurant .phone-order-group { padding:10px 0 12px; border-bottom:1px solid var(--line); }
+.restaurant .phone-order-group-name { margin:0 10px 8px; font-weight:600; }
+.restaurant .phone-order-variants { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; }
+.restaurant .phone-order-variants .phone-order-row { border:1px solid var(--line); }
 @media (max-width: 900px) { .restaurant .phone-order { grid-template-columns:1fr; } .restaurant .phone-order-side { position:static; } }
 </style>
 <script>

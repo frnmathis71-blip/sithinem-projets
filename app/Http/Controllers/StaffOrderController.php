@@ -15,6 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -72,7 +73,7 @@ class StaffOrderController extends Controller
         $byCategory = $products->groupBy(fn (Product $product) => (int) $product->displayCategoryId());
         foreach ($categories->pluck('name', 'id')->put(0, 'Autres') as $id => $name) {
             if ($byCategory->has($id)) {
-                $sections[] = ['name' => $name, 'items' => $byCategory->get($id)->map(fn (Product $product) => ['key' => 'product:'.$product->id, 'name' => $product->displayName(), 'price' => $product->price])->values()->all()];
+                $sections[] = ['name' => $name, 'items' => $this->groupVariants($byCategory->get($id))];
             }
         }
 
@@ -132,6 +133,33 @@ class StaffOrderController extends Controller
         }
 
         return $result;
+    }
+
+    /**
+     * One entry per dish of the card, in the card's order: a dish sold as is, or a dish with its variants side by side
+     * ("NOUILLES RAMEN": Poulet, Bœuf, Crevette), each variant with its own price and quantity.
+     *
+     * @param  Collection<int, Product>  $products
+     * @return array<int, array{name: string, key?: string, price?: int, variants?: array<int, array{key: string, name: string, label: string, price: int}>}>
+     */
+    private function groupVariants(Collection $products): array
+    {
+        return $products->groupBy(fn (Product $product) => $product->parent_id ?? 'p'.$product->id)
+            ->sortBy([
+                fn (Collection $a, Collection $b) => (int) (($a->first()->parent ?? $a->first())->getAttribute('position')) <=> (int) (($b->first()->parent ?? $b->first())->getAttribute('position')),
+                fn (Collection $a, Collection $b) => ($a->first()->parent ?? $a->first())->name <=> ($b->first()->parent ?? $b->first())->name,
+            ])
+            ->map(function (Collection $group) {
+                $first = $group->first();
+                if ($first->parent_id === null) {
+                    return ['name' => $first->name, 'key' => 'product:'.$first->id, 'price' => $first->price];
+                }
+
+                return ['name' => $first->parent->name ?? $first->name, 'variants' => $group
+                    ->sortBy([fn (Product $a, Product $b) => (int) $a->getAttribute('position') <=> (int) $b->getAttribute('position'), fn (Product $a, Product $b) => $a->id <=> $b->id])
+                    ->map(fn (Product $variant) => ['key' => 'product:'.$variant->id, 'name' => $variant->displayName(), 'label' => (string) ($variant->variant_label ?: $variant->name), 'price' => $variant->price])
+                    ->values()->all()];
+            })->values()->all();
     }
 
     private function text(mixed $value): string
