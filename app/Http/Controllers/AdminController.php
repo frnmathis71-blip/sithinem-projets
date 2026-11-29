@@ -48,7 +48,8 @@ class AdminController extends Controller
         $day = CarbonImmutable::parse($board['date']);
         $day->locale('fr');
 
-        $data = ['preparing' => $orders->whereIn('status', Order::ACTIVE)->count(), 'date' => $board['date'], 'date_label' => $day->translatedFormat('l j F Y'), 'html' => $html, 'pending_html' => $pendingHtml, 'signature' => hash('sha256', $html.$pendingHtml)];
+        // "accepted": what the kitchen screen counts, as it only shows the accepted orders to prepare.
+        $data = ['preparing' => $orders->whereIn('status', Order::ACTIVE)->count(), 'accepted' => $orders->whereIn('status', Order::ACCEPTED)->count(), 'date' => $board['date'], 'date_label' => $day->translatedFormat('l j F Y'), 'html' => $html, 'pending_html' => $pendingHtml, 'signature' => hash('sha256', $html.$pendingHtml)];
         if ($request->boolean('incoming')) {
             // "Mode commande": today's orders still waiting to be accepted, whatever day or view the board shows.
             $data['incoming'] = app(AdminOperations::class)->incomingOrders()->map(fn (Order $order) => OrderPresenter::order($order))->values()->all();

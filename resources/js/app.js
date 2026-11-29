@@ -139,7 +139,10 @@ if (feed) {
                 }
             }
             orderMode.receive(data.incoming);
-            feed.querySelector('[data-feed-message]').textContent = `${data.preparing} commande${data.preparing > 1 ? 's' : ''} en cours. Actualisation automatique toutes les 3 secondes.`;
+            // The kitchen screen hides the orders waiting for acceptance: it only counts the accepted ones.
+            const kitchen = document.documentElement.classList.contains('kitchen-screen');
+            const count = kitchen ? (data.accepted ?? data.preparing) : data.preparing;
+            feed.querySelector('[data-feed-message]').textContent = `${count} commande${count > 1 ? 's' : ''} ${kitchen ? 'à préparer' : 'en cours'}. Actualisation automatique toutes les 3 secondes.`;
             const dateLabel = document.querySelector('[data-board-date]');
             if (dateLabel) dateLabel.textContent = data.date_label;
         } catch { feed.querySelector('[data-feed-message]').textContent = 'Connexion interrompue. Nouvelle tentative automatique…'; }

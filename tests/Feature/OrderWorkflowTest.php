@@ -40,12 +40,14 @@ test('an order taken by the staff is already accepted, silently, and printed lik
     expect(DB::table('notification_outbox')->count())->toBe(0)
         ->and(app(AdminOperations::class)->incomingOrders())->toBeEmpty()
         ->and(app(OrderPrintingService::class)->dueForPrinting())->toHaveCount(2);
-    $feed = $this->actingAs($this->admin)->getJson(route('admin.feed', ['date' => '2026-09-18']))->assertOk()->assertJsonPath('preparing', 2);
+    $feed = $this->actingAs($this->admin)->getJson(route('admin.feed', ['date' => '2026-09-18']))->assertOk()->assertJsonPath('preparing', 2)->assertJsonPath('accepted', 2);
     expect($feed->json('pending_html'))->not->toContain('Client phone')->toContain('Aucune commande en attente')
         ->and($feed->json('html'))->toContain('Client phone')->toContain('Client counter');
 
     // An online order still waits to be accepted, with its alert.
     $online = ($this->onlineOrder)();
+    // The kitchen screen counts the accepted orders only, not the one waiting for acceptance.
+    $this->getJson(route('admin.feed', ['date' => '2026-09-18']))->assertJsonPath('preparing', 3)->assertJsonPath('accepted', 2);
     expect($online->status)->toBe('received')->and(DB::table('notification_outbox')->count())->toBe(1)
         ->and(app(AdminOperations::class)->incomingOrders()->modelKeys())->toBe([$online->id]);
 });
@@ -124,6 +126,8 @@ test('closing the service warns the admin about the orders still in progress, wi
 test('the kitchen screen hides the orders waiting for acceptance', function () {
     $manifest = json_decode((string) file_get_contents(public_path('build/manifest.json')), true);
     $css = collect($manifest)->filter(fn ($entry, $key) => str_ends_with($key, '.css'))->map(fn ($entry) => (string) file_get_contents(public_path('build/'.$entry['file'])))->implode('');
+    $manifestScript = (string) file_get_contents(public_path('build/'.$manifest['resources/js/app.js']['file']));
+    expect($manifestScript)->toContain('à préparer');
     expect(file_get_contents(resource_path('css/restaurant.css')))->toContain('html.kitchen-screen .restaurant :is(.admin-header, .board-side,')
         ->and($css)->toMatch('/html\.kitchen-screen \.restaurant :is\(\.admin-header,\s*\.board-side,/');
 });
