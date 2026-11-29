@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * @property int $id
+ * @property string|null $name_lo Lao name, printed on the Lao ticket only
  * @property string $name
  * @property string|null $description
  * @property string|null $image
