@@ -80,7 +80,7 @@ class OrderPrintingService
     }
 
     /**
-     * Today's active orders whose automatic ticket is due: from the set delay before pickup (30 minutes by default).
+     * Today's accepted orders whose automatic ticket is due (an order still "received" waits to be accepted): from the set delay before pickup (30 minutes by default).
      * An order placed later than that is printed at once.
      *
      * @return Collection<int, Order>
@@ -90,7 +90,7 @@ class OrderPrintingService
         $settings = RestaurantSetting::query()->findOrFail(1);
         $until = CarbonImmutable::now($settings->timezone)->addMinutes(max(0, $settings->print_lead_minutes));
 
-        return $this->today()->whereIn('status', Order::ACTIVE)->get()->filter(fn (Order $order) => CarbonImmutable::parse(
+        return $this->today()->whereIn('status', Order::ACCEPTED)->get()->filter(fn (Order $order) => CarbonImmutable::parse(
             $order->slot->date->format('Y-m-d').' '.$order->slot->starts_at, $settings->timezone)->lte($until))->values();
     }
 
@@ -133,7 +133,7 @@ class OrderPrintingService
                 $single = str_starts_with($job->request_key, 'order:');
                 $stale = $single
                     ? CarbonImmutable::parse($job->created_at)->lessThan(now()->subMinutes(self::SINGLE_TICKET_TTL_MINUTES))
-                    : $order->slot->date->format('Y-m-d') !== $today || ($job->automatic && ! $order->isActive());
+                    : $order->slot->date->format('Y-m-d') !== $today || ($job->automatic && ! in_array($order->status, Order::ACCEPTED, true));
                 if ($stale) {
                     DB::table('order_print_jobs')->where('id', $job->id)->update(['status' => 'skipped', 'updated_at' => now()]);
 

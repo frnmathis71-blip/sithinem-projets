@@ -41,6 +41,9 @@ class Order extends Model
     /** Orders the kitchen still has to handle: on the board, printed automatically, editable. */
     public const ACTIVE = ['received', 'preparing', 'ready'];
 
+    /** Orders the restaurant has accepted: only these get an automatic kitchen ticket. */
+    public const ACCEPTED = ['preparing', 'ready'];
+
     /** Steps shown to the customer, with what each one means for them. */
     public const TRACKING = [
         'received' => 'Le restaurant a bien reçu votre commande.',
