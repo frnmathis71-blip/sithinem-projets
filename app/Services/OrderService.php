@@ -48,8 +48,9 @@ class OrderService
     }
 
     /**
-     * Order taken by the staff (telephone or counter), always paid on site. The phone is optional: the quick telephone
-     * order only asks for the name and the slot (an empty phone is stored as "").
+     * Order taken by the staff (telephone or counter), always paid on site and already accepted: it starts in
+     * "preparing", silently (no alert, no push). The phone is optional: the quick telephone order only asks for the
+     * name and the slot (an empty phone is stored as "").
      *
      * @param  array<string, int>  $cart
      */
@@ -96,7 +97,9 @@ class OrderService
             if ($expectedTotal !== null && $expectedTotal !== $quote['total']) {
                 throw ValidationException::withMessages(['cart' => 'Le tarif a changé. Consultez votre panier avant de confirmer à nouveau.']);
             }
-            $order = Order::query()->create([...$this->dailyNumber($slot), 'user_id' => $user?->id, 'time_slot_id' => $slot->id, 'customer_name' => $customerName ?? trim($user?->first_name.' '.$user?->name), 'source' => $source, 'phone' => $phone, 'total' => $quote['total'], 'status' => $online ? 'awaiting_payment' : 'received', 'payment_method' => $paymentMethod, 'idempotency_key' => $key]);
+            // Taken by the staff (telephone, counter): already accepted, straight to the kitchen.
+            $staff = $source !== 'online';
+            $order = Order::query()->create([...$this->dailyNumber($slot), 'user_id' => $user?->id, 'time_slot_id' => $slot->id, 'customer_name' => $customerName ?? trim($user?->first_name.' '.$user?->name), 'source' => $source, 'phone' => $phone, 'total' => $quote['total'], 'status' => $online ? 'awaiting_payment' : ($staff ? 'preparing' : 'received'), 'payment_method' => $paymentMethod, 'idempotency_key' => $key]);
             $order->update(['customer_message' => $customerMessage === '' ? null : $customerMessage, 'phone_verified_at' => $user ? null : $guestPhoneVerifiedAt, 'customer_email' => $user ? null : $customerEmail]);
             $order->items()->createMany($quote['lines']);
             if ($user && $source === 'online' && $user->phone !== $phone) {
@@ -104,7 +107,11 @@ class OrderService
             }
             // Paid online: the kitchen only hears about it once SumUp confirms the payment.
             $this->history($order, $user, null, $online ? 'awaiting_payment' : 'received');
-            if (! $online) {
+            if ($staff) {
+                // Silent: no "new order" alert nor push for an order the staff has just typed in; its kitchen ticket
+                // is printed automatically like any accepted order. The customer of a staff order gets no e-mail.
+                $this->history($order, $user, 'received', 'preparing');
+            } elseif (! $online) {
                 $this->notifyKitchen($order);
                 $this->confirmToCustomer($order);
             }
@@ -282,13 +289,20 @@ class OrderService
         $this->history($order, $actor, $order->status, 'edited');
     }
 
-    public function changeStatus(Order $order, User $actor, string $status): void
+    /**
+     * @param  string|null  $from  The status the person saw when they clicked: when the order has moved since (someone
+     *                             else changed it), nothing is done, so that a late click cannot reopen a completed order.
+     */
+    public function changeStatus(Order $order, User $actor, string $status, ?string $from = null): void
     {
         abort_unless($actor->role === 'admin', 403);
-        app(RestaurantLock::class)->run(function () use ($order, $actor, $status) {
+        app(RestaurantLock::class)->run(function () use ($order, $actor, $status, $from) {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
             if ($status === $order->status) {
                 return;
+            }
+            if ($from !== null && $from !== $order->status) {
+                throw ValidationException::withMessages(['status' => 'Cette commande vient d’être modifiée par quelqu’un d’autre : elle est maintenant « '.Order::STATUSES[$order->status].' ». Rechargez la page pour voir son état actuel.']);
             }
             if (! in_array($status, Order::TRANSITIONS[$order->status] ?? [], true)) {
                 throw ValidationException::withMessages(['status' => 'Ce changement de statut n’est pas autorisé.']);

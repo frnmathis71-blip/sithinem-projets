@@ -130,16 +130,19 @@ class AdminController extends Controller
         $remaining = app(AdminOperations::class)->remainingSlots($date);
 
         return view('restaurant.admin.slots', ['settings' => $settings, 'date' => $date, 'slots' => $slots->forDate($date), 'hours' => $slots->hours($date),
-            'serviceSlots' => $remaining->count(), 'serviceClosed' => $remaining->isNotEmpty() && $remaining->every(fn (TimeSlot $slot) => $slot->manually_closed)]);
+            'serviceSlots' => $remaining->count(), 'serviceClosed' => $remaining->isNotEmpty() && $remaining->every(fn (TimeSlot $slot) => $slot->manually_closed),
+            'openOrders' => app(AdminOperations::class)->openOrders($date)]);
     }
 
     public function closeService(Request $request): RedirectResponse
     {
         $closed = $request->boolean('closed');
         $count = app(AdminOperations::class)->setServiceClosed($request);
+        $open = $closed ? app(AdminOperations::class)->openOrders($request->string('date')->toString())->count() : 0;
 
         return back()->with('success', $closed
             ? "Service fermé : {$count} créneau(x) restant(s) ne sont plus proposés aux clients. Les commandes déjà passées sont conservées."
+                .($open > 0 ? " Attention : {$open} commande(s) encore en cours, listée(s) en haut de la page." : '')
             : "Service rouvert : {$count} créneau(x) restant(s) sont de nouveau proposés aux clients.");
     }
 

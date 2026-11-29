@@ -45,7 +45,7 @@ class StaffOrderController extends Controller
             $data['customer_name'], $data['source'], (int) $data['expected_total'], $data['customer_message'] ?? null);
         $request->session()->forget(['cart', 'checkout_key', 'cart_displayed_total']);
 
-        return redirect()->route('admin.orders.show', $order)->with('success', 'Commande enregistrée. Vous pouvez maintenant enregistrer son encaissement.');
+        return redirect()->route('admin.orders.show', $order)->with('success', 'Commande enregistrée et acceptée : elle part directement en cuisine. Paiement sur place au retrait.');
     }
 
     /**
@@ -221,6 +221,6 @@ class StaffOrderController extends Controller
         $order = $orders->placeForStaff($actor, (int) $data['slot_id'], null, $data['idempotency_key'], $cart,
             $data['customer_name'], 'phone', null, $data['customer_message'] ?? null);
 
-        return redirect()->route('admin.orders.show', $order)->with('success', 'Commande téléphone enregistrée. Paiement sur place au retrait.');
+        return redirect()->route('admin.orders.show', $order)->with('success', 'Commande téléphone enregistrée et acceptée : elle part directement en cuisine. Paiement sur place au retrait.');
     }
 }

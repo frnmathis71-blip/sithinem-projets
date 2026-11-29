@@ -67,10 +67,10 @@ class AdminOperations
 
     public function changeStatus(Request $request, Order $order): string
     {
-        $data = $request->validate(['status' => ['required', Rule::in(array_keys(Order::STATUSES))]]);
+        $data = $request->validate(['status' => ['required', Rule::in(array_keys(Order::STATUSES))], 'from_status' => ['nullable', Rule::in(array_keys(Order::STATUSES))]]);
         $actor = $request->user();
         abort_unless($actor !== null, 401);
-        app(OrderService::class)->changeStatus($order, $actor, $data['status']);
+        app(OrderService::class)->changeStatus($order, $actor, $data['status'], $data['from_status'] ?? null);
 
         return $data['status'];
     }
@@ -108,6 +108,19 @@ class AdminOperations
         app(RestaurantLock::class)->run(fn () => TimeSlot::query()->whereKey($ids)->update(['manually_closed' => (bool) $data['closed'], 'updated_at' => now()]));
 
         return $ids->count();
+    }
+
+    /**
+     * Orders of the day still in progress (received, accepted or ready, never collected), first pickup first: shown
+     * to the admin when the service is closed, who cancels or completes them by hand. Nothing is done automatically.
+     *
+     * @return Collection<int, Order>
+     */
+    public function openOrders(string $date): Collection
+    {
+        return Order::query()->with('slot')->whereIn('status', Order::ACTIVE)
+            ->whereHas('slot', fn (Builder $q) => $q->whereDate('date', $date))
+            ->orderBy(TimeSlot::query()->select('starts_at')->whereColumn('time_slots.id', 'orders.time_slot_id'))->orderBy('id')->get();
     }
 
     public function saveCapacity(Request $request): void

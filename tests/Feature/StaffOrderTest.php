@@ -89,7 +89,7 @@ test('the board offers a quick telephone order with only the name and the slot, 
     $this->post(route('admin.orders.phone.store'), $data)->assertSessionHasNoErrors()->assertRedirect();
     $order = Order::sole();
     expect($order->customer_name)->toBe('M. Martin')->and($order->source)->toBe('phone')->and($order->phone)->toBe('')
-        ->and($order->payment_method)->toBe('onsite')->and($order->status)->toBe('received')
+        ->and($order->payment_method)->toBe('onsite')->and($order->status)->toBe('preparing')
         ->and($order->user_id)->toBe($this->admin->id)->and($order->total)->toBe(2400)
         ->and($order->items()->sole()->quantity)->toBe(2);
     $this->post(route('admin.orders.phone.store'), $data)->assertSessionHasNoErrors();

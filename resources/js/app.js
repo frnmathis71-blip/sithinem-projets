@@ -272,7 +272,7 @@ function createOrderMode(refresh) {
         error.hidden = true;
         try {
             const response = await fetch(toggle.dataset.statusUrl.replace('__ORDER__', order.id), {
-                method: 'PATCH', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf() }, body: JSON.stringify({ status: newStatus }),
+                method: 'PATCH', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf() }, body: JSON.stringify({ status: newStatus, from_status: order.status }),
             });
             if (response.ok) { close(); refresh(); return; }
             const body = await response.json().catch(() => ({}));
