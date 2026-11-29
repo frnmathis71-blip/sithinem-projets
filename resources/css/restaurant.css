@@ -510,6 +510,19 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 .restaurant .rush-items ul { list-style:none; margin:2px 0 0 18px; padding:0; color:var(--muted); font-size:.78rem; }
 .restaurant .rush-order .total-row { margin:auto 0 0; padding-top:10px; border-top:1px solid var(--line); font-size:1.1rem; align-items:center; }
 .restaurant .rush-order .total-row span { font-size:.78rem; color:var(--muted); }
+/* The card opens the order wherever it is clicked (stretched link); the "Prête" button sits above that link. */
+.restaurant article.rush-order { position:relative; }
+.restaurant .rush-order-link { color:var(--muted); text-decoration:none; }
+.restaurant .rush-order-link::after { content:''; position:absolute; inset:0; border-radius:inherit; }
+.restaurant .rush-order-link:focus-visible { outline:none; }
+.restaurant .rush-order-link:focus-visible::after { outline:2px solid var(--ink); outline-offset:2px; }
+.restaurant .rush-order-actions { display:flex; align-items:center; gap:12px; }
+.restaurant .rush-order-actions form { position:relative; z-index:1; margin:0; }
+/* Ready orders: one small line (number, name, price), they only wait to be collected. */
+.restaurant .rush-order.rush-order-compact { flex-direction:row; align-items:center; gap:10px; padding:10px 14px; border-top-width:1px; border-left:5px solid var(--order-accent); border-radius:12px; align-self:start; }
+.restaurant .rush-order-compact .order-number { margin:0; }
+.restaurant .rush-order-compact .rush-order-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.restaurant .rush-order-compact .rush-order-price { font-weight:600; font-variant-numeric:tabular-nums; }
 .restaurant .board-empty { grid-column:1 / -1; text-align:center; padding:40px 20px; }
 .restaurant .badge.status-preparing { background:#fbefd6; color:#7d5200; }
 .restaurant .badge.status-completed, .restaurant .badge.paid { background:#e1efe2; color:#2c6b3f; }
