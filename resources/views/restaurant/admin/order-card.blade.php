@@ -1,9 +1,10 @@
 @php($total = number_format($order->total / 100, 2, ',', ' ').' €')
 @if($order->status === 'ready')
-{{-- Ready orders only wait to be collected: shown small, with the number, the name and the price. --}}
-<a class="panel rush-order rush-order-compact ready" style="--order-accent: {{ $order->accent() }}" data-order="{{ $order->id }}" href="{{ route('admin.orders.show', $order) }}">
-<span class="order-number">{{ $order->label() }}</span><strong class="rush-order-name">{{ $order->customer_name }}</strong><span class="rush-order-price">{{ $total }}</span>
-</a>
+{{-- Ready orders only wait to be collected: shown small, with the number, the name, the price and a button to complete them. --}}
+<article class="panel rush-order rush-order-compact ready" style="--order-accent: {{ $order->accent() }}" data-order="{{ $order->id }}">
+<span class="order-number">{{ $order->label() }}</span><a class="rush-order-link rush-order-name" href="{{ route('admin.orders.show', $order) }}">{{ $order->customer_name }}</a><span class="rush-order-price">{{ $total }}</span>
+<form method="post" action="{{ route('admin.orders.status', $order) }}" data-quick-status>@csrf @method('PATCH')<input type="hidden" name="status" value="completed"><button class="button small secondary">Terminée</button></form>
+</article>
 @else
 <article class="panel rush-order {{ $order->status }}" style="--order-accent: {{ $order->accent() }}" data-order="{{ $order->id }}">
 <div class="rush-order-top"><strong class="pickup-clock">{{ substr($order->slot->starts_at, 0, 5) }}</strong><span class="rush-order-badges"><span @class(['badge', 'status-'.$order->status])>{{ \App\Models\Order::STATUSES[$order->status] }}</span>@if($order->paid_at)<span class="badge paid">{{ $order->payment_method === 'online' ? 'Payée en ligne' : 'Encaissée' }}</span>@endif</span></div>

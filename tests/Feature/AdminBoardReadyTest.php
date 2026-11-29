@@ -51,5 +51,19 @@ it('marks an accepted order ready from the board and then shows it small', funct
         ->assertSee($this->order->customer_name)
         ->assertSee('13,00 €')
         ->assertDontSee('Nems au porc')
-        ->assertDontSee('data-quick-status', false);
+        ->assertSee('<input type="hidden" name="status" value="completed">', false)
+        ->assertSee('Terminée');
+});
+
+it('completes a ready order from the board, which then leaves the orders in preparation', function () {
+    app(OrderService::class)->changeStatus($this->order, $this->admin, 'preparing');
+    app(OrderService::class)->changeStatus($this->order, $this->admin, 'ready');
+
+    $this->actingAs($this->admin)->patchJson(route('admin.orders.status', $this->order), ['status' => 'completed'])
+        ->assertOk()->assertJson(['status' => 'completed']);
+    expect($this->order->fresh()->status)->toBe('completed');
+
+    $this->actingAs($this->admin)->get(route('admin.orders', ['date' => '2026-09-18']))
+        ->assertOk()
+        ->assertDontSee('data-order="'.$this->order->id.'"', false);
 });
