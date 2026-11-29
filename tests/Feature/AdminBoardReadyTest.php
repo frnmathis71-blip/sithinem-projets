@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\OrderService;
@@ -9,11 +8,11 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
-    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-17 08:00:00', 'UTC'));
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-17 23:30:00', 'UTC'));
     $this->client = User::factory()->create(['phone' => '+33612345678', 'phone_verified_at' => now()]);
     $this->admin = User::factory()->create(['role' => 'admin']);
     $product = Product::query()->create(['name' => 'Nems au porc', 'price' => 650, 'available' => true]);
-    $slot = app(SlotService::class)->forDate('2026-09-17')[0]['id'];
+    $slot = app(SlotService::class)->forDate('2026-09-18')[0]['id'];
     $this->order = app(OrderService::class)->place($this->client, $slot, '06 12 34 56 78', (string) Str::uuid(), ['product:'.$product->id => 2]);
 });
 
@@ -24,7 +23,7 @@ afterEach(function () {
 it('offers "Prête" beside "Voir le détail" on an accepted order of the board', function () {
     app(OrderService::class)->changeStatus($this->order, $this->admin, 'preparing');
 
-    $this->actingAs($this->admin)->get(route('admin.orders', ['date' => '2026-09-17']))
+    $this->actingAs($this->admin)->get(route('admin.orders', ['date' => '2026-09-18']))
         ->assertOk()
         ->assertSee('data-quick-status', false)
         ->assertSee(route('admin.orders.status', $this->order), false)
@@ -33,7 +32,7 @@ it('offers "Prête" beside "Voir le détail" on an accepted order of the board',
 });
 
 it('does not offer "Prête" on an order still to accept', function () {
-    $this->actingAs($this->admin)->get(route('admin.orders', ['date' => '2026-09-17']))
+    $this->actingAs($this->admin)->get(route('admin.orders', ['date' => '2026-09-18']))
         ->assertOk()
         ->assertDontSee('data-quick-status', false);
 });
@@ -45,7 +44,7 @@ it('marks an accepted order ready from the board and then shows it small', funct
         ->assertOk()->assertJson(['status' => 'ready']);
     expect($this->order->fresh()->status)->toBe('ready');
 
-    $this->actingAs($this->admin)->get(route('admin.orders', ['date' => '2026-09-17']))
+    $this->actingAs($this->admin)->get(route('admin.orders', ['date' => '2026-09-18']))
         ->assertOk()
         ->assertSee('rush-order-compact', false)
         ->assertSee($this->order->fresh()->label())
