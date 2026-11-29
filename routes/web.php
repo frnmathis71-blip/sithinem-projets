@@ -94,6 +94,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', RequireAdmin::class]
     Route::get('/recherche', [AdminController::class, 'search'])->middleware('throttle:120,1')->name('search');
     Route::get('/commandes/flux', [AdminController::class, 'orderFeed'])->name('feed');
     Route::get('/commandes/nouvelle', [StaffOrderController::class, 'create'])->name('orders.create');
+    // Quick telephone order: dishes, customer's name and pickup slot on one page, paid on site.
+    Route::get('/commandes/telephone', [StaffOrderController::class, 'quick'])->name('orders.phone');
+    Route::post('/commandes/telephone', [StaffOrderController::class, 'storeQuick'])->block()->middleware('throttle:30,1')->name('orders.phone.store');
     Route::post('/commandes', [StaffOrderController::class, 'store'])->block()->middleware('throttle:30,1')->name('orders.store');
     Route::get('/commandes/tickets', [OrderPrintController::class, 'today'])->name('orders.tickets');
     Route::post('/commandes/imprimer', [OrderPrintController::class, 'enqueue'])->name('orders.print');

@@ -47,15 +47,20 @@ class OrderService
         return $this->placeOrder(null, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, trim($firstName).' '.trim($lastName), paymentMethod: $paymentMethod, guestPhoneVerifiedAt: $phoneVerifiedAt, customerEmail: $email);
     }
 
-    /** @param array<string, int> $cart */
-    public function placeForStaff(User $actor, int $slotId, string $phone, string $key, array $cart, string $customerName, string $source, int $expectedTotal, ?string $customerMessage = null): Order
+    /**
+     * Order taken by the staff (telephone or counter), always paid on site. The phone is optional: the quick telephone
+     * order only asks for the name and the slot (an empty phone is stored as "").
+     *
+     * @param  array<string, int>  $cart
+     */
+    public function placeForStaff(User $actor, int $slotId, ?string $phone, string $key, array $cart, string $customerName, string $source, ?int $expectedTotal, ?string $customerMessage = null): Order
     {
         abort_unless($actor->role === 'admin', 403);
         Validator::make(['customer_name' => $customerName, 'source' => $source], [
             'customer_name' => 'required|string|max:255', 'source' => 'required|in:phone,counter',
         ])->validate();
 
-        return $this->placeOrder($actor, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, trim($customerName), $source);
+        return $this->placeOrder($actor, $slotId, trim($phone ?? ''), $key, $cart, $expectedTotal, $customerMessage, trim($customerName), $source);
     }
 
     /** @param array<string, int> $cart */
@@ -65,18 +70,20 @@ class OrderService
         if (! in_array($paymentMethod, ['onsite', 'online'], true) || ($source !== 'online' && $paymentMethod !== 'onsite')) {
             throw ValidationException::withMessages(['payment_method' => 'Ce mode de paiement n’est pas disponible.']);
         }
-        Validator::make(['phone' => $phone, 'key' => $key], ['phone' => ['required', 'string', 'regex:/^\+?[0-9][0-9 .()\-]{7,24}$/'], 'key' => 'required|uuid'])->validate();
+        // Only the staff may leave the phone empty (quick telephone order: name and slot only).
+        $withoutPhone = $source !== 'online' && $phone === '';
+        Validator::make(['phone' => $phone, 'key' => $key], ['phone' => [$withoutPhone ? 'nullable' : 'required', 'string', 'regex:/^\+?[0-9][0-9 .()\-]{7,24}$/'], 'key' => 'required|uuid'])->validate();
 
         Validator::make(['customer_message' => $customerMessage], ['customer_message' => 'nullable|string|max:1000'])->validate();
         $customerMessage = trim($customerMessage ?? '');
 
-        return app(RestaurantLock::class)->run(function (RestaurantSetting $settings) use ($user, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, $customerName, $source, $paymentMethod, $guestPhoneVerifiedAt, $customerEmail) {
+        return app(RestaurantLock::class)->run(function (RestaurantSetting $settings) use ($withoutPhone, $user, $slotId, $phone, $key, $cart, $expectedTotal, $customerMessage, $customerName, $source, $paymentMethod, $guestPhoneVerifiedAt, $customerEmail) {
             $existing = Order::query()->where('user_id', $user?->id)->where('idempotency_key', $key)->first();
             if ($existing) {
                 return $existing;
             }
             $user = $user ? User::query()->lockForUpdate()->findOrFail($user->id) : null;
-            $phone = app(PhoneVerificationService::class)->normalize($phone);
+            $phone = $withoutPhone ? '' : app(PhoneVerificationService::class)->normalize($phone);
             // Who may pay how (card: anyone; on site: a verified phone) is decided by PaymentService only.
             if ($source === 'online') {
                 app(PaymentService::class)->assertAllowed($paymentMethod, $user, $phone, $guestPhoneVerifiedAt);

@@ -19,7 +19,7 @@ class OrderPresenter
         return [
             'id' => $order->id, 'number' => $order->number, 'label' => $order->label(), 'status' => $order->status, 'status_label' => Order::STATUSES[$order->status],
             'source' => $order->getAttribute('source') ?? 'online', 'source_label' => self::SOURCES[$order->getAttribute('source') ?? 'online'] ?? 'Site internet',
-            'customer_name' => $order->customer_name, 'phone' => $order->phone, 'total' => $order->total,
+            'customer_name' => $order->customer_name, 'phone' => $order->phone ?: null, 'total' => $order->total,
             'paid' => $order->paid_at !== null, 'payment_method' => $order->payment_method, 'payment_label' => $summary['label'], 'payment_lines' => $summary['lines'],
             'due_on_site' => $summary['due_on_site'], 'refund_on_cancel' => $summary['online_paid'],
             'customer_message' => $order->getAttribute('customer_message'), 'accent' => $order->accent(),
