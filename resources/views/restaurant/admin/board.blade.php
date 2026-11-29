@@ -2,7 +2,7 @@
 @php($today = now('Europe/Paris')->format('Y-m-d'))
 <x-restaurant-layout title="Commandes" :admin="true">
 <div class="admin-page-head">
-    <div><p class="eyebrow">LE SERVICE</p><h1>{{ $scope === 'active' ? 'En préparation' : ($scope === 'history' ? 'Historique des commandes' : 'Toutes les commandes') }}</h1><p class="admin-date" data-board-date>{{ $day->locale('fr')->translatedFormat('l j F Y') }}</p></div>
+    <div><p class="eyebrow">LE SERVICE</p><h1>{{ $scope === 'active' ? 'En préparation' : ($scope === 'history' ? 'Historique des commandes' : 'Toutes les commandes') }}</h1><p class="admin-date" data-board-date>{{ $day->locale('fr')->translatedFormat('l j F Y') }}</p><a class="button small" style="margin-top:14px" href="{{ route('admin.orders.phone') }}">+ Commande téléphone</a></div>
     <div class="board-head-actions">
         {{-- Remembered on this device by app.js (localStorage) until switched off; autocomplete="off" leaves that to the script. --}}
         <button type="button" class="button secondary small kitchen-toggle" data-kitchen-screen aria-pressed="false">Écran cuisine</button>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Offer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\TimeSlot;
@@ -72,4 +73,40 @@ test('counter orders are supported and ordinary online checkout still requires S
     expect(Order::sole()->source)->toBe('counter');
     expect(fn () => app(OrderService::class)->place($this->admin, $this->data['slot_id'], '0612345678', (string) Str::uuid(), $this->cart))
         ->toThrow(ValidationException::class);
+});
+
+test('the board offers a quick telephone order with only the name and the slot, paid on site', function () {
+    $offer = Offer::create(['name' => 'Offre duo', 'price' => 1500, 'starts_at' => now()->subDay()]);
+    $hidden = Product::create(['name' => 'Plat retiré', 'price' => 900, 'available' => false]);
+    $this->actingAs($this->admin)->get(route('admin.orders'))->assertOk()->assertSee(route('admin.orders.phone'), false);
+    $this->get(route('admin.orders.phone', ['date' => '2026-09-18']))->assertOk()
+        ->assertSee('Curry de poulet')->assertSee('Nom du client')->assertSee('Paiement sur place lors du retrait.')
+        ->assertDontSee('Plat retiré')->assertDontSee('name="phone"', false)->assertDontSee('name="payment_method"', false);
+
+    $key = (string) Str::uuid();
+    $data = ['customer_name' => ' M. Martin ', 'slot_id' => $this->data['slot_id'], 'idempotency_key' => $key,
+        'items' => ['product:'.$this->product->id => 2, 'product:'.$hidden->id => 0, 'offer:'.$offer->id => 0]];
+    $this->post(route('admin.orders.phone.store'), $data)->assertSessionHasNoErrors()->assertRedirect();
+    $order = Order::sole();
+    expect($order->customer_name)->toBe('M. Martin')->and($order->source)->toBe('phone')->and($order->phone)->toBe('')
+        ->and($order->payment_method)->toBe('onsite')->and($order->status)->toBe('received')
+        ->and($order->user_id)->toBe($this->admin->id)->and($order->total)->toBe(2400)
+        ->and($order->items()->sole()->quantity)->toBe(2);
+    $this->post(route('admin.orders.phone.store'), $data)->assertSessionHasNoErrors();
+    expect(Order::count())->toBe(1);
+    $this->get(route('admin.orders.show', $order))->assertOk()->assertSee('M. Martin')->assertDontSee('href="tel:"', false);
+});
+
+test('the quick telephone order needs a name, a slot and at least one available item', function () {
+    $this->actingAs($this->admin);
+    $base = ['customer_name' => 'Martin', 'slot_id' => $this->data['slot_id'], 'idempotency_key' => (string) Str::uuid()];
+    $this->post(route('admin.orders.phone.store'), [...$base, 'items' => ['product:'.$this->product->id => 0]])->assertSessionHasErrors('items');
+    $this->post(route('admin.orders.phone.store'), [...$base, 'customer_name' => '', 'items' => ['product:'.$this->product->id => 1]])->assertSessionHasErrors('customer_name');
+    $this->post(route('admin.orders.phone.store'), [...$base, 'slot_id' => null, 'items' => ['product:'.$this->product->id => 1]])->assertSessionHasErrors('slot_id');
+    $this->product->update(['available' => false]);
+    $this->post(route('admin.orders.phone.store'), [...$base, 'items' => ['product:'.$this->product->id => 1]])->assertSessionHasErrors('cart');
+    expect(Order::count())->toBe(0);
+    $customer = User::factory()->create();
+    $this->actingAs($customer)->get(route('admin.orders.phone'))->assertForbidden();
+    $this->post(route('admin.orders.phone.store'), [...$base, 'items' => ['product:'.$this->product->id => 1]])->assertForbidden();
 });
