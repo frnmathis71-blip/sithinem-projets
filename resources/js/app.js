@@ -68,7 +68,8 @@ document.querySelector('[data-checkout]')?.addEventListener('submit', event => {
 const feed = document.querySelector('[data-feed-url]');
 if (feed) {
     const board = feed.querySelector('[data-board-orders]');
-    const seenOrders = new Set([...feed.querySelectorAll('[data-order]')].map(card => card.dataset.order));
+    const pendingBoard = document.querySelector('[data-pending-orders]');
+    const seenOrders = new Set([...document.querySelectorAll('[data-board-orders] [data-order], [data-pending-orders] [data-order]')].map(card => card.dataset.order));
     const soundButton = document.querySelector('[data-order-sound]');
     const soundStatus = document.querySelector('[data-order-sound-status]');
     let audioContext;
@@ -119,16 +120,18 @@ if (feed) {
             if (!response.ok) throw new Error();
             const data = await response.json();
             if (board && board.dataset.signature !== data.signature) {
-                const template = document.createElement('template');
-                template.innerHTML = data.html;
-                const ids = [...template.content.querySelectorAll('[data-order]')].map(card => card.dataset.order);
+                // Accepted orders on the board, orders still to accept beside it: both re-rendered together.
+                const parts = [[board, data.html], [pendingBoard, data.pending_html]].filter(([target]) => target);
+                const templates = parts.map(([, html]) => { const template = document.createElement('template'); template.innerHTML = html ?? ''; return template; });
+                const ids = templates.flatMap(template => [...template.content.querySelectorAll('[data-order]')].map(card => card.dataset.order));
                 const hasNewOrders = ids.some(id => !seenOrders.has(id));
                 ids.forEach(id => seenOrders.add(id));
-                const focusedId = board.contains(document.activeElement) ? document.activeElement.closest('[data-order]')?.dataset.order : null;
-                board.replaceChildren(template.content);
+                const focused = parts.find(([target]) => target.contains(document.activeElement));
+                const focusedId = focused ? document.activeElement.closest('[data-order]')?.dataset.order : null;
+                parts.forEach(([target], index) => target.replaceChildren(templates[index].content));
                 board.dataset.signature = data.signature;
                 if (focusedId) {
-                    const replacement = [...board.querySelectorAll('[data-order]')].find(card => card.dataset.order === focusedId);
+                    const replacement = parts.flatMap(([target]) => [...target.querySelectorAll('[data-order]')]).find(card => card.dataset.order === focusedId);
                     replacement?.focus({ preventScroll: true });
                 }
                 if (hasNewOrders && soundEnabled) {

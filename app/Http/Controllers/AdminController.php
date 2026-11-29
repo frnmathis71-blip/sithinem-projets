@@ -44,10 +44,11 @@ class AdminController extends Controller
         $board = $this->boardQuery($request);
         $orders = $board['query']->get();
         $html = view('restaurant.admin.order-cards', ['orders' => $orders, 'scope' => $board['scope'], 'date' => $board['date']])->render();
+        $pendingHtml = view('restaurant.admin.pending-orders', ['orders' => $orders])->render();
         $day = CarbonImmutable::parse($board['date']);
         $day->locale('fr');
 
-        $data = ['preparing' => $orders->whereIn('status', Order::ACTIVE)->count(), 'date' => $board['date'], 'date_label' => $day->translatedFormat('l j F Y'), 'html' => $html, 'signature' => hash('sha256', $html)];
+        $data = ['preparing' => $orders->whereIn('status', Order::ACTIVE)->count(), 'date' => $board['date'], 'date_label' => $day->translatedFormat('l j F Y'), 'html' => $html, 'pending_html' => $pendingHtml, 'signature' => hash('sha256', $html.$pendingHtml)];
         if ($request->boolean('incoming')) {
             // "Mode commande": today's orders still waiting to be accepted, whatever day or view the board shows.
             $data['incoming'] = app(AdminOperations::class)->incomingOrders()->map(fn (Order $order) => OrderPresenter::order($order))->values()->all();

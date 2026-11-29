@@ -55,7 +55,7 @@ test('checkout saves the customer message and shows it safely on the board and l
     expect($order->customer_message)->toBe($message);
     $this->get(route('orders.show', $order))->assertOk()->assertSee($message)->assertDontSee('<script>alert(1)</script>', false);
     $this->actingAs($this->admin)->get(route('admin.orders'))->assertOk()->assertSee($message)->assertDontSee('<script>alert(1)</script>', false);
-    $html = $this->getJson(route('admin.feed'))->assertOk()->json('html');
+    $html = $this->getJson(route('admin.feed'))->assertOk()->json('pending_html');
     expect($html)->toContain(e($message))->not->toContain('<script>alert(1)</script>');
     $this->get(route('admin.orders.show', $order))->assertOk()->assertSee($message);
 });
@@ -642,6 +642,30 @@ test('the service board shows the next pickup in large with its orders', functio
         ->assertSee('data-kitchen-screen', false);
     $this->getJson(route('admin.feed'))->assertOk()->assertJsonPath('html', fn (string $html) => str_contains($html, 'Prochain retrait'));
     $this->get(route('admin.orders', ['date' => '2026-09-19']))->assertDontSee('Prochain retrait');
+});
+
+test('orders not accepted yet wait beside the board, apart from the accepted ones', function () {
+    $waiting = restaurantPlace($this);
+    $accepted = restaurantPlace($this);
+    $accepted->update(['status' => 'preparing']);
+
+    $page = $this->actingAs($this->admin)->get(route('admin.orders'))->assertOk()->getContent();
+    $board = Str::between($page, 'data-board-orders', 'class="board-side"');
+    $side = Str::after($page, 'data-pending-orders');
+    expect($board)->toContain('data-order="'.$accepted->id.'"')->not->toContain('data-order="'.$waiting->id.'"')
+        ->and($side)->toContain('data-order="'.$waiting->id.'"')->toContain('À accepter')->not->toContain('data-order="'.$accepted->id.'"');
+
+    $feed = $this->getJson(route('admin.feed'))->assertOk();
+    expect($feed->json('html'))->toContain('data-order="'.$accepted->id.'"')->not->toContain('data-order="'.$waiting->id.'"')
+        ->and($feed->json('pending_html'))->toContain('data-order="'.$waiting->id.'"')->not->toContain('data-order="'.$accepted->id.'"');
+
+    // Accepting it moves it to the board and changes the signature the page compares.
+    $signature = $feed->json('signature');
+    $waiting->update(['status' => 'preparing']);
+    $feed = $this->getJson(route('admin.feed'))->assertOk();
+    expect($feed->json('signature'))->not->toBe($signature)
+        ->and($feed->json('html'))->toContain('data-order="'.$waiting->id.'"')
+        ->and($feed->json('pending_html'))->toContain('Aucune commande en attente d’acceptation');
 });
 
 test('dishes are ordered by drag and drop and switched out of stock from the menu card list', function () {

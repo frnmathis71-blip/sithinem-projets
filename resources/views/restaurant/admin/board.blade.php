@@ -37,8 +37,14 @@
         <div class="rush-board" data-board-orders>@include('restaurant.admin.order-cards')</div>
     </section>
     <aside class="board-side">
-        <section class="panel print-panel" aria-labelledby="print-heading">
-            <h2 id="print-heading">Impression des commandes</h2>
+        <section class="panel pending-orders" aria-labelledby="pending-heading" data-pending-orders>@include('restaurant.admin.pending-orders')</section>
+        @foreach($printIssues as $issue)
+            <div class="notice error"><strong>Ticket #{{ $issue->order_id }} : envoi à vérifier</strong><p>{{ $issue->error }}</p>
+                <form method="post" action="{{ route('admin.printing.retry', $issue->id) }}">@csrf<button class="button secondary small">J’ai vérifié l’imprimante : relancer ce ticket</button></form>
+            </div>
+        @endforeach
+        <details class="panel print-panel" @if($errors->has('printer')) open @endif>
+            <summary>Impression des commandes</summary>
             @if($printingConfigured)
                 <p>Chaque commande du jour est imprimée automatiquement {{ $printLead }} min avant son heure de retrait (réglable dans <a href="{{ route('admin.slots') }}">Créneaux & capacité</a>), lorsque le poste d’impression est connecté. <strong>{{ $printPending }} ticket(s)</strong> en attente ou en cours d’envoi.</p>
                 <form method="post" action="{{ route('admin.orders.print') }}">@csrf<input type="hidden" name="batch" value="{{ \Illuminate\Support\Str::uuid() }}"><button class="button full">Imprimer toutes les commandes du jour</button></form>
@@ -67,12 +73,7 @@
                     @endif
                 </form>
             @endif
-            @foreach($printIssues as $issue)
-                <div class="notice error"><strong>Ticket #{{ $issue->order_id }} : envoi à vérifier</strong><p>{{ $issue->error }}</p>
-                    <form method="post" action="{{ route('admin.printing.retry', $issue->id) }}">@csrf<button class="button secondary small">J’ai vérifié l’imprimante : relancer ce ticket</button></form>
-                </div>
-            @endforeach
-        </section>
+        </details>
         <details class="panel"><summary>Notifications sur cet appareil</summary><button class="button secondary full" data-enable-push data-key="{{ config('restaurant.vapid.public_key') }}" data-url="{{ route('admin.push.store') }}" @disabled(!$pushConfigured)>Activer les notifications sur cet appareil</button><p data-push-status aria-live="polite"></p></details>
     </aside>
 </div>

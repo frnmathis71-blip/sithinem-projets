@@ -484,6 +484,11 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 .restaurant .board-side .panel { margin:0; padding:20px; }
 .restaurant .board-side h2 { font-size:1.15rem; margin-bottom:10px; }
 .restaurant .board-side p { font-size:.84rem; }
+/* Orders still to accept: their own column beside the accepted ones, scrolling on their own when many wait. */
+.restaurant .board-side .pending-orders { display:flex; flex-direction:column; gap:12px; max-height:calc(100vh - 130px); overflow-y:auto; overscroll-behavior:contain; }
+.restaurant .pending-orders h2 { display:flex; align-items:center; gap:8px; margin:0; }
+.restaurant .pending-orders .rush-order { flex:none; }
+.restaurant .print-panel[open] summary { margin-bottom:12px; }
 .restaurant .live-strip { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px 18px; padding:10px 14px; margin-bottom:16px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
 .restaurant .live-status { display:flex; align-items:center; gap:8px; margin:0; font-size:.82rem; color:var(--muted); }
 .restaurant .live-status::before { content:''; flex:none; width:9px; height:9px; border-radius:50%; background:#4f8a5b; box-shadow:0 0 0 0 #4f8a5b80; animation:live-pulse 2s infinite; }
@@ -591,7 +596,10 @@ button.story-product:disabled { opacity: .45; cursor: not-allowed; }
 }
 @media (max-width:1100px) {
     .restaurant .board-layout, .restaurant .order-detail-grid { grid-template-columns:minmax(0,1fr); }
-    .restaurant .board-side { position:static; display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
+    .restaurant .board-side { position:static; display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); order:-1; }
+    .restaurant .board-side .pending-orders { grid-column:1 / -1; max-height:none; overflow:visible; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr)); }
+    .restaurant .pending-orders > :is(h2, p) { grid-column:1 / -1; }
+    html.kitchen-screen .restaurant .board-layout { grid-template-columns:minmax(0,1fr); }
 }
 @media (max-width:1024px) {
     .restaurant .admin-header { position:sticky; padding:8px 16px; }
@@ -1355,11 +1363,13 @@ html.cart-drawer-open { overflow:hidden; }
    ========================================================================== */
 html.kitchen-screen body.restaurant { --ink:#f4f7f1; --muted:#b9c7bb; --surface:#1b2922; --paper:#0f1813; --line:#33473c; --soft:#24362c; background:var(--paper); color:var(--ink); }
 html.kitchen-screen body.restaurant.admin-body { display:block; }
-html.kitchen-screen .restaurant :is(.admin-header, .board-side, .admin-footer, .admin-toolbar, .cookie-banner, .live-strip .sound-control) { display:none!important; }
+html.kitchen-screen .restaurant :is(.admin-header, .board-side > :not(.pending-orders), .admin-footer, .admin-toolbar, .cookie-banner, .live-strip .sound-control) { display:none!important; }
 html.kitchen-screen .restaurant .admin-shell { max-width:none; padding:14px 18px 30px; }
 html.kitchen-screen .restaurant .admin-page-head { margin-bottom:12px; }
 html.kitchen-screen .restaurant .admin-page-head h1 { font-size:1.6rem; }
-html.kitchen-screen .restaurant .board-layout { display:block; }
+html.kitchen-screen .restaurant .board-layout { grid-template-columns:minmax(0,1fr) 370px; }
+html.kitchen-screen .restaurant .board-side { top:14px; }
+html.kitchen-screen .restaurant .pending-orders { background:var(--surface); border-color:var(--line); }
 html.kitchen-screen .restaurant .rush-board { grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:14px; }
 html.kitchen-screen .restaurant .rush-order { border-color:var(--line); background:var(--surface); box-shadow:none; font-size:1.12rem; }
 html.kitchen-screen .restaurant .rush-order h2 { font-size:1.5rem; }
